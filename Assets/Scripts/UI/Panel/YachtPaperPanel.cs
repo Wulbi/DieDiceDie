@@ -86,7 +86,7 @@ namespace DieDiceDie
                 instance.name = $"{prefab.name}_{pointType}";
 
                 if (instance.TryGetComponent(out YachtPointContainer container))
-                    container.Setup(pointType);
+                    container.Setup(pointType, i);
 
                 _spawnedPanels.Add(instance);
             }

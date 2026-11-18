@@ -16,6 +16,8 @@ namespace DieDiceDie
         [SerializeField] TMP_Text pointText;
         [SerializeField] SimpleButton pointButton;
 
+        int slotIndex = -1;
+
         public YachtPointEnum PointType => pointType;
         public bool IsCommitted { get; private set; }
         public int Points { get; private set; }
@@ -58,11 +60,12 @@ namespace DieDiceDie
             if (GameManager.Instance == null || IsCommitted)
                 return;
 
-            GameManager.Instance.TryCommitCategoryScore(pointType);
+            GameManager.Instance.TryCommitSlotScore(slotIndex);
         }
 
-        public void Setup(YachtPointEnum type)
+        public void Setup(YachtPointEnum type, int index)
         {
+            slotIndex = index;
             pointType = type;
             RefreshDisplay();
         }
@@ -93,9 +96,9 @@ namespace DieDiceDie
                 return;
             }
 
-            if (GameManager.Instance.IsCategoryScored(pointType))
+            if (GameManager.Instance.IsSlotScored(slotIndex))
             {
-                ApplyCommittedScore(GameManager.Instance.TryGetCategoryScore(pointType, out int score)
+                ApplyCommittedScore(GameManager.Instance.TryGetSlotScore(slotIndex, out int score)
                     ? score
                     : 0);
                 return;
@@ -161,10 +164,10 @@ namespace DieDiceDie
 
         bool CanCommitScore()
         {
-            if (IsCommitted || GameManager.Instance == null)
+            if (slotIndex < 0 || IsCommitted || GameManager.Instance == null)
                 return false;
 
-            if (GameManager.Instance.IsCategoryScored(pointType))
+            if (GameManager.Instance.IsSlotScored(slotIndex))
                 return false;
 
             return GameManager.Instance.EvaluateCategoryScore(pointType).IsValid;

@@ -36,7 +36,7 @@ public class GameManager : MonoBehaviour
 
     readonly List<int> _topValues = new();
     readonly List<YachtPointEnum> _activeYachtPointTypes = new();
-    readonly Dictionary<YachtPointEnum, int> _categoryScores = new();
+    ScorecardState _scorecard;
     YachtScoreEvaluator _scoreEvaluator;
     int _rerollsRemaining;
     int _maxRerollsPerTurn;
@@ -101,6 +101,7 @@ public class GameManager : MonoBehaviour
             _activeYachtPointTypes.AddRange(yachtPointTypes);
 
         turnsPerLoop = _activeYachtPointTypes.Count;
+        _scorecard = turnsPerLoop > 0 ? new ScorecardState(turnsPerLoop) : null;
     }
 
     public bool TryReplaceYachtPointType(int slotIndex, YachtPointEnum newType)
@@ -190,31 +191,38 @@ public class GameManager : MonoBehaviour
         return _scoreEvaluator.Evaluate(context);
     }
 
-    public bool IsCategoryScored(YachtPointEnum category)
+    public bool IsSlotScored(int slotIndex)
     {
-        return _categoryScores.ContainsKey(category);
+        return TryGetSlotScore(slotIndex, out _);
     }
 
-    public bool TryGetCategoryScore(YachtPointEnum category, out int score)
+    public bool TryGetSlotScore(int slotIndex, out int score)
     {
-        return _categoryScores.TryGetValue(category, out score);
+        score = 0;
+        if (_scorecard == null || slotIndex < 0 || slotIndex >= _scorecard.SlotCount)
+            return false;
+
+        int? recorded = _scorecard.GetScore(slotIndex);
+        score = recorded.GetValueOrDefault();
+        return recorded.HasValue;
     }
 
-    public bool TryCommitCategoryScore(YachtPointEnum category)
+    public bool TryCommitSlotScore(int slotIndex)
     {
-        if (IsCategoryScored(category))
+        if (_scorecard == null || slotIndex < 0 || slotIndex >= _activeYachtPointTypes.Count
+            || IsSlotScored(slotIndex))
             return false;
 
-        ScoreResult result = EvaluateCategoryScore(category);
-        if (!result.IsValid)
-            return false;
-
+        YachtPointEnum category = _activeYachtPointTypes[slotIndex];
         if (category == YachtPointEnum.NONE)
             return false;
 
-        _categoryScores[category] = result.DisplayScore;
+        ScoreResult result = EvaluateCategoryScore(category);
+        if (!result.IsValid || !_scorecard.TryRecord(slotIndex, result.DisplayScore))
+            return false;
 
         bool completesLoop = _currentTurn >= turnsPerLoop;
+        CategoryScoresChanged?.Invoke();
         EndTurn();
 
         if (completesLoop)
@@ -293,20 +301,16 @@ public class GameManager : MonoBehaviour
 
     public void ClearCategoryScores()
     {
-        if (_categoryScores.Count == 0)
+        if (_scorecard == null || _scorecard.RecordedCount == 0)
             return;
 
-        _categoryScores.Clear();
+        _scorecard.Reset();
         CategoryScoresChanged?.Invoke();
     }
 
     int GetTotalPoint()
     {
-        int total = 0;
-        foreach (int score in _categoryScores.Values)
-            total += score;
-
-        return total;
+        return _scorecard?.Total ?? 0;
     }
 
     void OnEnable()
