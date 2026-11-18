@@ -1,0 +1,6 @@
+{
+    "name": "DieDiceDie.Score.Tests",
+    "references": ["DieDiceDie"],
+    "includePlatforms": ["Editor"],
+    "optionalUnityReferences": ["TestAssemblies"]
+}
