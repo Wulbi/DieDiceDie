@@ -40,7 +40,7 @@ namespace DieDiceDie
 
         public override void OnClose()
         {
-            UIManager.Instance.ClosePanel(UIPanelType.PENCIL_SHOP_PANEL);
+            ShopPanel.CloseAfterSubShopSelection();
         }
 
         void OnEnable()

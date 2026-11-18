@@ -174,6 +174,31 @@ namespace DieDiceDie.Dice
             ResetSettleState();
         }
 
+        public void ResetForPool()
+        {
+            CacheComponentsIfNeeded();
+            if (_fixedSlot != null)
+                _fixedSlot.Release();
+            _fixedSlot = null;
+            _isFixed = false;
+            _restoreParent = null;
+            _restoreLocalPosition = Vector3.zero;
+            _restoreLocalRotation = Quaternion.identity;
+            _restoreLockedY = 0f;
+            _restoreYLocked = false;
+            _fixedLocalY = 0f;
+            _yLocked = false;
+            ClearSettleState();
+            if (!_body.isKinematic)
+            {
+                _body.linearVelocity = Vector3.zero;
+                _body.angularVelocity = Vector3.zero;
+            }
+            _body.isKinematic = true;
+            _body.useGravity = false;
+            _body.constraints = RigidbodyConstraints.None;
+        }
+
         void CacheComponentsIfNeeded()
         {
             if (_body == null)

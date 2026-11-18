@@ -107,10 +107,8 @@ namespace DieDiceDie
 
         public static void CloseAfterSubShopSelection()
         {
-            if (UIManager.Instance == null)
-                return;
-
-            UIManager.Instance.CloseAllShopPanels();
+            if (GameManager.Instance != null)
+                GameManager.Instance.StartNextLoop();
         }
 
         static bool WasContinuePressedThisFrame()

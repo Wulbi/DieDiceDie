@@ -108,7 +108,16 @@ namespace DieDiceDie.Dice
                 slot.Release();
 
                 if (die != null)
-                    Destroy(die.gameObject);
+                {
+                    if (diceTray != null)
+                        diceTray.ReturnDie(die);
+                    else
+                    {
+                        die.ResetForPool();
+                        die.gameObject.SetActive(false);
+                        Destroy(die.gameObject);
+                    }
+                }
             }
         }
 

@@ -47,7 +47,7 @@ namespace DieDiceDie
 
         public override void OnClose()
         {
-            UIManager.Instance.ClosePanel(UIPanelType.DICE_SHOP_PANEL);
+            ShopPanel.CloseAfterSubShopSelection();
         }
 
         void Awake()
@@ -96,7 +96,7 @@ namespace DieDiceDie
             if (GameManager.Instance == null || !GameManager.Instance.TryPurchaseRerollUpgrade())
                 return;
 
-            UIManager.Instance.ClosePanel(UIPanelType.DICE_SHOP_PANEL);
+            ShopPanel.CloseAfterSubShopSelection();
         }
 
         void OnDiceButtonClicked()
@@ -310,7 +310,7 @@ namespace DieDiceDie
             if (!GameManager.Instance.TrySetTemplateDieFaceValue(_selectedDieIndex, _selectedFaceIndex, value))
                 return;
 
-            UIManager.Instance.ClosePanel(UIPanelType.DICE_SHOP_PANEL);
+            ShopPanel.CloseAfterSubShopSelection();
         }
 
         void CreateDiceActionButton(

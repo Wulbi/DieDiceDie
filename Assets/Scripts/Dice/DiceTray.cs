@@ -23,6 +23,7 @@ namespace DieDiceDie.Dice
         [SerializeField] PhysicsMaterial trayPhysicsMaterial;
 
         readonly List<Die> _dice = new();
+        PoolManager _pool;
 
         public Transform DieRoot => dieRoot;
         public Transform StagingRoot => stagingRoot;
@@ -70,6 +71,46 @@ namespace DieDiceDie.Dice
         void Awake()
         {
             ResolveHierarchy();
+        }
+
+        void EnsurePool()
+        {
+            if (_pool != null)
+                return;
+            var storage = new GameObject("DicePool");
+            storage.SetActive(false);
+            storage.transform.SetParent(transform, false);
+            _pool = new PoolManager(storage.transform);
+        }
+
+        public void PrewarmDice(IReadOnlyList<Die> templates)
+        {
+            if (templates == null)
+                return;
+            EnsurePool();
+            var counts = new Dictionary<Die, int>();
+            foreach (Die template in templates)
+            {
+                if (template != null)
+                    counts[template] = counts.TryGetValue(template, out int count) ? count + 1 : 1;
+            }
+            foreach (var pair in counts)
+                _pool.Prewarm(pair.Key.gameObject, pair.Value);
+        }
+
+        public void ReturnDie(Die die)
+        {
+            if (die == null)
+                return;
+            die.ResetForPool();
+            if (_pool != null && _pool.Owns(die.gameObject))
+            {
+                _pool.Return(die.gameObject);
+                return;
+            }
+            // Scene-authored dice are not leased from this pool.
+            die.gameObject.SetActive(false);
+            DestroyDieObject(die.gameObject);
         }
 
         void ResolveHierarchy()
@@ -166,9 +207,9 @@ namespace DieDiceDie.Dice
 
         Die SpawnRollDieFromTemplate(Die template, int layoutIndex, int count, float floorTopY)
         {
-            GameObject instance = Instantiate(template.gameObject, dieRoot);
+            EnsurePool();
+            GameObject instance = _pool.Rent(template.gameObject, dieRoot);
             instance.name = $"{template.gameObject.name}_Roll";
-            instance.SetActive(true);
 
             if (!instance.TryGetComponent(out Die rollDie))
                 rollDie = instance.AddComponent<Die>();
@@ -176,6 +217,7 @@ namespace DieDiceDie.Dice
             rollDie.ConfigureAsRollInstance();
             rollDie.CopyFrom(template);
             PrepareDieOnTray(rollDie, layoutIndex, count, floorTopY);
+            instance.SetActive(true);
             return rollDie;
         }
 
@@ -214,36 +256,22 @@ namespace DieDiceDie.Dice
             }
         }
 
-        public void RerollNonFixedDice(IReadOnlyList<Die> templates)
+        public void RerollNonFixedDice()
         {
-            ResolveHierarchy();
-            ClearTrayDice();
-
-            if (templates == null || templates.Count == 0)
-                return;
-
-            int fixedCount = GetFixedDice().Count;
-            int templateCount = CountNonNull(templates);
-            int spawnCount = templateCount - fixedCount;
-            if (spawnCount <= 0)
-                return;
+            SyncActiveDice();
+            Die[] snapshot = _dice.ToArray();
+            int count = 0;
+            foreach (Die die in snapshot)
+                if (die != null && !die.IsFixed)
+                    count++;
 
             float floorTopY = GetFloorTopLocalY();
-            int layoutIndex = 0;
-
-            foreach (Die template in templates)
+            int index = 0;
+            foreach (Die die in snapshot)
             {
-                if (template == null || layoutIndex >= spawnCount)
-                    continue;
-
-                Die rollDie = SpawnRollDieFromTemplate(template, layoutIndex, spawnCount, floorTopY);
-                if (rollDie == null)
-                    continue;
-
-                _dice.Add(rollDie);
-                layoutIndex++;
+                if (die != null && !die.IsFixed)
+                    PrepareDieOnTray(die, index++, count, floorTopY);
             }
-
             RollDice();
         }
 
@@ -255,7 +283,7 @@ namespace DieDiceDie.Dice
             if (dieRoot != null)
             {
                 for (int i = dieRoot.childCount - 1; i >= 0; i--)
-                    DestroyDieObject(dieRoot.GetChild(i).gameObject);
+                    ReturnDie(dieRoot.GetChild(i).GetComponent<Die>());
             }
 
             _dice.Clear();
@@ -294,7 +322,7 @@ namespace DieDiceDie.Dice
             }
 
             for (int i = dieRoot.childCount - 1; i >= 0; i--)
-                DestroyDieObject(dieRoot.GetChild(i).gameObject);
+                ReturnDie(dieRoot.GetChild(i).GetComponent<Die>());
 
             _dice.Clear();
         }

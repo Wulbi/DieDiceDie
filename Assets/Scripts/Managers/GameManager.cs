@@ -12,6 +12,10 @@ using UnityEngine.InputSystem;
 
 public class GameManager : MonoBehaviour
 {
+    public enum ProgressPhase { Playing, Shop }
+
+    public ProgressPhase Phase { get; private set; } = ProgressPhase.Playing;
+
     static GameManager instance;
 
     public static GameManager Instance => instance;
@@ -50,8 +54,8 @@ public class GameManager : MonoBehaviour
     public DiceTray Tray => diceTray;
     public CategoryCharmManager CategoryCharms => categoryCharms;
     public IReadOnlyList<YachtPointEnum> YachtPointTypes => _activeYachtPointTypes;
-    public bool CanUsePencilReplacement => !_pencilReplacementUsedThisShop;
-    public bool CanPurchaseRerollUpgrade => !_diceShopRerollUpgradeUsedThisShop;
+    public bool CanUsePencilReplacement => Phase == ProgressPhase.Shop && !_pencilReplacementUsedThisShop;
+    public bool CanPurchaseRerollUpgrade => Phase == ProgressPhase.Shop && !_diceShopRerollUpgradeUsedThisShop;
     public IReadOnlyList<int> TopValues => _topValues;
     public int RerollsRemaining => _rerollsRemaining;
     public int CurrentTurn => _currentTurn;
@@ -85,6 +89,7 @@ public class GameManager : MonoBehaviour
 
     void ResetGameProgress()
     {
+        Phase = ProgressPhase.Playing;
         _totalGamePoint = 0;
         _maxRerollsPerTurn = startingRerolls;
         _pencilReplacementUsedThisShop = false;
@@ -106,6 +111,9 @@ public class GameManager : MonoBehaviour
 
     public bool TryReplaceYachtPointType(int slotIndex, YachtPointEnum newType)
     {
+        if (Phase != ProgressPhase.Shop)
+            return false;
+
         if (_pencilReplacementUsedThisShop)
             return false;
 
@@ -127,6 +135,9 @@ public class GameManager : MonoBehaviour
 
     public bool TryPurchaseRerollUpgrade()
     {
+        if (Phase != ProgressPhase.Shop)
+            return false;
+
         if (_diceShopRerollUpgradeUsedThisShop)
             return false;
 
@@ -146,6 +157,9 @@ public class GameManager : MonoBehaviour
 
     public bool TrySetTemplateDieFaceValue(int dieIndex, int faceIndex, int value)
     {
+        if (Phase != ProgressPhase.Shop)
+            return false;
+
         Die die = GetTemplateDie(dieIndex);
         if (die == null)
             return false;
@@ -165,6 +179,9 @@ public class GameManager : MonoBehaviour
 
     void Start()
     {
+        if (diceTray != null)
+            diceTray.PrewarmDice(templateDice);
+
         UIManager.Instance.PushPanel(UIPanelType.GAME_PANEL);
     }
 
@@ -209,6 +226,9 @@ public class GameManager : MonoBehaviour
 
     public bool TryCommitSlotScore(int slotIndex)
     {
+        if (Phase != ProgressPhase.Playing)
+            return false;
+
         if (_scorecard == null || slotIndex < 0 || slotIndex >= _activeYachtPointTypes.Count
             || IsSlotScored(slotIndex))
             return false;
@@ -233,7 +253,7 @@ public class GameManager : MonoBehaviour
 
     public bool CanSkipCurrentLoop()
     {
-        return UIManager.Instance == null || !UIManager.Instance.IsAnyShopPanelOpen();
+        return Phase == ProgressPhase.Playing;
     }
 
     public void TrySkipCurrentLoop()
@@ -246,6 +266,10 @@ public class GameManager : MonoBehaviour
 
     void CompleteLoop()
     {
+        if (Phase != ProgressPhase.Playing)
+            return;
+
+        Phase = ProgressPhase.Shop;
         _totalGamePoint += GetTotalPoint();
         ClearCategoryScores();
         ClearAllDiceAndTopValues();
@@ -270,11 +294,15 @@ public class GameManager : MonoBehaviour
 
     public void StartNextLoop()
     {
+        if (Phase != ProgressPhase.Shop)
+            return;
+
+        Phase = ProgressPhase.Playing;
         ResetTurnState();
         ClearAllDiceAndTopValues();
 
-        if (UIManager.Instance != null && UIManager.Instance.IsPanelOpen(UIPanelType.SHOP_PANEL))
-            UIManager.Instance.ClosePanel(UIPanelType.SHOP_PANEL);
+        if (UIManager.Instance != null)
+            UIManager.Instance.CloseAllShopPanels();
 
         EventManager.Instance.TriggerEvent(GameProgressEventType.GAME_RESTARTED);
     }
@@ -373,7 +401,7 @@ public class GameManager : MonoBehaviour
 
     void Update()
     {
-        if (UIManager.Instance != null && UIManager.Instance.IsAnyShopPanelOpen())
+        if (Phase != ProgressPhase.Playing)
             return;
 
         if (WasShiftPressedThisFrame())
@@ -387,6 +415,9 @@ public class GameManager : MonoBehaviour
 
     public void RollDice()
     {
+        if (Phase != ProgressPhase.Playing)
+            return;
+
         if (_rerollsRemaining <= 0)
             return;
 
@@ -415,7 +446,7 @@ public class GameManager : MonoBehaviour
         }
         else if (diceTray.HasRerollableDice)
         {
-            diceTray.RerollNonFixedDice(templateDice);
+            diceTray.RerollNonFixedDice();
             RefreshTopValues();
             rolled = true;
         }
