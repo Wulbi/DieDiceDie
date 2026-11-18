@@ -1,0 +1,18 @@
+{
+    "name": "DieDiceDie.SerializableDictionary.Editor",
+    "rootNamespace": "",
+    "references": [
+        "DieDiceDie"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

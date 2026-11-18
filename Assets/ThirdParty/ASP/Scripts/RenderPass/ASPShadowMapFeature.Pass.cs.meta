@@ -1,0 +1,18 @@
+fileFormatVersion: 2
+guid: 0f0662dc1c2140daa65b1d036f967d7a
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences: []
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 281737
+  packageName: Anime Shading Plus
+  packageVersion: 1.5.0
+  assetPath: Assets/ASP/Scripts/RenderPass/ASPShadowMapFeature.Pass.cs
+  uploadId: 886356

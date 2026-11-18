@@ -1,0 +1,32 @@
+{
+  "infoList": [
+    {
+      "panelTypeString": "LOGO_PANEL",
+      "path": "UI/Panel/LogoPanel"
+    },
+    {
+      "panelTypeString": "GAME_PANEL",
+      "path": "UI/Panel/GamePanel"
+    },
+    {
+      "panelTypeString": "YACHT_PANEL",
+      "path": "UI/Panel/YachtPaperPanel"
+    },
+    {
+      "panelTypeString": "SHOP_PANEL",
+      "path": "UI/Panel/ShopPanel"
+    },
+    {
+      "panelTypeString": "DICE_SHOP_PANEL",
+      "path": "UI/Panel/DiceShopPanel"
+    },
+    {
+      "panelTypeString": "PENCIL_SHOP_PANEL",
+      "path": "UI/Panel/PencilShopPanel"
+    },
+    {
+      "panelTypeString": "STICKER_SHOP_PANEL",
+      "path": "UI/Panel/StickerShopPanel"
+    }
+  ]
+}
