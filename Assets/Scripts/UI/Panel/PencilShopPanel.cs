@@ -83,6 +83,11 @@ namespace DieDiceDie
             }
 
             _uiBuilt = true;
+            DieDiceDie.UI.CasinoUI.Label("ShopHeading", panelRect, new Vector2(0.20f, 0.85f),
+                new Vector2(0.80f, 0.95f), "연필 상점", 40f,
+                DieDiceDie.UI.CasinoTheme.Ink, TextAlignmentOptions.Center);
+            DieDiceDie.UI.CasinoUI.Button("NextRound", panelRect, new Vector2(0.36f, 0.04f),
+                new Vector2(0.64f, 0.15f), "다음 라운드", OnClose);
         }
 
         void RefreshView()
@@ -93,6 +98,7 @@ namespace DieDiceDie
             RefreshStatus();
             RebuildSlotButtons();
             RebuildCandidateButtons();
+            DieDiceDie.UI.CasinoTheme.Apply(transform);
         }
 
         void RefreshStatus()

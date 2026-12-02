@@ -1,0 +1,5 @@
+{
+    "name": "DieDiceDie.Dialogue.Editor",
+    "references": ["DieDiceDie"],
+    "includePlatforms": ["Editor"]
+}

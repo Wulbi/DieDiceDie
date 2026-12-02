@@ -38,6 +38,14 @@ namespace DieDiceDie
             gameObject.SetActive(true);
             ShowButtonSelection();
             RefreshRerollButton();
+            if (transform.Find("NextRound") == null)
+            {
+                DieDiceDie.UI.CasinoUI.Label("ShopHeading", transform, new Vector2(0.20f, 0.77f),
+                    new Vector2(0.80f, 0.89f), "주사위 상점", 42f,
+                    DieDiceDie.UI.CasinoTheme.Ink, TextAlignmentOptions.Center);
+                DieDiceDie.UI.CasinoUI.Button("NextRound", transform, new Vector2(0.36f, 0.10f),
+                    new Vector2(0.64f, 0.21f), "다음 라운드", OnClose);
+            }
         }
 
         public override void OnExit()
@@ -136,6 +144,7 @@ namespace DieDiceDie
             RebuildDieButtons();
             RebuildFaceButtons();
             RebuildValueButtons();
+            DieDiceDie.UI.CasinoTheme.Apply(transform);
         }
 
         void EnsureDicePanelUi()
@@ -396,28 +405,6 @@ namespace DieDiceDie
 
             foreach (TMP_Text label in button.GetComponentsInChildren<TMP_Text>(true))
                 label.raycastTarget = false;
-        }
-    }
-
-    public class StickerShopPanel : BasePanel
-    {
-        public override UIPanelType TypeOfPanel => UIPanelType.STICKER_SHOP_PANEL;
-        public override UIPanelStyleType TypeOfPanelStyle => UIPanelStyleType.WINDOW;
-
-        public override void OnEnter(params object[] datas)
-        {
-            base.OnEnter(datas);
-            gameObject.SetActive(true);
-        }
-
-        public override void OnExit()
-        {
-            gameObject.SetActive(false);
-        }
-
-        public override void OnClose()
-        {
-            UIManager.Instance.ClosePanel(UIPanelType.STICKER_SHOP_PANEL);
         }
     }
 }

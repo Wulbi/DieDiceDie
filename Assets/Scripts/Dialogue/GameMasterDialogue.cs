@@ -1,0 +1,253 @@
+using System;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+using DieDiceDie.UI;
+
+namespace DieDiceDie.Dialogue
+{
+    public sealed class GameMasterDialogue : MonoBehaviour
+    {
+        static GameMasterDialogue _view;
+        static Dictionary<string, List<DialogueTable.Line>> _events;
+        static bool _loadAttempted;
+        static TMP_FontAsset _koreanFont;
+        static string _language = "en";
+        static float _textScale = 1f;
+
+        public static bool ReactionsEnabled { get; set; } = true;
+        public static float TextScale
+        {
+            get => _textScale;
+            set => _textScale = float.IsNaN(value) ? 1f : Mathf.Clamp(value, 0.8f, 1.35f);
+        }
+
+        public static string Language
+        {
+            get => _language;
+            set => _language = string.Equals(value, "ko", StringComparison.OrdinalIgnoreCase) ? "ko" : "en";
+        }
+
+        public static bool IsBlocking => _view != null && _view._blocking;
+
+        bool _blocking;
+        List<DialogueTable.Line> _lines;
+        int _lineIndex;
+        float _reactionEnds;
+        Action _onComplete;
+        RectTransform _card;
+        TMP_Text _speaker;
+        TMP_Text _line;
+        Button _advance;
+        TMP_Text _advanceLabel;
+        Button _languageToggle;
+        TMP_Text _languageLabel;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            _view = null;
+            _events = null;
+            _loadAttempted = false;
+            _koreanFont = null;
+            _language = "en";
+            _textScale = 1f;
+            ReactionsEnabled = true;
+        }
+
+        public static bool TryPlay(string eventId, Action onComplete = null)
+            => TryShow(eventId, true, onComplete);
+
+        public static bool TryReact(string eventId) => ReactionsEnabled && TryShow(eventId, false, null);
+
+        public static void RefreshAppearance()
+        {
+            if (_view == null || _view._card == null)
+                return;
+            if (!ReactionsEnabled && !_view._blocking)
+            {
+                _view._card.gameObject.SetActive(false);
+                return;
+            }
+            _view.ApplyTheme();
+            if (_view._lines != null && _view._lines.Count > 0)
+                _view.ShowLine();
+        }
+
+        static bool TryShow(string eventId, bool block, Action onComplete)
+        {
+            if (IsBlocking || string.IsNullOrWhiteSpace(eventId))
+                return false;
+            if (!_loadAttempted)
+            {
+                _loadAttempted = true;
+                try { _events = DialogueTable.Load(); }
+                catch (Exception exception) { Debug.LogError(exception.Message); }
+            }
+            if (_events == null || !_events.TryGetValue(eventId, out var lines))
+                return false;
+
+            if (_view == null)
+            {
+                var canvas = GameObject.Find("UI Canvas");
+                if (canvas == null)
+                    return false;
+                var host = new GameObject("Game Master Dialogue", typeof(RectTransform));
+                host.transform.SetParent(canvas.transform, false);
+                _view = host.AddComponent<GameMasterDialogue>();
+                _view.BuildView();
+            }
+
+            _view.Open(lines, block, onComplete);
+            return true;
+        }
+
+        void Update()
+        {
+            if (GameManager.Instance != null && GameManager.Instance.IsUiPaused)
+            {
+                _reactionEnds += Time.unscaledDeltaTime;
+                return;
+            }
+            if (!_blocking && _card.gameObject.activeSelf && Time.unscaledTime >= _reactionEnds)
+                _card.gameObject.SetActive(false);
+        }
+
+        void OnEnable()
+        {
+            if (_view == null)
+                _view = this;
+            CasinoTheme.Changed += ApplyTheme;
+        }
+        void OnDisable() => CasinoTheme.Changed -= ApplyTheme;
+
+        void ApplyTheme()
+        {
+            if (_card == null)
+                return;
+            CasinoTheme.Apply(_card);
+            if (_speaker != null)
+                _speaker.color = CasinoTheme.Current == CasinoStyle.Contract ? CasinoTheme.Crimson : CasinoTheme.Gold;
+        }
+
+        void Open(List<DialogueTable.Line> lines, bool block, Action onComplete)
+        {
+            _lines = lines;
+            _lineIndex = 0;
+            _blocking = block;
+            _onComplete = onComplete;
+            _reactionEnds = Time.unscaledTime + 2.6f;
+            Layout(_card, block ? new Vector2(0.20f, 0.14f) : new Vector2(0.35f, 0.76f),
+                block ? new Vector2(0.80f, 0.33f) : new Vector2(0.65f, 0.91f));
+            _card.GetComponent<Image>().raycastTarget = block;
+            _advance.gameObject.SetActive(block);
+            _languageToggle.gameObject.SetActive(block);
+            transform.SetAsLastSibling();
+            _card.gameObject.SetActive(true);
+            ShowLine();
+        }
+
+        void ShowLine()
+        {
+            bool korean = Language == "ko";
+            if ((korean || _blocking) && _koreanFont == null)
+            {
+                var source = Resources.Load<Font>("Dialogue/NotoSansKR-Regular");
+                if (source != null)
+                    _koreanFont = CasinoTheme.Font;
+            }
+            var font = CasinoTheme.Font;
+            _speaker.font = _line.font = _advanceLabel.font = font;
+            _languageLabel.font = korean || _koreanFont == null ? TMP_Settings.defaultFontAsset : _koreanFont;
+            _languageLabel.text = korean ? "EN" : _koreanFont == null ? "KO" : "한국어";
+            bool translated = korean && _koreanFont != null;
+            _speaker.text = translated ? "게임마스터" : "Game Master";
+            _line.text = _lines[_lineIndex].Translate(translated ? "ko" : "en");
+            _line.fontSizeMax = 26f * TextScale;
+            _line.fontSizeMin = 15f * TextScale;
+            bool lastLine = _lineIndex == _lines.Count - 1;
+            _advanceLabel.text = translated ? (lastLine ? "닫기" : "다음") : (lastLine ? "Close" : "Next");
+        }
+
+        void Advance()
+        {
+            if (!_blocking)
+                return;
+            if (++_lineIndex < _lines.Count)
+            {
+                ShowLine();
+                return;
+            }
+
+            var complete = _onComplete;
+            _onComplete = null;
+            _blocking = false;
+            _card.gameObject.SetActive(false);
+            complete?.Invoke();
+        }
+
+        void BuildView()
+        {
+            Layout((RectTransform)transform, Vector2.zero, Vector2.one);
+            _card = MakeRect("Dialogue Card", transform, new Vector2(0.20f, 0.14f), new Vector2(0.80f, 0.33f));
+            CasinoTheme.ApplySurface(_card.gameObject.AddComponent<Image>());
+            _speaker = MakeLabel("Speaker", _card, new Vector2(0.05f, 0.68f), new Vector2(0.80f, 0.94f), 28f);
+            _speaker.color = CasinoTheme.Gold;
+            _line = MakeLabel("Line", _card, new Vector2(0.05f, 0.13f), new Vector2(0.80f, 0.67f), 26f);
+
+            var button = MakeRect("Advance", _card, new Vector2(0.82f, 0.12f), new Vector2(0.95f, 0.42f));
+            var advanceImage = button.gameObject.AddComponent<Image>();
+            _advance = button.gameObject.AddComponent<Button>();
+            _advance.targetGraphic = advanceImage;
+            CasinoTheme.ApplyButton(_advance);
+            _advance.onClick.AddListener(Advance);
+            _advanceLabel = MakeLabel("Label", button, Vector2.zero, Vector2.one, 22f);
+            _advanceLabel.alignment = TextAlignmentOptions.Center;
+
+            var toggle = MakeRect("Language", _card, new Vector2(0.82f, 0.63f), new Vector2(0.95f, 0.91f));
+            var toggleImage = toggle.gameObject.AddComponent<Image>();
+            _languageToggle = toggle.gameObject.AddComponent<Button>();
+            _languageToggle.targetGraphic = toggleImage;
+            CasinoTheme.ApplyButton(_languageToggle);
+            _languageToggle.onClick.AddListener(() =>
+            {
+                Language = Language == "ko" ? "en" : "ko";
+                ShowLine();
+            });
+            _languageLabel = MakeLabel("Label", toggle, Vector2.zero, Vector2.one, 20f);
+            _languageLabel.alignment = TextAlignmentOptions.Center;
+            ApplyTheme();
+        }
+
+        static TMP_Text MakeLabel(string objectName, Transform parent, Vector2 min, Vector2 max, float size)
+        {
+            var rect = MakeRect(objectName, parent, min, max);
+            var label = rect.gameObject.AddComponent<TextMeshProUGUI>();
+            label.font = CasinoTheme.Font;
+            label.fontSizeMin = 15f;
+            label.fontSizeMax = size;
+            label.enableAutoSizing = true;
+            label.richText = false;
+            label.raycastTarget = false;
+            label.alignment = TextAlignmentOptions.MidlineLeft;
+            label.color = CasinoTheme.Text;
+            return label;
+        }
+
+        static RectTransform MakeRect(string objectName, Transform parent, Vector2 min, Vector2 max)
+        {
+            var rect = (RectTransform)new GameObject(objectName, typeof(RectTransform)).transform;
+            rect.SetParent(parent, false);
+            Layout(rect, min, max);
+            return rect;
+        }
+
+        static void Layout(RectTransform rect, Vector2 min, Vector2 max)
+        {
+            rect.anchorMin = min;
+            rect.anchorMax = max;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+        }
+    }
+}

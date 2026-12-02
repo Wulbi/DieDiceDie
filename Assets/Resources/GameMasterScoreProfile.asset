@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0d6e5485644243f5a1ed94a044e869f8, type: 3}
+  m_Name: GameMasterScoreProfile
+  m_EditorClassIdentifier: DieDiceDie::DieDiceDie.Score.GameMasterScoreProfile
+  bands:
+  - displayName: Standard
+    selectionWeight: 55
+    minTargetScore: 24
+    maxTargetScore: 41
+    rerollsPerTurn: 0
+    categories: 000000000100000002000000030000000400000005000000
+    dice:
+    - prefab: {fileID: 8100000000000000011, guid: b17090b21a5109244b1c99a828fadc0b, type: 3}
+      count: 5
+  - displayName: Tactical
+    selectionWeight: 30
+    minTargetScore: 36
+    maxTargetScore: 50
+    rerollsPerTurn: 1
+    categories: 000000000100000002000000030000000400000005000000
+    dice:
+    - prefab: {fileID: 8100000000000000011, guid: b17090b21a5109244b1c99a828fadc0b, type: 3}
+      count: 4
+    - prefab: {fileID: 4618249332223287838, guid: 762f7d8fb2c0bc941ada084586ee99d9, type: 3}
+      count: 1
+  - displayName: Veteran
+    selectionWeight: 15
+    minTargetScore: 45
+    maxTargetScore: 60
+    rerollsPerTurn: 2
+    categories: 000000000100000002000000030000000400000005000000
+    dice:
+    - prefab: {fileID: 8100000000000000011, guid: b17090b21a5109244b1c99a828fadc0b, type: 3}
+      count: 5

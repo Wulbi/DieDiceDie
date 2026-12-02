@@ -27,7 +27,12 @@ namespace DieDiceDie.Dice
 
         void Update()
         {
-            if (!WasClickThisFrame() || raycastCamera == null)
+            if (GameManager.Instance == null || !GameManager.Instance.CanKeepDice
+                || !WasClickThisFrame() || raycastCamera == null)
+                return;
+
+            if (UnityEngine.EventSystems.EventSystem.current != null
+                && UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject())
                 return;
 
             if (!TryRaycastDie(out Die die))
@@ -44,6 +49,7 @@ namespace DieDiceDie.Dice
             {
                 die.TryReturnFromSlot();
                 diceTray?.SyncActiveDice();
+                GameManager.Instance.NotifyKeepChanged();
                 return;
             }
 
@@ -56,6 +62,7 @@ namespace DieDiceDie.Dice
 
             die.TryFixToSlot(slot);
             diceTray?.SyncActiveDice();
+            GameManager.Instance.NotifyKeepChanged();
         }
 
         bool CanFixDie(Die die)

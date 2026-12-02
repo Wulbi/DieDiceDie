@@ -1,0 +1,106 @@
+using System;
+using System.Collections.Generic;
+using DieDiceDie.Dice;
+using GameLogic.Enum;
+using UnityEngine;
+
+namespace DieDiceDie.Score
+{
+    [CreateAssetMenu(menuName = "DieDiceDie/Game Master Score Profile")]
+    public sealed class GameMasterScoreProfile : ScriptableObject
+    {
+        public const int DicePerHand = 5;
+
+        [Serializable]
+        public sealed class Band
+        {
+            [Serializable]
+            struct DiceGroup
+            {
+                public Die prefab;
+                [Min(1)] public int count;
+            }
+
+            [SerializeField] string displayName;
+            [SerializeField, Min(0)] int selectionWeight = 1;
+            [SerializeField, Min(0)] int minTargetScore;
+            [SerializeField, Min(0)] int maxTargetScore;
+            [SerializeField, Min(0)] int rerollsPerTurn;
+            [SerializeField] YachtPointEnum[] categories = (YachtPointEnum[])YachtScoreRules.ContainerCategories.Clone();
+            [SerializeField] DiceGroup[] dice = Array.Empty<DiceGroup>();
+
+            public string DisplayName => displayName;
+            public int SelectionWeight => selectionWeight;
+            public int MinTargetScore => minTargetScore;
+            public int MaxTargetScore => maxTargetScore;
+            public int RerollsPerTurn => rerollsPerTurn;
+            public IReadOnlyList<YachtPointEnum> Categories => categories;
+
+            public bool HasValidConfiguration(int scoreSlotCount)
+            {
+                if (string.IsNullOrWhiteSpace(displayName) || minTargetScore < 0
+                    || maxTargetScore < minTargetScore || rerollsPerTurn < 0 || dice == null)
+                    return false;
+
+                if (categories == null || scoreSlotCount <= 0 || categories.Length != scoreSlotCount)
+                    return false;
+                foreach (YachtPointEnum category in categories)
+                    if (category == YachtPointEnum.NONE || !Enum.IsDefined(typeof(YachtPointEnum), category))
+                        return false;
+
+                int count = 0;
+                foreach (var group in dice)
+                {
+                    if (group.prefab == null || group.prefab.FaceCount < 2
+                        || group.count < 1 || group.count > DicePerHand - count)
+                        return false;
+                    count += group.count;
+                }
+
+                return count == DicePerHand;
+            }
+
+            internal void CopyDiceTo(List<Die> destination)
+            {
+                destination.Clear();
+                foreach (var group in dice)
+                    for (int i = 0; i < group.count; i++)
+                        destination.Add(group.prefab);
+            }
+        }
+
+        [SerializeField] Band[] bands = Array.Empty<Band>();
+
+        public bool TrySelectBand(System.Random random, int scoreSlotCount, out Band selected)
+        {
+            selected = null;
+            if (bands == null)
+                return false;
+
+            double totalWeight = 0;
+            foreach (var band in bands)
+            {
+                if (band == null || band.SelectionWeight <= 0)
+                    continue;
+                if (!band.HasValidConfiguration(scoreSlotCount))
+                    return false;
+                totalWeight += band.SelectionWeight;
+            }
+
+            double ticket = random.NextDouble() * totalWeight;
+            foreach (var band in bands)
+            {
+                if (band == null || band.SelectionWeight <= 0)
+                    continue;
+                ticket -= band.SelectionWeight;
+                if (ticket < 0)
+                {
+                    selected = band;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+}

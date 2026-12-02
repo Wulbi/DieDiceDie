@@ -8,6 +8,7 @@ public enum UIPanelType
     DICE_SHOP_PANEL,
     PENCIL_SHOP_PANEL,
     STICKER_SHOP_PANEL,
+    OPPONENT_SCORE_PANEL,
 }
 
 public enum UIPanelStyleType

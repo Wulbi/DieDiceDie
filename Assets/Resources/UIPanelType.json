@@ -2,7 +2,7 @@
   "infoList": [
     {
       "panelTypeString": "LOGO_PANEL",
-      "path": "UI/Panel/LogoPanel"
+      "path": "UI/LogoPanel"
     },
     {
       "panelTypeString": "GAME_PANEL",
@@ -11,6 +11,10 @@
     {
       "panelTypeString": "YACHT_PANEL",
       "path": "UI/Panel/YachtPaperPanel"
+    },
+    {
+      "panelTypeString": "OPPONENT_SCORE_PANEL",
+      "path": "UI/Panel/GameMasterScorePanel"
     },
     {
       "panelTypeString": "SHOP_PANEL",

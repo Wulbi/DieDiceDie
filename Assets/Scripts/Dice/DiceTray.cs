@@ -24,6 +24,7 @@ namespace DieDiceDie.Dice
 
         readonly List<Die> _dice = new();
         PoolManager _pool;
+        readonly System.Random _faceRandom = new();
 
         public Transform DieRoot => dieRoot;
         public Transform StagingRoot => stagingRoot;
@@ -47,20 +48,6 @@ namespace DieDiceDie.Dice
                 foreach (Die die in GetFixedDice())
                 {
                     if (die != null)
-                        return true;
-                }
-
-                return false;
-            }
-        }
-
-        public bool HasRerollableDice
-        {
-            get
-            {
-                foreach (Die die in _dice)
-                {
-                    if (die != null && !die.IsFixed)
                         return true;
                 }
 
@@ -235,44 +222,51 @@ namespace DieDiceDie.Dice
             die.ResetPhysics();
         }
 
-        public void RollDice()
+        public bool TryRollDice(bool reposition, bool quick = false, IReadOnlyList<int> selectedFaces = null)
         {
-            if (_dice.Count == 0)
-                return;
-
-            Die[] diceSnapshot = _dice.ToArray();
-            foreach (Die die in diceSnapshot)
+            var rolls = new List<(Die Die, int FaceIndex)>(_dice.Count);
+            foreach (Die die in _dice)
             {
                 if (die == null || die.IsFixed)
                     continue;
+                if (die.IsRolling)
+                    return false;
+                if (die.FaceCount == 0)
+                {
+                    Debug.LogWarning("DiceTray: each rolling die needs configured face slots.", die);
+                    return false;
+                }
 
+                if (selectedFaces != null && rolls.Count >= selectedFaces.Count)
+                    return false;
+                int face = selectedFaces == null ? _faceRandom.Next(die.FaceCount) : selectedFaces[rolls.Count];
+                if (face < 0 || face >= die.FaceCount)
+                    return false;
+
+                rolls.Add((die, face));
+            }
+
+            if (rolls.Count == 0 || (selectedFaces != null && rolls.Count != selectedFaces.Count))
+                return false;
+
+            if (reposition)
+            {
+                float floorTopY = GetFloorTopLocalY();
+                for (int i = 0; i < rolls.Count; i++)
+                    PrepareDieOnTray(rolls[i].Die, i, rolls.Count, floorTopY);
+            }
+
+            foreach (var (die, faceIndex) in rolls)
+            {
                 Vector3 force = new(
                     Random.Range(-rollForce, rollForce),
                     0f,
                     Random.Range(-rollForce, rollForce));
-
                 Vector3 torque = Random.insideUnitSphere * rollTorque;
-                die.Roll(force, torque);
+                die.Roll(faceIndex, force, torque, quick);
             }
-        }
 
-        public void RerollNonFixedDice()
-        {
-            SyncActiveDice();
-            Die[] snapshot = _dice.ToArray();
-            int count = 0;
-            foreach (Die die in snapshot)
-                if (die != null && !die.IsFixed)
-                    count++;
-
-            float floorTopY = GetFloorTopLocalY();
-            int index = 0;
-            foreach (Die die in snapshot)
-            {
-                if (die != null && !die.IsFixed)
-                    PrepareDieOnTray(die, index++, count, floorTopY);
-            }
-            RollDice();
+            return true;
         }
 
         public void ClearTrayDice(bool keepFixedDice = true)
@@ -407,6 +401,9 @@ namespace DieDiceDie.Dice
         {
             if (dieInstance.TryGetComponent(out BoxCollider box))
                 return box.size.y * dieInstance.transform.localScale.y * 0.5f;
+
+            if (dieInstance.TryGetComponent(out MeshCollider meshCollider) && meshCollider.sharedMesh != null)
+                return meshCollider.sharedMesh.bounds.extents.y * Mathf.Abs(dieInstance.transform.localScale.y);
 
             if (dieInstance.TryGetComponent(out Collider collider))
                 return collider.bounds.extents.y;

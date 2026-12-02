@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using DieDiceDie.Growth;
+using TMPro;
 using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
@@ -19,6 +21,8 @@ namespace DieDiceDie
         [SerializeField] SimpleButton continueButton;
 
         readonly List<(SimpleButton button, Action handler)> _shopButtonHandlers = new();
+        GrowthShopView growthView;
+        RunGrowthState growthState;
 
         public override UIPanelType TypeOfPanel => UIPanelType.SHOP_PANEL;
         public override UIPanelStyleType TypeOfPanelStyle => UIPanelStyleType.PANEL;
@@ -27,6 +31,11 @@ namespace DieDiceDie
         {
             base.OnEnter(datas);
             gameObject.SetActive(true);
+            if (continueButton == null && transform.Find("NextRound") == null)
+            {
+                DieDiceDie.UI.CasinoUI.Button("NextRound", transform, new Vector2(0.36f, 0.12f),
+                    new Vector2(0.64f, 0.23f), "다음 라운드", ContinueToNextLoop);
+            }
         }
 
         public override void OnExit()
@@ -37,6 +46,7 @@ namespace DieDiceDie
         void OnEnable()
         {
             BindShopButtons();
+            BindGrowthOffers();
 
             if (continueButton != null)
                 continueButton.OnClick += ContinueToNextLoop;
@@ -45,10 +55,36 @@ namespace DieDiceDie
         void OnDisable()
         {
             UnbindShopButtons();
+            if (growthState != null)
+            {
+                growthState.Changed -= RefreshGrowthOffers;
+                growthState = null;
+            }
 
             if (continueButton != null)
                 continueButton.OnClick -= ContinueToNextLoop;
         }
+
+        void BindGrowthOffers()
+        {
+            var game = GameManager.Instance;
+            if (game == null)
+                return;
+
+            if (growthView == null)
+            {
+                var font = GetComponentInChildren<TMP_Text>(true)?.font;
+                growthView = new GrowthShopView(transform, font,
+                    () => GameManager.Instance?.TryBuyScorePerk(),
+                    () => GameManager.Instance?.TryBuyRerollToken());
+            }
+
+            growthState = game.Growth;
+            growthState.Changed += RefreshGrowthOffers;
+            RefreshGrowthOffers();
+        }
+
+        void RefreshGrowthOffers() => growthView.Refresh(growthState);
 
         void BindShopButtons()
         {

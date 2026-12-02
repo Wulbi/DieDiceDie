@@ -22,6 +22,20 @@ public class UIManager
     private UIManager()
     {
         ParseUIPanelTypeJson();
+        panelDict = new Dictionary<UIPanelType, BasePanel>();
+        panelStack = new Stack<BasePanel>();
+        var canvas = GameObject.Find("UI Canvas");
+        if (canvas == null)
+            return;
+
+        // Reuse scene panels when Unity reloads scripts during Play mode.
+        var root = canvas.transform.Find("PanelRoot") ?? canvas.transform;
+        foreach (var panel in root.GetComponentsInChildren<BasePanel>(true))
+        {
+            panelDict[panel.TypeOfPanel] = panel;
+            if (panel.gameObject.activeInHierarchy)
+                panelStack.Push(panel);
+        }
     }
 
     private Transform canvasTransform;

@@ -17,6 +17,10 @@ public class BasePanel : MonoBehaviour {
     
     public virtual void OnEnter(params object[] datas)
     {
+        var theme = GetComponent<DieDiceDie.UI.CasinoPanelTheme>();
+        if (theme == null)
+            theme = gameObject.AddComponent<DieDiceDie.UI.CasinoPanelTheme>();
+        theme.Refresh();
         OnOpenEffect();
     }
     public virtual void OnPause() { }

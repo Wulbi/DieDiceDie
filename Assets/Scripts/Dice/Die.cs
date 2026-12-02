@@ -31,7 +31,15 @@ namespace DieDiceDie.Dice
         float _fixedLocalY;
         bool _yLocked;
         bool _settled;
+        const float MaxFreeRollSeconds = 3f;
+        const float QuickRollSeconds = 0.7f;
+        const float QuickSettleDegreesPerSecond = 900f;
+
         float _settleTimer;
+        float _rollElapsed;
+        bool _quickRoll;
+        int _targetFaceIndex = -1;
+        Quaternion? _settleRotation;
         bool _isFixed;
         DiceFixSlot _fixedSlot;
         Transform _restoreParent;
@@ -44,7 +52,8 @@ namespace DieDiceDie.Dice
         public bool IsSettled => _settled;
         public bool IsFixed => _isFixed;
         public int FaceCount => GetActiveFaceCount();
-        public int TopValue => GetFaceValue(GetTopFaceIndex());
+        public bool IsRolling => _targetFaceIndex >= 0 && !_settled;
+        public int TopValue => _settled ? GetFaceValue(_targetFaceIndex) : 0;
         public int FaceValue => TopValue;
         public bool IsTemplate => isTemplate;
 
@@ -91,8 +100,14 @@ namespace DieDiceDie.Dice
             _body.linearDamping = linearDamping;
             _body.angularDamping = angularDamping;
             _body.interpolation = RigidbodyInterpolation.None;
-            _body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            _body.collisionDetectionMode = RollingCollisionMode;
+            if (_collider is MeshCollider)
+                _body.maxLinearVelocity = 12f;
         }
+
+        CollisionDetectionMode RollingCollisionMode => _collider is MeshCollider
+            ? CollisionDetectionMode.Discrete
+            : CollisionDetectionMode.ContinuousDynamic;
 
         void EnsureCollider()
         {
@@ -283,7 +298,6 @@ namespace DieDiceDie.Dice
                 _body.constraints = RigidbodyConstraints.None;
             }
 
-            SetFixedPhysics(false);
             _isFixed = false;
             _fixedSlot = null;
             return true;
@@ -308,12 +322,14 @@ namespace DieDiceDie.Dice
                     _body.angularVelocity = Vector3.zero;
                 }
 
+                _body.collisionDetectionMode = CollisionDetectionMode.Discrete;
                 _body.isKinematic = true;
                 _body.useGravity = false;
                 return;
             }
 
             _body.isKinematic = false;
+            _body.collisionDetectionMode = RollingCollisionMode;
             _body.useGravity = true;
             _body.linearVelocity = Vector3.zero;
             _body.angularVelocity = Vector3.zero;
@@ -328,9 +344,16 @@ namespace DieDiceDie.Dice
             ResetSettleState();
         }
 
-        public void Roll(Vector3 force, Vector3 torque)
+        public void Roll(int faceIndex, Vector3 force, Vector3 torque, bool quick)
         {
+            if (!IsValidFaceIndex(faceIndex))
+                throw new ArgumentOutOfRangeException(nameof(faceIndex));
+
             ResetSettleState();
+            _targetFaceIndex = faceIndex;
+            _quickRoll = quick;
+            _body.rotation = transform.rotation;
+            SetFixedPhysics(false);
             _body.WakeUp();
             _body.AddForce(force, ForceMode.Impulse);
             _body.AddTorque(torque, ForceMode.Impulse);
@@ -338,8 +361,11 @@ namespace DieDiceDie.Dice
 
         public void ResetPhysics()
         {
-            _body.linearVelocity = Vector3.zero;
-            _body.angularVelocity = Vector3.zero;
+            if (!_body.isKinematic)
+            {
+                _body.linearVelocity = Vector3.zero;
+                _body.angularVelocity = Vector3.zero;
+            }
             ResetSettleState();
 
             if (_yLocked)
@@ -348,16 +374,19 @@ namespace DieDiceDie.Dice
 
         void ResetSettleState()
         {
-            if (_settled)
-                SettleStateChanged?.Invoke(this);
-
+            bool wasSettled = _settled;
             ClearSettleState();
+            if (wasSettled)
+                SettleStateChanged?.Invoke(this);
         }
 
         public void ClearSettleState()
         {
             _settled = false;
             _settleTimer = 0f;
+            _rollElapsed = 0f;
+            _targetFaceIndex = -1;
+            _settleRotation = null;
         }
 
         int GetActiveFaceCount()
@@ -398,39 +427,6 @@ namespace DieDiceDie.Dice
             return normal.sqrMagnitude > 0.0001f ? normal.normalized : Vector3.up;
         }
 
-        float GetWorldUpAlignment(int index)
-        {
-            Vector3 worldNormal = transform.TransformDirection(GetLocalNormal(index));
-            return Vector3.Dot(worldNormal.normalized, Vector3.up);
-        }
-
-        int GetTopFaceIndex()
-        {
-            int count = GetActiveFaceCount();
-            if (count == 0)
-                return 0;
-
-            int bestIndex = 0;
-            float bestDot = float.MinValue;
-
-            for (int i = 0; i < count; i++)
-            {
-                float dot = GetWorldUpAlignment(i);
-                if (dot <= bestDot)
-                    continue;
-
-                bestDot = dot;
-                bestIndex = i;
-            }
-
-            return bestIndex;
-        }
-
-        Quaternion GetSettledRotation()
-        {
-            return Quaternion.FromToRotation(GetLocalNormal(GetTopFaceIndex()), Vector3.up);
-        }
-
         void RefreshLabel(int index)
         {
             if (!IsValidFaceIndex(index) || faceSlots[index].label == null)
@@ -448,56 +444,77 @@ namespace DieDiceDie.Dice
 
         void FixedUpdate()
         {
-            if (_isFixed)
+            if (!_yLocked || !IsRolling)
                 return;
-
-            if (!_yLocked)
-                return;
-
-            Vector3 velocity = _body.linearVelocity;
-            if (velocity.y != 0f)
-                _body.linearVelocity = new Vector3(velocity.x, 0f, velocity.z);
 
             float worldY = GetFixedWorldY();
-            Vector3 position = _body.position;
-            if (Mathf.Abs(position.y - worldY) > 0.0001f)
-                _body.MovePosition(new Vector3(position.x, worldY, position.z));
+            if (!_body.isKinematic)
+            {
+                Vector3 velocity = _body.linearVelocity;
+                if (velocity.y != 0f)
+                    _body.linearVelocity = new Vector3(velocity.x, 0f, velocity.z);
 
-            if (_settled)
-                return;
+                Vector3 position = _body.position;
+                if (Mathf.Abs(position.y - worldY) > 0.0001f)
+                    _body.MovePosition(new Vector3(position.x, worldY, position.z));
+            }
 
             TrySettle(worldY);
         }
 
         void TrySettle(float worldY)
         {
-            if (_body.linearVelocity.magnitude > settleSpeedThreshold
-                || _body.angularVelocity.magnitude > settleAngularThreshold)
+            if (!_settleRotation.HasValue)
             {
-                _settleTimer = 0f;
+                _rollElapsed += Time.fixedDeltaTime;
+                bool isSlow = _body.linearVelocity.magnitude <= settleSpeedThreshold
+                    && _body.angularVelocity.magnitude <= settleAngularThreshold;
+                _settleTimer = isSlow ? _settleTimer + Time.fixedDeltaTime : 0f;
+                float maxRollTime = _quickRoll ? QuickRollSeconds : MaxFreeRollSeconds;
+                if (_settleTimer < settleHoldTime && _rollElapsed < maxRollTime)
+                    return;
+
+                Quaternion current = _body.rotation;
+                Vector3 faceUp = current * GetLocalNormal(_targetFaceIndex);
+                _settleRotation = Quaternion.FromToRotation(faceUp, Vector3.up) * current;
+                SetFixedPhysics(true);
+            }
+
+            Quaternion target = _settleRotation.Value;
+            float snapSpeed = _quickRoll ? QuickSettleDegreesPerSecond : settleSnapDegreesPerSecond;
+            float step = Mathf.Max(1f, snapSpeed) * Time.fixedDeltaTime;
+            if (Quaternion.Angle(_body.rotation, target) > step)
+            {
+                _body.MoveRotation(Quaternion.RotateTowards(_body.rotation, target, step));
                 return;
             }
 
-            _settleTimer += Time.fixedDeltaTime;
-            if (_settleTimer < settleHoldTime)
-                return;
-
-            Quaternion targetRotation = GetSettledRotation();
-            Quaternion nextRotation = Quaternion.RotateTowards(
-                _body.rotation,
-                targetRotation,
-                settleSnapDegreesPerSecond * Time.fixedDeltaTime);
-
-            _body.MoveRotation(nextRotation);
-
-            if (Quaternion.Angle(nextRotation, targetRotation) > 0.5f)
-                return;
-
-            _body.MoveRotation(targetRotation);
-            _body.linearVelocity = Vector3.zero;
-            _body.angularVelocity = Vector3.zero;
-            _body.MovePosition(ResolveWallOverlap(new Vector3(_body.position.x, worldY, _body.position.z)));
+            _body.rotation = target;
+            _body.position = ResolveWallOverlap(
+                new Vector3(_body.position.x, GetMeshSettleY(worldY, target), _body.position.z), target);
+            if (_collider is MeshCollider)
+            {
+                _fixedLocalY = transform.parent != null
+                    ? transform.parent.InverseTransformPoint(_body.position).y
+                    : _body.position.y;
+            }
             MarkSettled();
+        }
+
+        float GetMeshSettleY(float rollY, Quaternion target)
+        {
+            if (_collider is not MeshCollider meshCollider || meshCollider.sharedMesh == null
+                || !meshCollider.sharedMesh.isReadable)
+                return rollY;
+
+            Mesh mesh = meshCollider.sharedMesh;
+            Vector3 scale = transform.lossyScale;
+            float supportHeight = 0f;
+            foreach (Vector3 vertex in mesh.vertices)
+                supportHeight = Mathf.Max(supportHeight, -(target * Vector3.Scale(vertex, scale)).y);
+
+            // The tray gives a mesh die extra clearance during rotation. Rest it on the lower face.
+            return rollY - mesh.bounds.extents.y * Mathf.Abs(scale.y) + supportHeight + 0.002f;
         }
 
         void MarkSettled()
@@ -509,13 +526,12 @@ namespace DieDiceDie.Dice
             SettleStateChanged?.Invoke(this);
         }
 
-        Vector3 ResolveWallOverlap(Vector3 desiredPosition)
+        Vector3 ResolveWallOverlap(Vector3 desiredPosition, Quaternion rotation)
         {
             if (_collider == null)
                 return desiredPosition;
 
             Vector3 resolved = desiredPosition;
-            Quaternion rotation = _body.rotation;
             Vector3 halfExtents = _collider.bounds.extents;
 
             for (int iteration = 0; iteration < 6; iteration++)

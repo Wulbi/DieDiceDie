@@ -104,6 +104,7 @@ namespace DieDiceDie
             {
                 GameManager.Instance.CategoryScoresChanged += RefreshTotalPoint;
                 GameManager.Instance.YachtPointTypesChanged += HandleYachtPointTypesChanged;
+                GameManager.Instance.DuelChanged += RefreshGameEndButton;
             }
 
             EventManager.Instance.AddListener(GameProgressEventType.LOOP_ENDED, RefreshTotalPoint);
@@ -126,6 +127,7 @@ namespace DieDiceDie
             {
                 GameManager.Instance.CategoryScoresChanged -= RefreshTotalPoint;
                 GameManager.Instance.YachtPointTypesChanged -= HandleYachtPointTypesChanged;
+                GameManager.Instance.DuelChanged -= RefreshGameEndButton;
             }
 
             if (gameEndButton != null)
@@ -166,6 +168,18 @@ namespace DieDiceDie
 
             ResolvePointRoots();
             EnsureGameEndButtonReceivesClicks();
+            if (totalPointText != null)
+            {
+                TMP_Text heading = Instantiate(totalPointText, transform, false);
+                heading.name = "Player Heading";
+                heading.text = "Your Scorecard";
+                heading.alignment = TextAlignmentOptions.Center;
+                heading.raycastTarget = false;
+                var rect = heading.rectTransform;
+                rect.anchorMin = new Vector2(0.06f, 0.86f);
+                rect.anchorMax = new Vector2(0.94f, 0.97f);
+                rect.offsetMin = rect.offsetMax = Vector2.zero;
+            }
         }
 
         void EnsureGameEndButtonReceivesClicks()
@@ -174,7 +188,10 @@ namespace DieDiceDie
                 return;
 
             foreach (TMP_Text label in gameEndButton.GetComponentsInChildren<TMP_Text>(true))
+            {
+                label.text = "Forfeit Run";
                 label.raycastTarget = false;
+            }
         }
 
         void BindGameEndButton()
@@ -191,7 +208,7 @@ namespace DieDiceDie
             if (GameManager.Instance == null)
                 return;
 
-            GameManager.Instance.TrySkipCurrentLoop();
+            GameManager.Instance.ForfeitRun();
         }
 
         void RefreshGameEndButton()
@@ -199,8 +216,9 @@ namespace DieDiceDie
             if (gameEndButton == null)
                 return;
 
-            bool canSkip = GameManager.Instance != null && GameManager.Instance.CanSkipCurrentLoop();
-            gameEndButton.SetInteractable(canSkip);
+            bool canForfeit = GameManager.Instance != null && GameManager.Instance.CanForfeit;
+            gameEndButton.SetInteractable(canForfeit);
+            gameEndButton.gameObject.SetActive(canForfeit);
         }
 
         void OnDestroy()

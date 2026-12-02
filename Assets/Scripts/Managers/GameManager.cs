@@ -1,8 +1,14 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
+using DieDiceDie;
 using DieDiceDie.Charms;
 using DieDiceDie.Dice;
+using DieDiceDie.Dialogue;
+using DieDiceDie.Growth;
 using DieDiceDie.Score;
+using DieDiceDie.Tutorial;
 using GameLogic.Enum;
 using UnityEngine;
 using UnityEngine.Serialization;
@@ -12,7 +18,33 @@ using UnityEngine.InputSystem;
 
 public class GameManager : MonoBehaviour
 {
-    public enum ProgressPhase { Playing, Shop }
+    public enum ProgressPhase { Playing, Shop, OpponentTurn, RoundResult }
+    public enum DuelOutcome { None, Win, Tie, Loss, Interrupted }
+
+    const float OpponentResultSeconds = 0.45f;
+    readonly List<YachtPointEnum> _opponentCategories = new();
+    readonly List<Die> _opponentTemplates = new(GameMasterScoreProfile.DicePerHand);
+    readonly System.Random _runSeedSource = new();
+    System.Random _profileRandom;
+    System.Random _opponentRollRandom;
+    GameMasterScoreProfile.Band _opponentBand;
+    int _opponentTargetScore;
+    DieData[] _originalTemplateData;
+    ScorecardState _opponentScorecard;
+
+    public DuelOutcome Outcome { get; private set; }
+    public int RunSeed { get; private set; }
+    public string OpponentProfileSummary { get; private set; } = string.Empty;
+    public IReadOnlyList<YachtPointEnum> OpponentCategories => _opponentCategories;
+    public int OpponentTotal => _opponentScorecard?.Total ?? 0;
+    public string OpponentLastPlay { get; private set; } = string.Empty;
+    public bool HasStarted { get; private set; }
+    public bool IsUiPaused { get; private set; }
+    public bool CanUsePlayerControls => HasStarted && !IsUiPaused
+        && Phase == ProgressPhase.Playing && !GameMasterDialogue.IsBlocking;
+    public bool CanForfeit => CanUsePlayerControls && !_tutorial.Active;
+    public bool CanKeepDice => CanUsePlayerControls && (!_tutorial.Active || _tutorial.CanKeep);
+    public event Action DuelChanged;
 
     public ProgressPhase Phase { get; private set; } = ProgressPhase.Playing;
 
@@ -24,6 +56,7 @@ public class GameManager : MonoBehaviour
     [SerializeField] Die[] templateDice;
     [SerializeField] DiceTray diceTray;
     [SerializeField] CategoryCharmManager categoryCharms;
+    [SerializeField] GameMasterScoreProfile gameMasterScoreProfile;
     [SerializeField] int startingRerolls = 3;
     [SerializeField] int diceShopRerollBonus = 1;
     [SerializeField] int startingTurn = 1;
@@ -39,6 +72,8 @@ public class GameManager : MonoBehaviour
     };
 
     readonly List<int> _topValues = new();
+    readonly YachtTutorial _tutorial = new();
+    bool _tutorialFinished;
     readonly List<YachtPointEnum> _activeYachtPointTypes = new();
     ScorecardState _scorecard;
     YachtScoreEvaluator _scoreEvaluator;
@@ -53,9 +88,22 @@ public class GameManager : MonoBehaviour
     public int TemplateDieCount => templateDice != null ? templateDice.Length : 0;
     public DiceTray Tray => diceTray;
     public CategoryCharmManager CategoryCharms => categoryCharms;
+    public RunGrowthState Growth { get; } = new();
+    public bool TutorialActive => _tutorial.Active;
+    public bool TutorialComplete => _tutorial.Complete;
+    public string TutorialInstruction => _tutorial.Instruction;
+    public bool CanStartTutorial => !_tutorialFinished && !_tutorial.Active && CanUsePlayerControls
+        && _currentTurn == startingTurn && _scorecard?.RecordedCount == 0 && _totalGamePoint == 0
+        && diceTray != null && !diceTray.HasActiveDice && _activeYachtPointTypes.Contains(YachtPointEnum.THREES)
+        && _maxRerollsPerTurn >= 2 && _tutorial.CanUseTemplates(templateDice);
     public IReadOnlyList<YachtPointEnum> YachtPointTypes => _activeYachtPointTypes;
-    public bool CanUsePencilReplacement => Phase == ProgressPhase.Shop && !_pencilReplacementUsedThisShop;
-    public bool CanPurchaseRerollUpgrade => Phase == ProgressPhase.Shop && !_diceShopRerollUpgradeUsedThisShop;
+    bool CanUseShop => HasStarted && !IsUiPaused
+        && Phase == ProgressPhase.Shop && !GameMasterDialogue.IsBlocking;
+    public bool CanUsePencilReplacement => CanUseShop && !_pencilReplacementUsedThisShop;
+    public bool CanPurchaseRerollUpgrade => CanUseShop && !_diceShopRerollUpgradeUsedThisShop;
+    public bool CanUseRerollToken => CanUsePlayerControls && !_tutorial.Active && _rerollsRemaining == 0
+        && Growth.RerollTokenCount > 0 && _topValues.Count > 0 && diceTray != null
+        && diceTray.GetFixedDice().Count < _topValues.Count;
     public IReadOnlyList<int> TopValues => _topValues;
     public int RerollsRemaining => _rerollsRemaining;
     public int CurrentTurn => _currentTurn;
@@ -91,6 +139,12 @@ public class GameManager : MonoBehaviour
     {
         Phase = ProgressPhase.Playing;
         _totalGamePoint = 0;
+        Growth.Reset();
+        _tutorial.Stop();
+        RunSeed = _runSeedSource.Next();
+        var runRandom = new System.Random(RunSeed);
+        _profileRandom = new System.Random(runRandom.Next());
+        _opponentRollRandom = new System.Random(runRandom.Next());
         _maxRerollsPerTurn = startingRerolls;
         _pencilReplacementUsedThisShop = false;
         _diceShopRerollUpgradeUsedThisShop = false;
@@ -111,7 +165,7 @@ public class GameManager : MonoBehaviour
 
     public bool TryReplaceYachtPointType(int slotIndex, YachtPointEnum newType)
     {
-        if (Phase != ProgressPhase.Shop)
+        if (!CanUseShop)
             return false;
 
         if (_pencilReplacementUsedThisShop)
@@ -135,7 +189,7 @@ public class GameManager : MonoBehaviour
 
     public bool TryPurchaseRerollUpgrade()
     {
-        if (Phase != ProgressPhase.Shop)
+        if (!CanUseShop)
             return false;
 
         if (_diceShopRerollUpgradeUsedThisShop)
@@ -157,7 +211,7 @@ public class GameManager : MonoBehaviour
 
     public bool TrySetTemplateDieFaceValue(int dieIndex, int faceIndex, int value)
     {
-        if (Phase != ProgressPhase.Shop)
+        if (!CanUseShop)
             return false;
 
         Die die = GetTemplateDie(dieIndex);
@@ -177,12 +231,84 @@ public class GameManager : MonoBehaviour
         return true;
     }
 
+    public bool TryBuyScorePerk() => CanUseShop && Growth.TryBuyScorePerk();
+
+    public bool TryBuyRerollToken() => CanUseShop && Growth.TryBuyRerollToken();
+
+    public bool TryUseRerollToken()
+    {
+        if (!CanUseRerollToken || !Growth.TryUseRerollToken())
+            return false;
+
+        _rerollsRemaining++;
+        RerollsChanged?.Invoke();
+        DuelChanged?.Invoke();
+        return true;
+    }
+
+    public void ToggleTutorial()
+    {
+        if (_tutorial.Active && CanUsePlayerControls)
+        {
+            _tutorialFinished = true;
+            _tutorial.Stop();
+            CloseScorecards();
+            ClearAllDiceAndTopValues();
+            ResetTurnState();
+            DuelChanged?.Invoke();
+        }
+        else if (CanStartTutorial)
+        {
+            _tutorial.Start();
+            DuelChanged?.Invoke();
+        }
+    }
+
+    public void NotifyKeepChanged()
+    {
+        if (_tutorial.CanKeep && diceTray != null)
+            _tutorial.UpdateKeeps(diceTray.GetFixedDice());
+        DuelChanged?.Invoke();
+    }
+
     void Start()
     {
-        if (diceTray != null)
-            diceTray.PrewarmDice(templateDice);
+        _originalTemplateData = new DieData[TemplateDieCount];
+        for (int i = 0; i < TemplateDieCount; i++)
+            _originalTemplateData[i] = templateDice[i]?.ToData();
 
+        if (diceTray != null)
+        {
+            diceTray.PrewarmDice(templateDice);
+            CreateGameMasterPlaceholder();
+        }
+
+        UIManager.Instance.PushPanel(UIPanelType.LOGO_PANEL);
+    }
+
+    public void StartGame(bool tutorial = false)
+    {
+        if (HasStarted || IsUiPaused)
+            return;
+
+        HasStarted = true;
+        UIManager.Instance.ClosePanel(UIPanelType.LOGO_PANEL);
         UIManager.Instance.PushPanel(UIPanelType.GAME_PANEL);
+        BeginRound();
+        if (tutorial)
+            ToggleTutorial();
+        else
+            PlayDuelIntroduction();
+        DuelChanged?.Invoke();
+    }
+
+    public void SetUiPaused(bool paused)
+    {
+        if (IsUiPaused == paused)
+            return;
+
+        IsUiPaused = paused;
+        DuelChanged?.Invoke();
     }
 
     void ResetTurnState()
@@ -204,8 +330,19 @@ public class GameManager : MonoBehaviour
 
     public ScoreResult EvaluateCategoryScore(YachtPointEnum category)
     {
+        if (!CanUsePlayerControls)
+            return ScoreResult.Invalid;
+
+        if (_tutorial.Active)
+        {
+            if (!_tutorial.CanScore || category != YachtPointEnum.THREES
+                || !YachtScoreRules.TryCalculate(category, _topValues, out int practiceScore))
+                return ScoreResult.Invalid;
+            return new ScoreResult(true, practiceScore, practiceScore);
+        }
+
         var context = new ScoreContext(category, _topValues);
-        return _scoreEvaluator.Evaluate(context);
+        return Growth.ApplyScorePerk(_scoreEvaluator.Evaluate(context));
     }
 
     public bool IsSlotScored(int slotIndex)
@@ -214,19 +351,25 @@ public class GameManager : MonoBehaviour
     }
 
     public bool TryGetSlotScore(int slotIndex, out int score)
+        => TryReadScore(_scorecard, slotIndex, out score);
+
+    public bool TryGetOpponentSlotScore(int slotIndex, out int score)
+        => TryReadScore(_opponentScorecard, slotIndex, out score);
+
+    static bool TryReadScore(ScorecardState card, int slotIndex, out int score)
     {
         score = 0;
-        if (_scorecard == null || slotIndex < 0 || slotIndex >= _scorecard.SlotCount)
+        if (card == null || slotIndex < 0 || slotIndex >= card.SlotCount)
             return false;
 
-        int? recorded = _scorecard.GetScore(slotIndex);
+        int? recorded = card.GetScore(slotIndex);
         score = recorded.GetValueOrDefault();
         return recorded.HasValue;
     }
 
     public bool TryCommitSlotScore(int slotIndex)
     {
-        if (Phase != ProgressPhase.Playing)
+        if (!CanUsePlayerControls)
             return false;
 
         if (_scorecard == null || slotIndex < 0 || slotIndex >= _activeYachtPointTypes.Count
@@ -238,73 +381,241 @@ public class GameManager : MonoBehaviour
             return false;
 
         ScoreResult result = EvaluateCategoryScore(category);
-        if (!result.IsValid || !_scorecard.TryRecord(slotIndex, result.DisplayScore))
+        if (!result.IsValid)
+            return false;
+        if (_tutorial.Active)
+        {
+            _tutorial.FinishScore();
+            CloseScorecards();
+            ClearAllDiceAndTopValues();
+            DuelChanged?.Invoke();
+            return true;
+        }
+
+        if (!_scorecard.TryRecord(slotIndex, result.DisplayScore))
             return false;
 
-        bool completesLoop = _currentTurn >= turnsPerLoop;
+        Phase = ProgressPhase.OpponentTurn;
         CategoryScoresChanged?.Invoke();
-        EndTurn();
-
-        if (completesLoop)
-            CompleteLoop();
-
+        StartCoroutine(PlayOpponentTurn());
         return true;
     }
 
-    public bool CanSkipCurrentLoop()
+    IEnumerator PlayOpponentTurn()
     {
-        return Phase == ProgressPhase.Playing;
-    }
-
-    public void TrySkipCurrentLoop()
-    {
-        if (!CanSkipCurrentLoop())
-            return;
-
-        CompleteLoop();
-    }
-
-    void CompleteLoop()
-    {
-        if (Phase != ProgressPhase.Playing)
-            return;
-
-        Phase = ProgressPhase.Shop;
-        _totalGamePoint += GetTotalPoint();
-        ClearCategoryScores();
+        OpponentLastPlay = string.Empty;
+        CloseScorecards();
         ClearAllDiceAndTopValues();
+        DuelChanged?.Invoke();
 
-        TotalGamePointChanged?.Invoke();
-        _pencilReplacementUsedThisShop = false;
-        _diceShopRerollUpgradeUsedThisShop = false;
-
-        _currentTurn = startingTurn;
-        RefillRerolls();
-
-        if (UIManager.Instance != null)
+        int[] selectedFaces = GameMasterTurnPlanner.PlanFaces(_opponentTemplates, OpponentCategories,
+            _opponentScorecard, _opponentTargetScore, _opponentBand.RerollsPerTurn,
+            _opponentRollRandom, out int rerollsUsed);
+        if (diceTray == null || diceTray.SpawnDiceFromTemplates(_opponentTemplates).Count != selectedFaces.Length
+            || !diceTray.TryRollDice(reposition: false, quick: true, selectedFaces: selectedFaces))
         {
-            if (UIManager.Instance.IsPanelOpen(UIPanelType.YACHT_PANEL))
-                UIManager.Instance.ClosePanel(UIPanelType.YACHT_PANEL);
-
-            UIManager.Instance.PushPanel(UIPanelType.SHOP_PANEL);
+            InterruptDuel("Could not roll the Game Master's configured dice.");
+            yield break;
         }
 
+        EventManager.Instance.TriggerEvent(GameProgressEventType.DICE_ROLLED);
+        yield return new WaitUntil(() => _topValues.Count == selectedFaces.Length);
+
+        if (!RecordOpponentScore(rerollsUsed))
+        {
+            InterruptDuel("The Game Master has no valid unrecorded category.");
+            yield break;
+        }
+
+        DuelChanged?.Invoke();
+        yield return new WaitForSeconds(OpponentResultSeconds);
+
+        bool roundComplete = _scorecard.IsComplete;
+        EndTurn(roundComplete);
+        if (roundComplete)
+        {
+            int comparison = TotalPoint.CompareTo(OpponentTotal);
+            CompleteRound(comparison > 0 ? DuelOutcome.Win
+                : comparison == 0 ? DuelOutcome.Tie : DuelOutcome.Loss);
+        }
+        else
+        {
+            Phase = ProgressPhase.Playing;
+            if (_currentTurn == startingTurn + 1)
+                GameMasterDialogue.TryReact("opponent_scores");
+            DuelChanged?.Invoke();
+        }
+    }
+
+    bool RecordOpponentScore(int rerollsUsed)
+    {
+        int slot = GameMasterTurnPlanner.ChooseSlot(OpponentCategories, _opponentScorecard, _topValues, out int score);
+        if (slot < 0 || !_opponentScorecard.TryRecord(slot, score))
+            return false;
+
+        string category = YachtScoreRules.GetDisplayName(OpponentCategories[slot]);
+        string rerollNote = rerollsUsed == 0 ? string.Empty : $"   |   Rerolls: {rerollsUsed}";
+        OpponentLastPlay = $"{string.Join(" · ", _topValues)}   |   {category} +{score}{rerollNote}";
+        return true;
+    }
+
+    public void ForfeitRun()
+    {
+        if (CanForfeit)
+            CompleteRound(DuelOutcome.Loss);
+    }
+
+    void InterruptDuel(string reason)
+    {
+        Debug.LogError(reason, this);
+        CompleteRound(DuelOutcome.Interrupted);
+    }
+
+    void CompleteRound(DuelOutcome outcome)
+    {
+        Phase = ProgressPhase.RoundResult;
+        Outcome = outcome;
+        ClearAllDiceAndTopValues();
+
+        if (outcome == DuelOutcome.Win)
+        {
+            _totalGamePoint += TotalPoint;
+            Growth.AwardCredits(TotalPoint);
+            TotalGamePointChanged?.Invoke();
+        }
+
+        DuelChanged?.Invoke();
         EventManager.Instance.TriggerEvent(GameProgressEventType.LOOP_ENDED);
+        OpenScorecards();
+        string dialogue = outcome switch
+        {
+            DuelOutcome.Win => "round_win",
+            DuelOutcome.Loss => "round_loss",
+            DuelOutcome.Tie => "round_tie",
+            _ => null
+        };
+        if (dialogue != null)
+            GameMasterDialogue.TryPlay(dialogue, () => DuelChanged?.Invoke());
+    }
+
+    public void ContinueFromRoundResult()
+    {
+        if (!HasStarted || IsUiPaused || Phase != ProgressPhase.RoundResult || GameMasterDialogue.IsBlocking)
+            return;
+
+        CloseScorecards();
+        switch (Outcome)
+        {
+            case DuelOutcome.Win:
+                Phase = ProgressPhase.Shop;
+                _pencilReplacementUsedThisShop = false;
+                _diceShopRerollUpgradeUsedThisShop = false;
+                UIManager.Instance?.PushPanel(UIPanelType.SHOP_PANEL);
+                DuelChanged?.Invoke();
+                break;
+            case DuelOutcome.Tie:
+                BeginRound(keepOpponentProfile: true);
+                break;
+            case DuelOutcome.Loss:
+            case DuelOutcome.Interrupted:
+                for (int i = 0; i < _originalTemplateData.Length; i++)
+                    GetTemplateDie(i)?.ApplyFrom(_originalTemplateData[i]);
+                ResetGameProgress();
+                YachtPointTypesChanged?.Invoke();
+                TotalGamePointChanged?.Invoke();
+                BeginRound();
+                PlayDuelIntroduction();
+                break;
+        }
     }
 
     public void StartNextLoop()
     {
-        if (Phase != ProgressPhase.Shop)
+        if (!CanUseShop)
             return;
 
+        UIManager.Instance?.CloseAllShopPanels();
+        BeginRound();
+    }
+
+    void PlayDuelIntroduction()
+    {
+        if (Phase == ProgressPhase.Playing)
+            GameMasterDialogue.TryPlay("duel_intro", () => DuelChanged?.Invoke());
+        DuelChanged?.Invoke();
+    }
+
+    void BeginRound(bool keepOpponentProfile = false)
+    {
+        if (!keepOpponentProfile && !SelectOpponentProfile())
+        {
+            InterruptDuel("Game Master score profile needs a valid weighted band with five dice and a category for each turn.");
+            return;
+        }
+
         Phase = ProgressPhase.Playing;
+        Outcome = DuelOutcome.None;
+        OpponentLastPlay = string.Empty;
+        _scorecard?.Reset();
+        _opponentScorecard?.Reset();
         ResetTurnState();
-        ClearAllDiceAndTopValues();
-
-        if (UIManager.Instance != null)
-            UIManager.Instance.CloseAllShopPanels();
-
+        CategoryScoresChanged?.Invoke();
+        DuelChanged?.Invoke();
         EventManager.Instance.TriggerEvent(GameProgressEventType.GAME_RESTARTED);
+    }
+
+    bool SelectOpponentProfile()
+    {
+        if (gameMasterScoreProfile == null || !gameMasterScoreProfile.TrySelectBand(
+            _profileRandom, _activeYachtPointTypes.Count, out _opponentBand))
+            return false;
+
+        _opponentCategories.Clear();
+        _opponentCategories.AddRange(_opponentBand.Categories);
+        _opponentScorecard = new ScorecardState(_opponentCategories.Count);
+        int min = _opponentBand.MinTargetScore;
+        int max = _opponentBand.MaxTargetScore;
+        _opponentTargetScore = min + (int)(_profileRandom.NextDouble() * ((long)max - min + 1));
+        _opponentBand.CopyDiceTo(_opponentTemplates);
+        diceTray?.PrewarmDice(_opponentTemplates);
+
+        var diceGroups = _opponentTemplates.GroupBy(die => die.FaceCount)
+            .Select(group => $"{group.Count()}×D{group.Key}");
+        OpponentProfileSummary = $"{_opponentBand.DisplayName} · Target {min}–{max} · "
+            + $"{string.Join(" + ", diceGroups)} · Rerolls: {_opponentBand.RerollsPerTurn}/turn";
+        return true;
+    }
+
+    public void OpenScorecards()
+    {
+        if (!HasStarted || IsUiPaused)
+            return;
+
+        var ui = UIManager.Instance;
+        if (!ui.IsPanelOpen(UIPanelType.YACHT_PANEL))
+            ui.PushPanel(UIPanelType.YACHT_PANEL);
+        if (!ui.IsPanelOpen(UIPanelType.OPPONENT_SCORE_PANEL))
+            ui.PushPanel(UIPanelType.OPPONENT_SCORE_PANEL);
+    }
+
+    void CloseScorecards()
+    {
+        var ui = UIManager.Instance;
+        if (ui.IsPanelOpen(UIPanelType.OPPONENT_SCORE_PANEL))
+            ui.ClosePanel(UIPanelType.OPPONENT_SCORE_PANEL);
+        if (ui.IsPanelOpen(UIPanelType.YACHT_PANEL))
+            ui.ClosePanel(UIPanelType.YACHT_PANEL);
+    }
+
+    void CreateGameMasterPlaceholder()
+    {
+        var marker = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        marker.name = "Game Master (Placeholder)";
+        marker.GetComponent<Collider>().enabled = false;
+        marker.transform.SetParent(diceTray.transform, false);
+        marker.transform.localPosition = new Vector3(1.1f, 0.9f, 3.25f);
+        marker.transform.localRotation = Quaternion.Euler(14f, 35f, 0f);
+        marker.transform.localScale = Vector3.one * 0.7f;
     }
 
     void ClearAllDiceAndTopValues()
@@ -315,25 +626,16 @@ public class GameManager : MonoBehaviour
         RefreshTopValues();
     }
 
-    void EndTurn()
+    void EndTurn(bool roundComplete)
     {
-        _currentTurn++;
-        RefillRerolls();
+        if (!roundComplete)
+        {
+            _currentTurn++;
+            RefillRerolls();
+            ClearAllDiceAndTopValues();
+        }
 
-        ClearAllDiceAndTopValues();
         EventManager.Instance.TriggerEvent(GameProgressEventType.TURN_ENDED);
-
-        if (UIManager.Instance != null && UIManager.Instance.IsPanelOpen(UIPanelType.YACHT_PANEL))
-            UIManager.Instance.ClosePanel(UIPanelType.YACHT_PANEL);
-    }
-
-    public void ClearCategoryScores()
-    {
-        if (_scorecard == null || _scorecard.RecordedCount == 0)
-            return;
-
-        _scorecard.Reset();
-        CategoryScoresChanged?.Invoke();
     }
 
     int GetTotalPoint()
@@ -343,6 +645,8 @@ public class GameManager : MonoBehaviour
 
     void OnEnable()
     {
+        if (instance == null)
+            instance = this;
         Die.SettleStateChanged += HandleDieSettleStateChanged;
     }
 
@@ -392,30 +696,49 @@ public class GameManager : MonoBehaviour
         diceTray.SyncActiveDice();
         foreach (Die die in diceTray.Dice)
         {
-            if (die != null && die.IsSettled)
-                _topValues.Add(die.TopValue);
+            if (die == null)
+                continue;
+            if (!die.IsSettled)
+            {
+                _topValues.Clear();
+                break;
+            }
+            _topValues.Add(die.TopValue);
         }
 
+        bool practiceAdvanced = _tutorial.SettleRoll(_topValues.Count);
         TopValuesChanged?.Invoke();
+        if (practiceAdvanced)
+            DuelChanged?.Invoke();
     }
 
     void Update()
     {
-        if (Phase != ProgressPhase.Playing)
+        if (!HasStarted || IsUiPaused || GameMasterDialogue.IsBlocking)
             return;
 
         if (WasShiftPressedThisFrame())
-            UIManager.Instance.TogglePanel(UIPanelType.YACHT_PANEL);
+            ToggleScorecards();
 
-        if (!WasSpacePressedThisFrame())
+        if (Phase == ProgressPhase.Playing && WasSpacePressedThisFrame())
+            RollDice();
+    }
+
+    void ToggleScorecards()
+    {
+        if (Phase == ProgressPhase.Shop || (_tutorial.Active && !_tutorial.CanScore))
             return;
 
-        RollDice();
+        var ui = UIManager.Instance;
+        if (ui.IsPanelOpen(UIPanelType.YACHT_PANEL) && ui.IsPanelOpen(UIPanelType.OPPONENT_SCORE_PANEL))
+            CloseScorecards();
+        else
+            OpenScorecards();
     }
 
     public void RollDice()
     {
-        if (Phase != ProgressPhase.Playing)
+        if (!CanUsePlayerControls || (_tutorial.Active && !_tutorial.CanRoll))
             return;
 
         if (_rerollsRemaining <= 0)
@@ -433,30 +756,28 @@ public class GameManager : MonoBehaviour
             return;
         }
 
-        bool rolled = false;
-
         diceTray.SyncActiveDice();
-
-        if (!diceTray.HasActiveDice)
-        {
+        bool hasActiveDice = diceTray.HasActiveDice;
+        if (!hasActiveDice)
             diceTray.SpawnDiceFromTemplates(templateDice);
-            diceTray.RollDice();
-            RefreshTopValues();
-            rolled = true;
-        }
-        else if (diceTray.HasRerollableDice)
+
+        int[] tutorialFaces = _tutorial.Active ? _tutorial.GetSelectedFaces(diceTray.Dice) : null;
+        if ((_tutorial.Active && tutorialFaces == null)
+            || !diceTray.TryRollDice(reposition: hasActiveDice, selectedFaces: tutorialFaces))
         {
-            diceTray.RerollNonFixedDice();
-            RefreshTopValues();
-            rolled = true;
+            if (!hasActiveDice)
+                diceTray.ClearSpawnedDice();
+            return;
         }
 
-        if (!rolled)
-            return;
-
+        if (_tutorial.Active)
+            _tutorial.StartRoll();
+        RefreshTopValues();
         _rerollsRemaining--;
         RerollsChanged?.Invoke();
         EventManager.Instance.TriggerEvent(GameProgressEventType.DICE_ROLLED);
+        if (_tutorial.Active)
+            DuelChanged?.Invoke();
     }
 
     static bool WasShiftPressedThisFrame()
