@@ -567,7 +567,7 @@ public class GameManager : MonoBehaviour
     bool SelectOpponentProfile()
     {
         if (gameMasterScoreProfile == null || !gameMasterScoreProfile.TrySelectBand(
-            _profileRandom, _activeYachtPointTypes.Count, out _opponentBand))
+            _profileRandom, _activeYachtPointTypes.Count, 1, out _opponentBand))
             return false;
 
         _opponentCategories.Clear();

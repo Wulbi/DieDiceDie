@@ -26,6 +26,8 @@ namespace DieDiceDie.Score
             [SerializeField, Min(0)] int minTargetScore;
             [SerializeField, Min(0)] int maxTargetScore;
             [SerializeField, Min(0)] int rerollsPerTurn;
+            [SerializeField, Min(1)] int minDuel = 1;
+            [SerializeField, Min(1)] int maxDuel = 10;
             [SerializeField] YachtPointEnum[] categories = (YachtPointEnum[])YachtScoreRules.ContainerCategories.Clone();
             [SerializeField] DiceGroup[] dice = Array.Empty<DiceGroup>();
 
@@ -34,12 +36,14 @@ namespace DieDiceDie.Score
             public int MinTargetScore => minTargetScore;
             public int MaxTargetScore => maxTargetScore;
             public int RerollsPerTurn => rerollsPerTurn;
+            public int MinDuel => minDuel;
+            public int MaxDuel => maxDuel;
             public IReadOnlyList<YachtPointEnum> Categories => categories;
 
             public bool HasValidConfiguration(int scoreSlotCount)
             {
                 if (string.IsNullOrWhiteSpace(displayName) || minTargetScore < 0
-                    || maxTargetScore < minTargetScore || rerollsPerTurn < 0 || dice == null)
+                    || maxTargetScore < minTargetScore || rerollsPerTurn < 0 || maxDuel < minDuel || dice == null)
                     return false;
 
                 if (categories == null || scoreSlotCount <= 0 || categories.Length != scoreSlotCount)
@@ -71,7 +75,7 @@ namespace DieDiceDie.Score
 
         [SerializeField] Band[] bands = Array.Empty<Band>();
 
-        public bool TrySelectBand(System.Random random, int scoreSlotCount, out Band selected)
+        public bool TrySelectBand(System.Random random, int scoreSlotCount, int duelNumber, out Band selected)
         {
             selected = null;
             if (bands == null)
@@ -80,7 +84,8 @@ namespace DieDiceDie.Score
             double totalWeight = 0;
             foreach (var band in bands)
             {
-                if (band == null || band.SelectionWeight <= 0)
+                if (band == null || band.SelectionWeight <= 0
+                    || duelNumber < band.MinDuel || duelNumber > band.MaxDuel)
                     continue;
                 if (!band.HasValidConfiguration(scoreSlotCount))
                     return false;
@@ -90,7 +95,8 @@ namespace DieDiceDie.Score
             double ticket = random.NextDouble() * totalWeight;
             foreach (var band in bands)
             {
-                if (band == null || band.SelectionWeight <= 0)
+                if (band == null || band.SelectionWeight <= 0
+                    || duelNumber < band.MinDuel || duelNumber > band.MaxDuel)
                     continue;
                 ticket -= band.SelectionWeight;
                 if (ticket < 0)
