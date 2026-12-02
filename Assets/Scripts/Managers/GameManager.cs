@@ -91,7 +91,7 @@ public class GameManager : MonoBehaviour
     public RunGrowthState Growth { get; } = new();
     public bool TutorialActive => _tutorial.Active;
     public bool TutorialComplete => _tutorial.Complete;
-    public string TutorialInstruction => _tutorial.Instruction;
+    public string TutorialInstruction => _tutorial.GetInstruction(GameMasterDialogue.Language);
     public bool CanStartTutorial => !_tutorialFinished && !_tutorial.Active && CanUsePlayerControls
         && _currentTurn == startingTurn && _scorecard?.RecordedCount == 0 && _totalGamePoint == 0
         && diceTray != null && !diceTray.HasActiveDice && _activeYachtPointTypes.Contains(YachtPointEnum.THREES)
@@ -412,7 +412,7 @@ public class GameManager : MonoBehaviour
             _opponentScorecard, _opponentTargetScore, _opponentBand.RerollsPerTurn,
             _opponentRollRandom, out int rerollsUsed);
         if (diceTray == null || diceTray.SpawnDiceFromTemplates(_opponentTemplates).Count != selectedFaces.Length
-            || !diceTray.TryRollDice(reposition: false, quick: true, selectedFaces: selectedFaces))
+            || !diceTray.TryRollDice(quick: true, selectedFaces: selectedFaces))
         {
             InterruptDuel("Could not roll the Game Master's configured dice.");
             yield break;
@@ -763,7 +763,7 @@ public class GameManager : MonoBehaviour
 
         int[] tutorialFaces = _tutorial.Active ? _tutorial.GetSelectedFaces(diceTray.Dice) : null;
         if ((_tutorial.Active && tutorialFaces == null)
-            || !diceTray.TryRollDice(reposition: hasActiveDice, selectedFaces: tutorialFaces))
+            || !diceTray.TryRollDice(reroll: hasActiveDice, selectedFaces: tutorialFaces))
         {
             if (!hasActiveDice)
                 diceTray.ClearSpawnedDice();

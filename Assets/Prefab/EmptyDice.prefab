@@ -1248,10 +1248,6 @@ MonoBehaviour:
   mass: 0.08
   linearDamping: 0.35
   angularDamping: 0.55
-  settleSpeedThreshold: 0.12
-  settleAngularThreshold: 0.45
-  settleHoldTime: 0.3
-  settleSnapDegreesPerSecond: 540
   faceSlots:
   - localNormal: {x: 0, y: 0, z: -1}
     label: {fileID: 4666875302925012362}

@@ -29,6 +29,23 @@ namespace DieDiceDie.Tutorial
             _ => string.Empty
         };
 
+        public string GetInstruction(string language)
+        {
+            if (!string.Equals(language, "ko", StringComparison.OrdinalIgnoreCase))
+                return Instruction;
+
+            return Current switch
+            {
+                Step.FirstRoll => "Space를 눌러 주사위 다섯 개를 굴려 보세요.",
+                Step.RollingFirst or Step.RollingAgain => "주사위가 멈출 때까지 기다려 주세요.",
+                Step.Keep => "3이 나온 주사위 두 개를 클릭해서 고정하세요.",
+                Step.Reroll => "Space를 다시 누르세요. 고정한 주사위 두 개는 그대로 남습니다.",
+                Step.Score => "Shift로 점수표를 열고 Threes에 기록하세요. 3 세 개는 9점입니다.",
+                Step.Complete => "연습으로 9점을 기록했습니다! 이제 게임마스터와 대결해 보세요.",
+                _ => string.Empty
+            };
+        }
+
         public bool CanUseTemplates(IReadOnlyList<Die> templates)
         {
             if (templates == null || templates.Count != FirstHand.Length)

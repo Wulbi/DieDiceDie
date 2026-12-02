@@ -1,6 +1,7 @@
 using TMPro;
 using UnityEngine;
 using DieDiceDie.UI;
+using DieDiceDie.Dialogue;
 
 namespace DieDiceDie
 {
@@ -54,6 +55,7 @@ namespace DieDiceDie
 
         void OnDisable()
         {
+            GameMasterDialogue.HideTutorial();
             CasinoTheme.Changed -= ApplyTheme;
             if (GameManager.Instance != null)
             {
@@ -112,11 +114,17 @@ namespace DieDiceDie
             string detail = string.IsNullOrEmpty(game.OpponentLastPlay)
                 ? game.OpponentProfileSummary
                 : $"GM: {game.OpponentLastPlay}";
-            duelStatus.text = game.TutorialActive
-                ? $"Practice\n{game.TutorialInstruction}"
-                : $"{status}   |   {totals}\n{detail}";
+            duelStatus.gameObject.SetActive(!game.TutorialActive);
+            duelStatus.transform.parent.GetComponent<UnityEngine.UI.Image>().enabled = !game.TutorialActive;
+            if (game.TutorialActive)
+                GameMasterDialogue.ShowTutorial();
+            else
+            {
+                GameMasterDialogue.HideTutorial();
+                duelStatus.text = $"{status}   |   {totals}\n{detail}";
+            }
 
-            practiceButton.gameObject.SetActive(game.CanStartTutorial || game.TutorialActive);
+            practiceButton.gameObject.SetActive(game.CanStartTutorial);
             practiceLabel.text = game.TutorialComplete ? "Start duel" : game.TutorialActive ? "Skip practice" : "Learn controls";
             tokenButton.gameObject.SetActive(game.CanUsePlayerControls && !game.TutorialActive && game.Growth.RerollTokenCount > 0);
             tokenButton.interactable = game.CanUseRerollToken;

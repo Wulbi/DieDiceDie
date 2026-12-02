@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace DieDiceDie.Dice
 {
@@ -16,10 +17,11 @@ namespace DieDiceDie.Dice
         [SerializeField] DiceFixController diceFix;
         [SerializeField] Vector2 traySize = new(12f, 8f);
         [SerializeField] float wallHeight = 1.2f;
-        [SerializeField] float dieHalfHeight = 0.7f;
         [SerializeField] float wallThickness = 0.25f;
-        [SerializeField] float rollForce = 3f;
-        [SerializeField] float rollTorque = 10f;
+        [FormerlySerializedAs("rollForce")]
+        [SerializeField, Min(0.1f)] float launchSpeed = 3f;
+        [FormerlySerializedAs("rollTorque")]
+        [SerializeField, Min(0.1f)] float spinSpeed = 10f;
         [SerializeField] PhysicsMaterial trayPhysicsMaterial;
 
         readonly List<Die> _dice = new();
@@ -210,19 +212,12 @@ namespace DieDiceDie.Dice
 
         void PrepareDieOnTray(Die die, int layoutIndex, int count, float floorTopY)
         {
-            Transform dieTransform = die.transform;
-            dieTransform.localRotation = RandomRotation();
-
-            float spawnY = floorTopY + GetDieHalfHeight(die.gameObject);
-            Vector3 localPos = GetSpawnLocalPosition(layoutIndex, count, floorTopY);
-            localPos.y = spawnY;
-            dieTransform.localPosition = localPos;
-
-            die.LockLocalY(spawnY);
-            die.ResetPhysics();
+            Vector3 localPosition = GetSpawnLocalPosition(layoutIndex, count, floorTopY);
+            Vector3 worldPosition = dieRoot.TransformPoint(localPosition);
+            die.PrepareForRoll(worldPosition, dieRoot.rotation * RandomRotation(), worldPosition.y);
         }
 
-        public bool TryRollDice(bool reposition, bool quick = false, IReadOnlyList<int> selectedFaces = null)
+        public bool TryRollDice(bool reroll = false, bool quick = false, IReadOnlyList<int> selectedFaces = null)
         {
             var rolls = new List<(Die Die, int FaceIndex)>(_dice.Count);
             foreach (Die die in _dice)
@@ -249,21 +244,21 @@ namespace DieDiceDie.Dice
             if (rolls.Count == 0 || (selectedFaces != null && rolls.Count != selectedFaces.Count))
                 return false;
 
-            if (reposition)
-            {
-                float floorTopY = GetFloorTopLocalY();
-                for (int i = 0; i < rolls.Count; i++)
-                    PrepareDieOnTray(rolls[i].Die, i, rolls.Count, floorTopY);
-            }
-
             foreach (var (die, faceIndex) in rolls)
             {
-                Vector3 force = new(
-                    Random.Range(-rollForce, rollForce),
-                    0f,
-                    Random.Range(-rollForce, rollForce));
-                Vector3 torque = Random.insideUnitSphere * rollTorque;
-                die.Roll(faceIndex, force, torque, quick);
+                float angle = Random.Range(0f, 2f * Mathf.PI);
+                Vector3 direction = new(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                if (reroll)
+                {
+                    Vector3 towardCenter = Vector3.ProjectOnPlane(dieRoot.position - die.Body.position, Vector3.up);
+                    if (towardCenter.sqrMagnitude > 1f)
+                        direction = (direction + towardCenter.normalized * 0.65f).normalized;
+                }
+
+                float lift = reroll ? 1.65f : 0.65f;
+                Vector3 velocity = direction * (launchSpeed * Random.Range(0.65f, 1.15f)) + Vector3.up * lift;
+                Vector3 axis = Vector3.Cross(Vector3.up, direction) + Vector3.up * Random.Range(-0.25f, 0.25f);
+                die.Roll(faceIndex, velocity, axis * (spinSpeed * Random.Range(0.7f, 1.1f)), quick);
             }
 
             return true;
@@ -378,15 +373,14 @@ namespace DieDiceDie.Dice
             float margin = 0.8f;
             float halfW = traySize.x * 0.5f - margin;
             float halfD = traySize.y * 0.5f - margin;
-            float spawnY = floorTopY + dieHalfHeight;
 
             if (count == 1)
-                return new Vector3(0f, spawnY, 0f);
+                return new Vector3(0f, floorTopY, 0f);
 
             float t = (index + 0.5f) / count;
             float x = Mathf.Lerp(-halfW, halfW, t);
             float z = Random.Range(-halfD * 0.5f, halfD * 0.5f);
-            return new Vector3(x, spawnY, z);
+            return new Vector3(x, floorTopY, z);
         }
 
         static Quaternion RandomRotation()
@@ -395,20 +389,6 @@ namespace DieDiceDie.Dice
                 Random.Range(0f, 360f),
                 Random.Range(0f, 360f),
                 Random.Range(0f, 360f));
-        }
-
-        static float GetDieHalfHeight(GameObject dieInstance)
-        {
-            if (dieInstance.TryGetComponent(out BoxCollider box))
-                return box.size.y * dieInstance.transform.localScale.y * 0.5f;
-
-            if (dieInstance.TryGetComponent(out MeshCollider meshCollider) && meshCollider.sharedMesh != null)
-                return meshCollider.sharedMesh.bounds.extents.y * Mathf.Abs(dieInstance.transform.localScale.y);
-
-            if (dieInstance.TryGetComponent(out Collider collider))
-                return collider.bounds.extents.y;
-
-            return 0.7f;
         }
 
         void EnsureTrayBoundsInHierarchy()

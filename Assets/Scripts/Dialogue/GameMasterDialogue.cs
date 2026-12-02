@@ -32,6 +32,8 @@ namespace DieDiceDie.Dialogue
         public static bool IsBlocking => _view != null && _view._blocking;
 
         bool _blocking;
+        bool _tutorial;
+        Vector2Int _tutorialViewSize;
         List<DialogueTable.Line> _lines;
         int _lineIndex;
         float _reactionEnds;
@@ -59,19 +61,48 @@ namespace DieDiceDie.Dialogue
         public static bool TryPlay(string eventId, Action onComplete = null)
             => TryShow(eventId, true, onComplete);
 
-        public static bool TryReact(string eventId) => ReactionsEnabled && TryShow(eventId, false, null);
+        public static bool TryReact(string eventId) => ReactionsEnabled
+            && (_view == null || !_view._tutorial) && TryShow(eventId, false, null);
+
+        public static void ShowTutorial()
+        {
+            var game = GameManager.Instance;
+            if (game == null || !game.TutorialActive || IsBlocking || !EnsureView())
+                return;
+
+            _view._tutorial = true;
+            _view._blocking = false;
+            _view._lines = null;
+            _view._onComplete = null;
+            Layout(_view._card, new Vector2(0.15f, 0.14f), new Vector2(0.85f, 0.365f));
+            _view._card.GetComponent<Image>().raycastTarget = false;
+            _view._advance.gameObject.SetActive(true);
+            _view._languageToggle.gameObject.SetActive(true);
+            _view.transform.SetAsLastSibling();
+            _view._card.gameObject.SetActive(true);
+            _view.ApplyTheme();
+            _view.ShowLine();
+        }
+
+        public static void HideTutorial()
+        {
+            if (_view == null || !_view._tutorial)
+                return;
+            _view._tutorial = false;
+            _view._card.gameObject.SetActive(false);
+        }
 
         public static void RefreshAppearance()
         {
             if (_view == null || _view._card == null)
                 return;
-            if (!ReactionsEnabled && !_view._blocking)
+            if (!ReactionsEnabled && !_view._blocking && !_view._tutorial)
             {
                 _view._card.gameObject.SetActive(false);
                 return;
             }
             _view.ApplyTheme();
-            if (_view._lines != null && _view._lines.Count > 0)
+            if (_view._tutorial || _view._lines != null && _view._lines.Count > 0)
                 _view.ShowLine();
         }
 
@@ -88,6 +119,15 @@ namespace DieDiceDie.Dialogue
             if (_events == null || !_events.TryGetValue(eventId, out var lines))
                 return false;
 
+            if (!EnsureView())
+                return false;
+
+            _view.Open(lines, block, onComplete);
+            return true;
+        }
+
+        static bool EnsureView()
+        {
             if (_view == null)
             {
                 var canvas = GameObject.Find("UI Canvas");
@@ -99,12 +139,19 @@ namespace DieDiceDie.Dialogue
                 _view.BuildView();
             }
 
-            _view.Open(lines, block, onComplete);
             return true;
         }
 
         void Update()
         {
+            if (_tutorial)
+            {
+                if (GameManager.Instance == null || !GameManager.Instance.TutorialActive)
+                    HideTutorial();
+                else if (_tutorialViewSize != new Vector2Int(Screen.width, Screen.height))
+                    ShowLine();
+                return;
+            }
             if (GameManager.Instance != null && GameManager.Instance.IsUiPaused)
             {
                 _reactionEnds += Time.unscaledDeltaTime;
@@ -134,6 +181,7 @@ namespace DieDiceDie.Dialogue
         void Open(List<DialogueTable.Line> lines, bool block, Action onComplete)
         {
             _lines = lines;
+            _tutorial = false;
             _lineIndex = 0;
             _blocking = block;
             _onComplete = onComplete;
@@ -150,6 +198,16 @@ namespace DieDiceDie.Dialogue
 
         void ShowLine()
         {
+            if (_tutorial)
+            {
+                ShowTutorialLine();
+                return;
+            }
+            _speaker.fontStyle = FontStyles.Normal;
+            _speaker.fontSizeMin = 15f;
+            _speaker.fontSizeMax = 28f;
+            _advanceLabel.fontSizeMin = 15f;
+            _advanceLabel.fontSizeMax = 22f;
             bool korean = Language == "ko";
             if ((korean || _blocking) && _koreanFont == null)
             {
@@ -172,6 +230,11 @@ namespace DieDiceDie.Dialogue
 
         void Advance()
         {
+            if (_tutorial)
+            {
+                GameManager.Instance?.ToggleTutorial();
+                return;
+            }
             if (!_blocking)
                 return;
             if (++_lineIndex < _lines.Count)
@@ -185,6 +248,32 @@ namespace DieDiceDie.Dialogue
             _blocking = false;
             _card.gameObject.SetActive(false);
             complete?.Invoke();
+        }
+
+        void ShowTutorialLine()
+        {
+            var game = GameManager.Instance;
+            if (game == null)
+                return;
+
+            bool korean = Language == "ko";
+            float scale = Mathf.Clamp(Mathf.Min(Screen.width / 1920f, Screen.height / 1080f), 0.8f, 1.5f);
+            _tutorialViewSize = new Vector2Int(Screen.width, Screen.height);
+            _speaker.font = _line.font = _advanceLabel.font = _languageLabel.font = CasinoTheme.Font;
+            _speaker.text = korean ? "튜토리얼" : "TUTORIAL";
+            _speaker.fontSizeMin = 24f * scale;
+            _speaker.fontSizeMax = 30f * scale;
+            _speaker.fontStyle = FontStyles.Bold;
+            _line.text = game.TutorialInstruction;
+            _line.fontSizeMin = 30f * TextScale * scale;
+            _line.fontSizeMax = 36f * TextScale * scale;
+            _line.color = CasinoTheme.Current == CasinoStyle.Contract ? CasinoTheme.Ink : CasinoTheme.Text;
+            _languageLabel.text = korean ? "EN" : "한국어";
+            _advanceLabel.text = korean
+                ? (game.TutorialComplete ? "본게임 시작" : "연습 건너뛰기")
+                : (game.TutorialComplete ? "START DUEL" : "SKIP");
+            _advanceLabel.fontSizeMin = 15f * scale;
+            _advanceLabel.fontSizeMax = 22f * scale;
         }
 
         void BuildView()
