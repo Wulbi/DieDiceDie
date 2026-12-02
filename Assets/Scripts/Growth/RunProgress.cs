@@ -4,7 +4,7 @@ namespace DieDiceDie.Growth
 {
     public sealed class RunProgress
     {
-        public const int DefaultDuelCount = 10;
+        public const int DefaultDuelCount = 5;
 
         public RunProgress(int duelCount = DefaultDuelCount)
         {

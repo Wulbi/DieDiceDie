@@ -5,10 +5,10 @@ using NUnit.Framework;
 public class RunProgressTests
 {
     [Test]
-    public void StartsAtFirstDuelOfTen()
+    public void StartsAtFirstDuelOfFive()
     {
         var run = new RunProgress();
-        Assert.That(run.DuelCount, Is.EqualTo(10));
+        Assert.That(run.DuelCount, Is.EqualTo(5));
         Assert.That(run.CurrentDuel, Is.EqualTo(1));
         Assert.That(run.Wins, Is.Zero);
         Assert.That(run.IsCleared, Is.False);
@@ -24,16 +24,16 @@ public class RunProgressTests
     }
 
     [Test]
-    public void TenthWinClearsTheRun()
+    public void FinalWinClearsTheRun()
     {
         var run = new RunProgress();
-        for (int i = 0; i < 9; i++)
+        for (int i = 0; i < run.DuelCount - 1; i++)
             run.RecordWin();
-        Assert.That(run.CurrentDuel, Is.EqualTo(10));
+        Assert.That(run.CurrentDuel, Is.EqualTo(run.DuelCount));
         Assert.That(run.IsCleared, Is.False);
         run.RecordWin();
         Assert.That(run.IsCleared, Is.True);
-        Assert.That(run.CurrentDuel, Is.EqualTo(10));
+        Assert.That(run.CurrentDuel, Is.EqualTo(run.DuelCount));
     }
 
     [Test]
@@ -50,7 +50,7 @@ public class RunProgressTests
     public void ResetReturnsToFirstDuel()
     {
         var run = new RunProgress();
-        for (int i = 0; i < 10; i++)
+        for (int i = 0; i < run.DuelCount; i++)
             run.RecordWin();
         run.Reset();
         Assert.That(run.CurrentDuel, Is.EqualTo(1));

@@ -14,11 +14,10 @@ public class GameMasterScoreProfileTests
     }
 
     [TestCase(1, "Standard")]
-    [TestCase(3, "Standard")]
+    [TestCase(2, "Standard")]
+    [TestCase(3, "Tactical")]
     [TestCase(4, "Tactical")]
-    [TestCase(7, "Tactical")]
-    [TestCase(8, "Veteran")]
-    [TestCase(10, "Veteran")]
+    [TestCase(5, "Veteran")]
     public void DuelNumberSelectsItsBand(int duel, string expected)
     {
         var profile = Load();
@@ -31,7 +30,7 @@ public class GameMasterScoreProfileTests
     }
 
     [TestCase(0)]
-    [TestCase(11)]
+    [TestCase(6)]
     public void DuelBeyondConfiguredRangeSelectsNothing(int duel)
     {
         Assert.That(Load().TrySelectBand(new System.Random(1), Slots, duel, out var band), Is.False);
@@ -44,7 +43,7 @@ public class GameMasterScoreProfileTests
         var profile = Load();
         var first = new System.Random(1234);
         var second = new System.Random(1234);
-        for (int duel = 1; duel <= 10; duel++)
+        for (int duel = 1; duel <= 5; duel++)
         {
             profile.TrySelectBand(first, Slots, duel, out var a);
             profile.TrySelectBand(second, Slots, duel, out var b);

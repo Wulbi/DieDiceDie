@@ -19,7 +19,7 @@ MonoBehaviour:
     maxTargetScore: 41
     rerollsPerTurn: 0
     minDuel: 1
-    maxDuel: 3
+    maxDuel: 2
     categories: 000000000100000002000000030000000400000005000000
     dice:
     - prefab: {fileID: 8100000000000000011, guid: b17090b21a5109244b1c99a828fadc0b, type: 3}
@@ -29,8 +29,8 @@ MonoBehaviour:
     minTargetScore: 36
     maxTargetScore: 50
     rerollsPerTurn: 1
-    minDuel: 4
-    maxDuel: 7
+    minDuel: 3
+    maxDuel: 4
     categories: 000000000100000002000000030000000400000005000000
     dice:
     - prefab: {fileID: 8100000000000000011, guid: b17090b21a5109244b1c99a828fadc0b, type: 3}
@@ -42,8 +42,8 @@ MonoBehaviour:
     minTargetScore: 45
     maxTargetScore: 60
     rerollsPerTurn: 2
-    minDuel: 8
-    maxDuel: 10
+    minDuel: 5
+    maxDuel: 5
     categories: 000000000100000002000000030000000400000005000000
     dice:
     - prefab: {fileID: 8100000000000000011, guid: b17090b21a5109244b1c99a828fadc0b, type: 3}
