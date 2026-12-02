@@ -1,0 +1,39 @@
+del "T_a"
+del "T_b"
+del "T_c"
+del "T_d"
+del "T_e"
+del "T_f"
+group "Dice_Source" @0,0,-6.5
+  regpoly "D4_Source" r=0.70 poly=0 pivot=center mat=Dice_D4_Red @-4.8,0.7,0
+  superellipsoid "D6_Source" w=0.84 d=0.84 h=0.84 e1=0.15 e2=0.15 seg=24 rings=24 smooth=1 pivot=center mat=Dice_D6_Ivory @-3.2,0.7,0
+  regpoly "D8_Source" r=0.64 poly=2 pivot=center mat=Dice_D8_Indigo @-1.6,0.7,0
+  regpoly "D12_Source" r=0.56 poly=3 pivot=center mat=Dice_D12_Amber @1.6,0.7,0
+  regpoly "D20_Source" r=0.62 poly=4 pivot=center mat=Dice_D20_Violet @3.2,0.7,0
+group "DiceTray_Source" @0,0,0
+  box "Base" w=12.9 d=8.9 h=0.15 mat=Tray_BlackLacquer @0,-0.17,0
+  box "Felt" w=12 d=8 h=0.02 mat=Tray_Felt @0,-0.02,0
+  box "Wall_N" w=12.5 d=0.25 h=1.22 mat=Tray_BlackLacquer @0,-0.02,4.125
+  box "Wall_S" w=12.5 d=0.25 h=1.22 mat=Tray_BlackLacquer @0,-0.02,-4.125
+  box "Wall_E" w=0.25 d=8 h=1.22 mat=Tray_BlackLacquer @6.125,-0.02,0
+  box "Wall_W" w=0.25 d=8 h=1.22 mat=Tray_BlackLacquer @-6.125,-0.02,0
+  box "Rail_N" w=12.7 d=0.4 h=0.06 mat=Tray_Gold @0,1.2,4.125
+  box "Rail_S" w=12.7 d=0.4 h=0.06 mat=Tray_Gold @0,1.2,-4.125
+  box "Rail_E" w=0.4 d=7.85 h=0.06 mat=Tray_Gold @6.125,1.2,0
+  box "Rail_W" w=0.4 d=7.85 h=0.06 mat=Tray_Gold @-6.125,1.2,0
+  box "Trim_N" w=12.94 d=0.04 h=0.05 mat=Tray_Gold @0,-0.07,4.47
+  box "Trim_S" w=12.94 d=0.04 h=0.05 mat=Tray_Gold @0,-0.07,-4.47
+  box "Trim_E" w=0.04 d=8.9 h=0.05 mat=Tray_Gold @6.47,-0.07,0
+  box "Trim_W" w=0.04 d=8.9 h=0.05 mat=Tray_Gold @-6.47,-0.07,0
+  cylinder "Post_NE" r=0.24 h=1.45 disksegments=24 smooth=1 mat=Tray_Gold @6.125,-0.17,4.125
+  cylinder "Post_NW" r=0.24 h=1.45 disksegments=24 smooth=1 mat=Tray_Gold @-6.125,-0.17,4.125
+  cylinder "Post_SE" r=0.24 h=1.45 disksegments=24 smooth=1 mat=Tray_Gold @6.125,-0.17,-4.125
+  cylinder "Post_SW" r=0.24 h=1.45 disksegments=24 smooth=1 mat=Tray_Gold @-6.125,-0.17,-4.125
+  sphere "Finial_NE" r=0.15 seg=20 rings=12 smooth=1 pivot=center mat=Tray_Gold @6.125,1.32,4.125
+  sphere "Finial_NW" r=0.15 seg=20 rings=12 smooth=1 pivot=center mat=Tray_Gold @-6.125,1.32,4.125
+  sphere "Finial_SE" r=0.15 seg=20 rings=12 smooth=1 pivot=center mat=Tray_Gold @6.125,1.32,-4.125
+  sphere "Finial_SW" r=0.15 seg=20 rings=12 smooth=1 pivot=center mat=Tray_Gold @-6.125,1.32,-4.125
+  box "Inlay_N" w=11.35 d=0.05 h=0.004 mat=Tray_Gold @0,0,3.65
+  box "Inlay_S" w=11.35 d=0.05 h=0.004 mat=Tray_Gold @0,0,-3.65
+  box "Inlay_E" w=0.05 d=7.25 h=0.004 mat=Tray_Gold @5.65,0,0
+  box "Inlay_W" w=0.05 d=7.25 h=0.004 mat=Tray_Gold @-5.65,0,0
