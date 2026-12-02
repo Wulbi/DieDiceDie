@@ -57,6 +57,7 @@ public class GameManager : MonoBehaviour
     [SerializeField] DiceTray diceTray;
     [SerializeField] CategoryCharmManager categoryCharms;
     [SerializeField] GameMasterScoreProfile gameMasterScoreProfile;
+    [SerializeField, Min(1)] int duelsPerRun = RunProgress.DefaultDuelCount;
     [SerializeField] int startingRerolls = 3;
     [SerializeField] int diceShopRerollBonus = 1;
     [SerializeField] int startingTurn = 1;
@@ -89,6 +90,10 @@ public class GameManager : MonoBehaviour
     public DiceTray Tray => diceTray;
     public CategoryCharmManager CategoryCharms => categoryCharms;
     public RunGrowthState Growth { get; } = new();
+    RunProgress _run;
+    public int CurrentDuel { get; private set; }
+    public int DuelCount => _run.DuelCount;
+    public bool RunCleared => _run.IsCleared;
     public bool TutorialActive => _tutorial.Active;
     public bool TutorialComplete => _tutorial.Complete;
     public string TutorialInstruction => _tutorial.GetInstruction(GameMasterDialogue.Language);
@@ -132,6 +137,7 @@ public class GameManager : MonoBehaviour
             categoryCharms = FindAnyObjectByType<CategoryCharmManager>();
 
         _scoreEvaluator = new YachtScoreEvaluator(GetCategoryModifiers);
+        _run = new RunProgress(duelsPerRun);
         ResetGameProgress();
     }
 
@@ -139,6 +145,8 @@ public class GameManager : MonoBehaviour
     {
         Phase = ProgressPhase.Playing;
         _totalGamePoint = 0;
+        _run.Reset();
+        CurrentDuel = _run.CurrentDuel;
         Growth.Reset();
         _tutorial.Stop();
         RunSeed = _runSeedSource.Next();
@@ -482,6 +490,7 @@ public class GameManager : MonoBehaviour
             _totalGamePoint += TotalPoint;
             Growth.AwardCredits(TotalPoint);
             TotalGamePointChanged?.Invoke();
+            _run.RecordWin();
         }
 
         DuelChanged?.Invoke();
@@ -489,7 +498,7 @@ public class GameManager : MonoBehaviour
         OpenScorecards();
         string dialogue = outcome switch
         {
-            DuelOutcome.Win => "round_win",
+            DuelOutcome.Win => RunCleared ? "run_clear" : "round_win",
             DuelOutcome.Loss => "round_loss",
             DuelOutcome.Tie => "round_tie",
             _ => null
@@ -507,6 +516,12 @@ public class GameManager : MonoBehaviour
         switch (Outcome)
         {
             case DuelOutcome.Win:
+                if (RunCleared)
+                {
+                    StartNewRun();
+                    break;
+                }
+
                 Phase = ProgressPhase.Shop;
                 _pencilReplacementUsedThisShop = false;
                 _diceShopRerollUpgradeUsedThisShop = false;
@@ -518,15 +533,20 @@ public class GameManager : MonoBehaviour
                 break;
             case DuelOutcome.Loss:
             case DuelOutcome.Interrupted:
-                for (int i = 0; i < _originalTemplateData.Length; i++)
-                    GetTemplateDie(i)?.ApplyFrom(_originalTemplateData[i]);
-                ResetGameProgress();
-                YachtPointTypesChanged?.Invoke();
-                TotalGamePointChanged?.Invoke();
-                BeginRound();
-                PlayDuelIntroduction();
+                StartNewRun();
                 break;
         }
+    }
+
+    void StartNewRun()
+    {
+        for (int i = 0; i < _originalTemplateData.Length; i++)
+            GetTemplateDie(i)?.ApplyFrom(_originalTemplateData[i]);
+        ResetGameProgress();
+        YachtPointTypesChanged?.Invoke();
+        TotalGamePointChanged?.Invoke();
+        BeginRound();
+        PlayDuelIntroduction();
     }
 
     public void StartNextLoop()
@@ -547,10 +567,14 @@ public class GameManager : MonoBehaviour
 
     void BeginRound(bool keepOpponentProfile = false)
     {
-        if (!keepOpponentProfile && !SelectOpponentProfile())
+        if (!keepOpponentProfile)
         {
-            InterruptDuel("Game Master score profile needs a valid weighted band with five dice and a category for each turn.");
-            return;
+            CurrentDuel = _run.CurrentDuel;
+            if (!SelectOpponentProfile())
+            {
+                InterruptDuel("Game Master score profile needs a valid weighted band with five dice and a category for each turn.");
+                return;
+            }
         }
 
         Phase = ProgressPhase.Playing;
@@ -567,7 +591,7 @@ public class GameManager : MonoBehaviour
     bool SelectOpponentProfile()
     {
         if (gameMasterScoreProfile == null || !gameMasterScoreProfile.TrySelectBand(
-            _profileRandom, _activeYachtPointTypes.Count, 1, out _opponentBand))
+            _profileRandom, _activeYachtPointTypes.Count, CurrentDuel, out _opponentBand))
             return false;
 
         _opponentCategories.Clear();
@@ -581,7 +605,7 @@ public class GameManager : MonoBehaviour
 
         var diceGroups = _opponentTemplates.GroupBy(die => die.FaceCount)
             .Select(group => $"{group.Count()}×D{group.Key}");
-        OpponentProfileSummary = $"{_opponentBand.DisplayName} · Target {min}–{max} · "
+        OpponentProfileSummary = $"{_opponentBand.DisplayName} · "
             + $"{string.Join(" + ", diceGroups)} · Rerolls: {_opponentBand.RerollsPerTurn}/turn";
         return true;
     }

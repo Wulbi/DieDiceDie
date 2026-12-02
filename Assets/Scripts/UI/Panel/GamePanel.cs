@@ -101,7 +101,7 @@ namespace DieDiceDie
                 GameManager.ProgressPhase.OpponentTurn => "Game Master’s turn",
                 GameManager.ProgressPhase.RoundResult => game.Outcome switch
                 {
-                    GameManager.DuelOutcome.Win => "You win the round",
+                    GameManager.DuelOutcome.Win => game.RunCleared ? "Run cleared" : "You win the round",
                     GameManager.DuelOutcome.Tie => "Draw",
                     GameManager.DuelOutcome.Loss => "Run ended",
                     _ => "Round interrupted"
@@ -121,7 +121,7 @@ namespace DieDiceDie
             else
             {
                 GameMasterDialogue.HideTutorial();
-                duelStatus.text = $"{status}   |   {totals}\n{detail}";
+                duelStatus.text = $"Duel {game.CurrentDuel}/{game.DuelCount}   |   {status}   |   {totals}\n{detail}";
             }
 
             practiceButton.gameObject.SetActive(game.CanStartTutorial);
@@ -133,7 +133,7 @@ namespace DieDiceDie
             continueButton.gameObject.SetActive(game.Phase == GameManager.ProgressPhase.RoundResult);
             continueLabel.text = game.Outcome switch
             {
-                GameManager.DuelOutcome.Win => "Open shop",
+                GameManager.DuelOutcome.Win => game.RunCleared ? "New run" : "Open shop",
                 GameManager.DuelOutcome.Tie => "Rematch",
                 _ => "New run"
             };
