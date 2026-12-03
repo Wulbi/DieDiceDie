@@ -10,11 +10,8 @@ namespace DieDiceDie
         public override UIPanelType TypeOfPanel => UIPanelType.GAME_PANEL;
         public override UIPanelStyleType TypeOfPanelStyle => UIPanelStyleType.PANEL;
 
-        [SerializeField] TMP_Text totalGamePointNumText;
-        [SerializeField] TMP_Text rerollNumText;
-        [SerializeField] TMP_Text turnNumText;
-
         TMP_Text duelStatus;
+        RerollDiceIcons rerollIcons;
         TMP_Text continueLabel;
         UnityEngine.UI.Button continueButton;
         UnityEngine.UI.Button practiceButton;
@@ -39,7 +36,6 @@ namespace DieDiceDie
             CasinoTheme.Changed += ApplyTheme;
             if (GameManager.Instance != null)
             {
-                GameManager.Instance.TotalGamePointChanged += RefreshTotalGamePoint;
                 GameManager.Instance.RerollsChanged += RefreshRerolls;
                 GameManager.Instance.DuelChanged += RefreshDuel;
                 GameManager.Instance.TopValuesChanged += RefreshDuel;
@@ -59,7 +55,6 @@ namespace DieDiceDie
             CasinoTheme.Changed -= ApplyTheme;
             if (GameManager.Instance != null)
             {
-                GameManager.Instance.TotalGamePointChanged -= RefreshTotalGamePoint;
                 GameManager.Instance.RerollsChanged -= RefreshRerolls;
                 GameManager.Instance.DuelChanged -= RefreshDuel;
                 GameManager.Instance.TopValuesChanged -= RefreshDuel;
@@ -80,11 +75,7 @@ namespace DieDiceDie
             if (GameManager.Instance == null)
                 return;
 
-            RefreshTotalGamePoint();
             RefreshRerolls();
-
-            if (turnNumText != null)
-                turnNumText.text = GameManager.Instance.CurrentTurn.ToString();
             RefreshDuel();
         }
 
@@ -110,10 +101,6 @@ namespace DieDiceDie
                 _ => "Your turn"
             };
 
-            string totals = $"You {game.TotalPoint}   /   Null {game.OpponentTotal}";
-            string detail = string.IsNullOrEmpty(game.OpponentLastPlay)
-                ? game.OpponentProfileSummary
-                : $"Null: {game.OpponentLastPlay}";
             duelStatus.gameObject.SetActive(!game.TutorialActive);
             duelStatus.transform.parent.GetComponent<UnityEngine.UI.Image>().enabled = !game.TutorialActive;
             if (game.TutorialActive)
@@ -121,7 +108,7 @@ namespace DieDiceDie
             else
             {
                 GameMasterDialogue.HideTutorial();
-                duelStatus.text = $"Duel {game.CurrentDuel}/{game.DuelCount}   |   {status}   |   {totals}\n{detail}";
+                duelStatus.text = $"Duel {game.CurrentDuel}/{game.DuelCount}  ·  {status}";
             }
 
             practiceButton.gameObject.SetActive(game.CanStartTutorial);
@@ -145,23 +132,31 @@ namespace DieDiceDie
             var cardRect = (RectTransform)card.transform;
             cardRect.SetParent(transform, false);
             cardRect.anchorMin = cardRect.anchorMax = new Vector2(0.5f, 1f);
-            cardRect.pivot = new Vector2(0.5f, 0f);
-            cardRect.anchoredPosition = new Vector2(0f, 8f);
-            cardRect.sizeDelta = new Vector2(720f, 104f);
+            cardRect.pivot = new Vector2(0.5f, 1f);
+            cardRect.anchoredPosition = new Vector2(0f, -12f);
+            cardRect.sizeDelta = new Vector2(640f, 44f);
             var background = card.GetComponent<UnityEngine.UI.Image>();
             CasinoTheme.ApplySurface(background);
             background.raycastTarget = false;
-            duelStatus = CreateDuelLabel("Scores", cardRect, 28f);
+            duelStatus = CreateDuelLabel("Scores", cardRect, 22f);
             duelStatus.enableAutoSizing = true;
-            duelStatus.fontSizeMin = 18f;
-            duelStatus.fontSizeMax = 28f;
+            duelStatus.fontSizeMin = 14f;
+            duelStatus.fontSizeMax = 22f;
 
-            (continueButton, continueLabel) = CreateAction("Duel Continue", cardRect, 0f,
+            // Action buttons sit in the bottom margin (the tray fills the area just below the top line).
+            var panelRect = (RectTransform)transform;
+            (continueButton, continueLabel) = CreateAction("Duel Continue", panelRect, 560f,
                 () => GameManager.Instance?.ContinueFromRoundResult());
-            (practiceButton, practiceLabel) = CreateAction("Tutorial Action", cardRect, -116f,
+            (practiceButton, practiceLabel) = CreateAction("Tutorial Action", panelRect, -560f,
                 () => GameManager.Instance?.ToggleTutorial());
-            (tokenButton, tokenLabel) = CreateAction("Reroll Token Action", cardRect, 116f,
+            (tokenButton, tokenLabel) = CreateAction("Reroll Token Action", panelRect, 560f,
                 () => GameManager.Instance?.TryUseRerollToken());
+
+            rerollIcons = RerollDiceIcons.Create(panelRect);
+            var iconRect = (RectTransform)rerollIcons.transform;
+            iconRect.anchorMin = iconRect.anchorMax = new Vector2(0.5f, 0f);
+            iconRect.pivot = new Vector2(0.5f, 0f);
+            iconRect.anchoredPosition = new Vector2(0f, 14f);
             ApplyTheme();
         }
 
@@ -173,9 +168,9 @@ namespace DieDiceDie
                 typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.Button));
             var buttonRect = (RectTransform)button.transform;
             buttonRect.SetParent(parent, false);
-            buttonRect.anchorMin = buttonRect.anchorMax = new Vector2(0.5f, 1f);
+            buttonRect.anchorMin = buttonRect.anchorMax = new Vector2(0.5f, 0f);
             buttonRect.pivot = new Vector2(0.5f, 0f);
-            buttonRect.anchoredPosition = new Vector2(x == 0f ? 0f : Mathf.Sign(x) * 220f, 10f);
+            buttonRect.anchoredPosition = new Vector2(x, 14f);
             buttonRect.sizeDelta = new Vector2(200f, 48f);
             var buttonImage = button.GetComponent<UnityEngine.UI.Image>();
             var control = button.GetComponent<UnityEngine.UI.Button>();
@@ -205,18 +200,11 @@ namespace DieDiceDie
 
         void RefreshRerolls()
         {
-            if (rerollNumText == null || GameManager.Instance == null)
+            if (GameManager.Instance == null)
                 return;
-
-            rerollNumText.text = GameManager.Instance.RerollsRemaining.ToString();
-        }
-
-        void RefreshTotalGamePoint()
-        {
-            if (totalGamePointNumText == null || GameManager.Instance == null)
-                return;
-
-            totalGamePointNumText.text = GameManager.Instance.TotalGamePoint.ToString();
+            if (rerollIcons == null)
+                BuildDuelStatus();
+            rerollIcons.SetCount(GameManager.Instance.RerollsRemaining);
         }
     }
 }
