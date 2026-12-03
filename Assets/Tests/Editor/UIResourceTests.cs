@@ -19,6 +19,19 @@ public class UIResourceTests
     }
 
     [Test]
+    public void YachtPointPanelCatalog_HasPanelForEveryCategory()
+    {
+        var catalog = Resources.Load<DieDiceDie.YachtPointPanelCatalog>("YachtPointPanelCatalog");
+        Assert.That(catalog, Is.Not.Null);
+        foreach (GameLogic.Enum.YachtPointEnum category in Enum.GetValues(typeof(GameLogic.Enum.YachtPointEnum)))
+        {
+            if (category == GameLogic.Enum.YachtPointEnum.NONE)
+                continue;
+            Assert.That(catalog.TryGetPanelPrefab(category, out _), Is.True, category.ToString());
+        }
+    }
+
+    [Test]
     public void RegisteredPanelTypesAreDefinedAndUnique()
     {
         var types = new HashSet<UIPanelType>();

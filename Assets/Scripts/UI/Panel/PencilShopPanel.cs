@@ -157,9 +157,10 @@ namespace DieDiceDie
             if (!GameManager.Instance.CanUsePencilReplacement || _selectedSlotIndex < 0)
                 return;
 
-            for (int i = 0; i < YachtScoreRules.ContainerCategories.Length; i++)
+            IReadOnlyList<YachtPointEnum> offers = GameManager.Instance.PencilOffers;
+            for (int i = 0; i < offers.Count; i++)
             {
-                YachtPointEnum category = YachtScoreRules.ContainerCategories[i];
+                YachtPointEnum category = offers[i];
                 CreateActionButton(
                     candidateListRoot,
                     $"Candidate_{category}",

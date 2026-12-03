@@ -19,17 +19,6 @@ namespace DieDiceDie
             YachtPointEnum.SIXES,
         };
 
-        public static bool IsContainerCategory(YachtPointEnum pointType)
-        {
-            foreach (YachtPointEnum category in ContainerCategories)
-            {
-                if (category == pointType)
-                    return true;
-            }
-
-            return false;
-        }
-
         public static string GetDisplayName(YachtPointEnum pointType)
         {
             return pointType switch

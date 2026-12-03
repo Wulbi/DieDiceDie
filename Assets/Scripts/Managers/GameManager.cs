@@ -32,6 +32,8 @@ public class GameManager : MonoBehaviour
     System.Random _profileRandom;
     System.Random _opponentRollRandom;
     System.Random _playerRollRandom;
+    System.Random _shopRandom;
+    readonly List<YachtPointEnum> _pencilOffers = new();
     readonly RollResolver _rollResolver = RollResolver.Uniform();
     readonly List<Die> _rollingDice = new();
     readonly List<int> _fixedRollValues = new();
@@ -77,6 +79,7 @@ public class GameManager : MonoBehaviour
     [SerializeField, Min(1)] int duelsPerRun = RunProgress.DefaultDuelCount;
     [SerializeField] int startingRerolls = 3;
     [SerializeField] int diceShopRerollBonus = 1;
+    [SerializeField] CategoryOfferWeight[] pencilOfferWeights = CategoryOfferDrawer.CreateDefaultWeights();
     [SerializeField] int startingTurn = 1;
     [SerializeField] int turnsPerLoop = 6;
     [SerializeField] List<YachtPointEnum> yachtPointTypes = new()
@@ -119,6 +122,8 @@ public class GameManager : MonoBehaviour
         && diceTray != null && !diceTray.HasActiveDice && _activeYachtPointTypes.Contains(YachtPointEnum.THREES)
         && _maxRerollsPerTurn >= 2 && _tutorial.CanUseTemplates(templateDice);
     public IReadOnlyList<YachtPointEnum> YachtPointTypes => _activeYachtPointTypes;
+    /// <summary>Categories the pencil shop offers this visit (drawn once on entering the shop).</summary>
+    public IReadOnlyList<YachtPointEnum> PencilOffers => _pencilOffers;
     bool CanUseShop => HasStarted && !IsUiPaused
         && Phase == ProgressPhase.Shop && !GameMasterDialogue.IsBlocking;
     public bool CanUsePencilReplacement => CanUseShop && !_pencilReplacementUsedThisShop;
@@ -177,6 +182,8 @@ public class GameManager : MonoBehaviour
         _profileRandom = new System.Random(runRandom.Next());
         _opponentRollRandom = new System.Random(runRandom.Next());
         _playerRollRandom = new System.Random(runRandom.Next());
+        _shopRandom = new System.Random(runRandom.Next());
+        _pencilOffers.Clear();
         _maxRerollsPerTurn = startingRerolls;
         _pencilReplacementUsedThisShop = false;
         _diceShopRerollUpgradeUsedThisShop = false;
@@ -206,8 +213,7 @@ public class GameManager : MonoBehaviour
         if (slotIndex < 0 || slotIndex >= _activeYachtPointTypes.Count)
             return false;
 
-        if (newType == YachtPointEnum.NONE
-            || !DieDiceDie.YachtScoreRules.IsContainerCategory(newType))
+        if (newType == YachtPointEnum.NONE || !_pencilOffers.Contains(newType))
             return false;
 
         if (_activeYachtPointTypes[slotIndex] == newType)
@@ -596,6 +602,9 @@ public class GameManager : MonoBehaviour
 
                 Phase = ProgressPhase.Shop;
                 _pencilReplacementUsedThisShop = false;
+                _pencilOffers.Clear();
+                _pencilOffers.AddRange(CategoryOfferDrawer.Draw(pencilOfferWeights, _activeYachtPointTypes,
+                    CategoryOfferDrawer.DefaultOfferCount, _shopRandom));
                 _diceShopRerollUpgradeUsedThisShop = false;
                 UIManager.Instance?.PushPanel(UIPanelType.SHOP_PANEL);
                 DuelChanged?.Invoke();
