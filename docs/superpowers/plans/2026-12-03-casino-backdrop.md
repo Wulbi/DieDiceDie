@@ -8,14 +8,15 @@
 
 - **씬** `Assets/Scenes/CasinoBackdrop.unity`
   - `Casino_Environment`: 구운 프리팹 인스턴스 (활성)
-  - `Casino (UModelerX source)`: 편집용 UModelerX 원본 (비활성). 수정하려면 켜고 고친 뒤 `bake_casino.cs`로 다시 굽는다.
+  - `Casino (UModelerX source)`: 편집용 UModelerX 원본 (비활성). 수정하려면 켜고 고친 뒤 `bake_props.cs`로 다시 굽는다.
   - `Yacht_PlaySet`: `DiceTray_Casino` 프리팹(Game 씬과 같은 위치 x=-1.1) + 연출용 `EmptyDice` 5개
   - `Presentation Camera`: 테이블 앞 플레이어 시점 (후처리 켜짐)
   - `GameView Camera (reference)`: Game 씬 카메라와 같은 위치·각도 (y=8, 수직 하향, FOV 60), 꺼진 상태로 참고용
 - **셰이더** `Assets/Art/Shaders/DieDiceDieToon.shader` (`DieDiceDie/Toon`): 카지노·주사위·트레이 머티리얼 공용 툰 셰이더
-- **프리팹** `Assets/Art/Casino/Prefabs/Casino_Environment.prefab`: 머티리얼별로 합친 메시 25개 + 네온 TMP 텍스트 + 조명 4개 + 전역 후처리 볼륨. UModelerX 컴포넌트 없음. Game 씬 원점에 그대로 놓으면 트레이(x=-1.1)와 테이블 위치가 맞는다.
-- **에셋** `Assets/Art/Casino/`: 머티리얼 28종, 텍스처(카펫 무늬·점수표·실내 반사 큐브맵, 모두 코드로 생성), 메시 25개, 후처리 프로필 `Casino_PostFX.asset`
-- **스크린샷** `docs/thesis-screenshots/casino/`: `01_room_shell_umodelerx`, `02_yacht_table_with_tray`, `03_background_set_wide`, `04_final_hero_postfx`, `05_game_camera_topdown`, 툰·라운딩 적용 후 `06_toon_rounded_hero`, `07_toon_rounded_wide`, `08_toon_rounded_table_closeup`
+- **프리팹** `Assets/Art/Casino/Prefabs/Casino_Environment.prefab`: 프랍 프리팹 인스턴스 52개를 담은 컨테이너 + 조명 4개 + 전역 후처리 볼륨. UModelerX 컴포넌트 없음. Game 씬 원점에 그대로 놓으면 트레이(x=-1.1)와 테이블 위치가 맞는다.
+- **프랍 프리팹** `Assets/Art/Casino/Prefabs/Props/` 19종 (아래 "프랍별 프리팹 분리" 참고)
+- **에셋** `Assets/Art/Casino/`: 머티리얼 28종, 텍스처(카펫 무늬·점수표·실내 반사 큐브맵, 모두 코드로 생성), 프랍 메시 20개(`Meshes/Props/`), 후처리 프로필 `Casino_PostFX.asset`
+- **스크린샷** `docs/thesis-screenshots/casino/`: `01_room_shell_umodelerx`, `02_yacht_table_with_tray`, `03_background_set_wide`, `04_final_hero_postfx`, `05_game_camera_topdown`, 툰·라운딩 적용 후 `06_toon_rounded_hero`, `07_toon_rounded_wide`, `08_toon_rounded_table_closeup`, 3차 수정 `09_craps_pillar_overlap_before`, `10_craps_moved_after`, `11_props_prefab_wide`, `12_emptydice_toon`
 - **재현 스크립트** `docs/superpowers/plans/casino-backdrop-scripts/`: UModelerX DSL 생성기(`gen_room.py`, `gen_table.py`, `gen_bg.py`, `chair2.umx`)와 MCP `execute_code`용 C#(머티리얼·조명·후처리·굽기)
 
 ## 구성
@@ -63,9 +64,31 @@
 - `execute_code`에서 머티리얼에 `Undo.RecordObject`를 걸고 바꾸면, 이후 다른 호출 때 변경이 디스크에 남지 않고 Lit으로 되돌아간 적이 있다. 머티리얼 변환 스크립트에서는 Undo를 쓰지 않고 `SetDirty` + `SaveAssets`만 쓴다.
 - 씬의 모든 TextMeshPro를 훑어 문구를 바꾸면 연출용 주사위의 숫자 TMP(Num1~6)까지 바뀐다. 네온 이름(`NS_Text`, `NeonSign_Text`)만 골라서 바꾼다(`neon_text_azael.cs`).
 
-## 남은 결정 / 다음 단계
+## 프랍별 프리팹 분리 + 크랩스 위치 수정 + 본편 주사위 툰 (3차 수정)
 
-- 게임 본편 주사위(`Assets/Prefab/EmptyDice.prefab`)와 기존 `Assets/Prefab/*.mat`은 아직 URP Lit이다. 툰으로 통일하려면 같은 변환을 적용하면 된다.
+2차까지는 머티리얼별로 모든 프랍을 한 메시로 합쳤기 때문에(예: 금색 부품 전부가 `Casino_Tray_Gold` 하나), 프랍 하나만 옮기거나 다시 쓸 수 없었다. 이번에는 프랍마다 프리팹을 만들었다(`bake_props.cs`).
+
+**구조**
+- 각 프랍은 메시 하나 + 머티리얼별 서브메시로 되어 있다. 피벗은 프랍 바닥 중심(펜던트 램프·샹들리에는 천장 고정점)이고 단위는 미터다. 라운딩과 UV3 외곽선 노멀은 2차와 같은 규칙을 쓴다.
+- `Casino_Environment` → `Casino`(위치 10.1,-22.01,0, 스케일 28) → `Room` / `GameTables` / `Slots` / `Bar` / `YachtArea` / `Decor` 아래에 프랍 인스턴스를 배치했다. 원본 UModelerX 렌더러 236개는 모두 어떤 프랍에 들어가며, 빠진 것이 없는지 굽는 스크립트가 직접 검사한다.
+- 반복되는 프랍은 한 번만 굽고 여러 번 배치한다. 같은 프리팹 하나를 쓰는 경우는 기둥 ×4, 샹들리에 ×3, 크롬 의자 ×7(룰렛 3 + 블랙잭 4), 바 의자 ×5, 슬롯머신 ×10, 슬롯 의자 ×10이다. 슬롯머신은 LinearArray로 복제된 원본을 x 범위로 잘라 첫 대만 쓰고, 화면은 `Screen` 자식 렌더러로 분리했다. 화면 머티리얼 A/B/C는 인스턴스 오버라이드로 세 대마다 반복한다.
+- 프랍 목록: RoomShell, Pillar, Chandelier, NeonSign(네온 TMP 글자 포함), RouletteTable, BlackjackTable, CrapsTable, Stool, BarStool, Bar(선반·병 포함), SlotMachine, SlotStool, Stanchions, YachtTable, Armchair(게임 마스터 의자), PendantLamp, DiceCup, ScorePad(연필 포함), ChipStacks.
+- 고유 프랍 정점 합계는 약 82k다(인스턴스를 포함한 장면 전체는 2차와 같은 수준이다). 예전의 머티리얼별 합친 메시 25개는 아무 데서도 참조하지 않는 것을 확인한 뒤 삭제했다.
+
+**크랩스 테이블 위치**
+- 원래 위치 (4.6, 7.0), 회전 -25°에서는 캐비닛이 Pillar_3 (4.5, 6.8)을 관통하고 있었다(`09_craps_pillar_overlap_before`). 기둥과 다른 프랍이 겹치는지 원본 렌더러를 전부 검사했는데, 겹친 것은 이 테이블 하나뿐이었다.
+- 오른쪽 벽 앞, Pillar_1과 Pillar_3 사이의 빈 공간 (6.5, 4.4), 회전 -75°로 옮겼다. 기둥 받침까지 1m 이상, 벽 징두리까지 약 0.4m 떨어져 있다(`10_craps_moved_after`). 원본 씬의 `Craps` 그룹 Transform을 고쳤으므로 다시 구워도 유지된다. `gen_bg.py`의 `group "Craps" @4.6,0,7.0 rot=0,-25,0`은 옛 값이니, 원본을 DSL로 다시 만들 때는 `@6.5,0,4.4 rot=0,-75,0`을 쓴다.
+
+**본편 주사위 툰 전환**
+- `Assets/Prefab/`의 `WhiteMaterial`(EmptyDice), `BlackMaterial`(BlackEmptyDice), `D8Indigo`(D8Dice)를 `DieDiceDie/Toon`으로 바꿨다(`tooncvt_prefab_dice.cs`). 값은 `Dice_*` 머티리얼과 같다(하이라이트 0.22, 외곽선 2px). 흰 주사위는 그늘색을 조금 밝게 줬다.
+- EmptyDice 메시(`Dice_d6_LP`)는 서드파티 FBX 안에 있어 UV3를 넣을 수 없다. 그래서 UV3를 넣은 복사본 `Assets/Art/Dice/Meshes/Dice_d6_Outline.asset`을 만들어 EmptyDice·BlackEmptyDice의 MeshFilter를 바꿨다. 충돌은 BoxCollider라 영향이 없다. `D8Octahedron.asset`에는 UV3를 직접 추가했고, MeshCollider는 같은 메시를 그대로 쓴다(`dice_prefab_outline.cs`).
+- 외곽선이 끊기지 않는 것은 임시로 폭 8px 초록 외곽선을 줘서 확인했다. 확인한 뒤 원래 값으로 되돌렸다.
+
+**작업 중 발견한 것**
+- MCP `execute_code`는 `AssetDatabase.DeleteAsset` 패턴을 막는다. 참조 검사는 `AssetDatabase.GetDependencies`로 하고, 파일 삭제는 `git rm` 뒤 `refresh_unity`로 했다.
+- 비활성 오브젝트의 `Renderer.bounds`는 비어 있다. 기둥 위치처럼 원본(비활성) 좌표가 필요하면 Transform이나 메시 로컬 bounds를 써야 한다.
+
+## 남은 결정 / 다음 단계
 
 - **Game 씬 적용은 하지 않았다.** 지금 Game 카메라는 높이 8에서 수직으로 내려다봐서 화면을 트레이가 거의 채우고, 카지노는 오른쪽 테이블 펠트 일부만 보인다(`05_game_camera_topdown`). 배경이 보이게 하려면 카메라를 기울이거나(예: `Presentation Camera`와 비슷한 3/4 시점), 롤 연출 때만 카메라를 바꾸는 방식이 필요하다. 카메라를 바꾸면 UI 배치와 주사위 클릭 판정에도 영향이 있으니 결정 후 진행한다.
 - Game 씬에 넣을 때 조명이 겹친다: Game 씬의 Directional Light와 스카이박스를 끄거나 줄여야 실내 분위기가 난다.
