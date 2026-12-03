@@ -48,13 +48,13 @@ namespace DieDiceDie.Tests
         }
 
         [Test]
-        public void SpentIcons_AreGreyAndFaded()
+        public void SpentIcons_AreGreyAndFaded_FromTheLeft()
         {
             icons.SetCount(1, 3);
             var images = icons.GetComponentsInChildren<Image>();
             Assert.AreEqual(3, images.Length);
-            Assert.AreEqual(1f, images[0].color.a, 0.001f);
-            for (int i = 1; i < 3; i++)
+            Assert.AreEqual(1f, images[2].color.a, 0.001f, "rightmost icon stays lit");
+            for (int i = 0; i < 2; i++)
             {
                 var c = images[i].color;
                 Assert.Less(c.a, 0.6f, "spent icon should be faded");

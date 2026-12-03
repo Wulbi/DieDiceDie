@@ -44,7 +44,7 @@ namespace DieDiceDie.UI
             return row.GetComponent<RerollDiceIcons>();
         }
 
-        /// <summary>Shows max(remaining, max) dice; the first <paramref name="remaining"/> are lit, the rest greyed out.
+        /// <summary>Shows max(remaining, max) dice; the last <paramref name="remaining"/> are lit, spent ones on the left are greyed out.
         /// Reroll tokens can push remaining above max, in which case every die is lit.</summary>
         public void SetCount(int remaining, int max)
         {
@@ -52,10 +52,11 @@ namespace DieDiceDie.UI
             int total = Mathf.Max(remaining, max);
             while (icons.Count < total)
                 icons.Add(CreateIcon());
+            int spent = total - remaining; // spent dice grey out from the left
             for (int i = 0; i < icons.Count; i++)
             {
                 icons[i].gameObject.SetActive(i < total);
-                icons[i].color = i < remaining ? CasinoTheme.Text : SpentColor;
+                icons[i].color = i < spent ? SpentColor : CasinoTheme.Text;
             }
             ActiveCount = remaining;
         }
