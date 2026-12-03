@@ -37,23 +37,11 @@ namespace DieDiceDie.Score
                 if (slot < 0 || scorecard.Total + (double)score >= targetAfterTurn)
                     break;
 
-                int keepValue = categories[slot] switch
-                {
-                    YachtPointEnum.ONES => 1,
-                    YachtPointEnum.TWOS => 2,
-                    YachtPointEnum.THREES => 3,
-                    YachtPointEnum.FOURS => 4,
-                    YachtPointEnum.FIVES => 5,
-                    YachtPointEnum.SIXES => 6,
-                    _ => 0
-                };
-                if (keepValue == 0)
-                    break;
-
+                bool[] keep = ChooseKeep(categories[slot], values);
                 var rolling = new List<int>(count);
                 for (int i = 0; i < count; i++)
                 {
-                    if (values[i] != keepValue)
+                    if (!keep[i])
                         rolling.Add(i);
                 }
 
@@ -94,6 +82,107 @@ namespace DieDiceDie.Score
                 faces[i] = resolution.FaceIndices[r];
                 values[i] = diceFaceValues[i][faces[i]];
             }
+        }
+
+        /// <summary>Which dice Null keeps when rerolling toward <paramref name="category"/>.</summary>
+        public static bool[] ChooseKeep(YachtPointEnum category, IReadOnlyList<int> values)
+        {
+            var keep = new bool[values.Count];
+            switch (category)
+            {
+                case YachtPointEnum.ONES:
+                case YachtPointEnum.TWOS:
+                case YachtPointEnum.THREES:
+                case YachtPointEnum.FOURS:
+                case YachtPointEnum.FIVES:
+                case YachtPointEnum.SIXES:
+                    int face = category - YachtPointEnum.ONES + 1;
+                    for (int i = 0; i < values.Count; i++)
+                        keep[i] = values[i] == face;
+                    break;
+                case YachtPointEnum.CHOICE:
+                    for (int i = 0; i < values.Count; i++)
+                        keep[i] = values[i] >= 4;
+                    break;
+                case YachtPointEnum.FOURKIND:
+                case YachtPointEnum.YACHT:
+                {
+                    List<int> ranked = RankFacesByCount(values);
+                    for (int i = 0; i < values.Count; i++)
+                        keep[i] = ranked.Count > 0 && values[i] == ranked[0];
+                    break;
+                }
+                case YachtPointEnum.FULLHOUSE:
+                {
+                    List<int> ranked = RankFacesByCount(values);
+                    KeepUpTo(values, keep, ranked.Count > 0 ? ranked[0] : 0, 3);
+                    KeepUpTo(values, keep, ranked.Count > 1 ? ranked[1] : 0, 2);
+                    break;
+                }
+                case YachtPointEnum.SSTRAIGHT:
+                    KeepStraight(values, keep, 4);
+                    break;
+                case YachtPointEnum.LSTRAIGHT:
+                    KeepStraight(values, keep, 5);
+                    break;
+            }
+
+            return keep;
+        }
+
+        /// <summary>Distinct faces ordered by count (desc), then face value (desc).</summary>
+        static List<int> RankFacesByCount(IReadOnlyList<int> values)
+        {
+            var counts = new Dictionary<int, int>();
+            foreach (int v in values)
+                counts[v] = counts.TryGetValue(v, out int c) ? c + 1 : 1;
+            var faces = new List<int>(counts.Keys);
+            faces.Sort((a, b) => counts[a] != counts[b] ? counts[b].CompareTo(counts[a]) : b.CompareTo(a));
+            return faces;
+        }
+
+        static void KeepUpTo(IReadOnlyList<int> values, bool[] keep, int face, int max)
+        {
+            for (int i = 0; i < values.Count && max > 0; i++)
+            {
+                if (!keep[i] && values[i] == face)
+                {
+                    keep[i] = true;
+                    max--;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Picks the run window (e.g. 1-4, 2-5, 3-6 for length 4) that already holds the most distinct
+        /// faces, preferring the higher window on ties, and keeps one die per face in it.
+        /// </summary>
+        static void KeepStraight(IReadOnlyList<int> values, bool[] keep, int length)
+        {
+            int bestStart = 1, bestHits = -1;
+            for (int start = 1; start <= 7 - length; start++)
+            {
+                int hits = 0;
+                for (int face = start; face < start + length; face++)
+                {
+                    for (int i = 0; i < values.Count; i++)
+                    {
+                        if (values[i] != face)
+                            continue;
+                        hits++;
+                        break;
+                    }
+                }
+
+                if (hits >= bestHits)
+                {
+                    bestHits = hits;
+                    bestStart = start;
+                }
+            }
+
+            for (int face = bestStart; face < bestStart + length; face++)
+                KeepUpTo(values, keep, face, 1);
         }
 
         public static int ChooseSlot(IReadOnlyList<YachtPointEnum> categories, ScorecardState scorecard,

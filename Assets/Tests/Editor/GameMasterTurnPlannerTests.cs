@@ -63,4 +63,32 @@ public class GameMasterTurnPlannerTests
         Assert.That(rolls.Count, Is.EqualTo(1));
         Assert.That(rerollsUsed, Is.Zero);
     }
+
+    const bool T = true, F = false;
+
+    [TestCase(YachtPointEnum.ONES, new[] { 1, 3, 1, 6, 2 }, new[] { T, F, T, F, F })]
+    [TestCase(YachtPointEnum.CHOICE, new[] { 1, 4, 6, 3, 5 }, new[] { F, T, T, F, T })]
+    [TestCase(YachtPointEnum.FOURKIND, new[] { 2, 5, 5, 2, 5 }, new[] { F, T, T, F, T })]
+    [TestCase(YachtPointEnum.YACHT, new[] { 2, 2, 5, 5, 1 }, new[] { F, F, T, T, F })]
+    [TestCase(YachtPointEnum.FULLHOUSE, new[] { 3, 3, 3, 3, 6 }, new[] { T, T, T, F, T })]
+    [TestCase(YachtPointEnum.FULLHOUSE, new[] { 2, 2, 5, 5, 5 }, new[] { T, T, T, T, T })]
+    [TestCase(YachtPointEnum.SSTRAIGHT, new[] { 1, 2, 2, 4, 6 }, new[] { T, T, F, T, F })]
+    [TestCase(YachtPointEnum.SSTRAIGHT, new[] { 3, 4, 5, 6, 1 }, new[] { T, T, T, T, F })]
+    [TestCase(YachtPointEnum.LSTRAIGHT, new[] { 1, 2, 3, 4, 5 }, new[] { T, T, T, T, T })]
+    [TestCase(YachtPointEnum.LSTRAIGHT, new[] { 6, 6, 2, 4, 1 }, new[] { T, F, T, T, F })]
+    public void ChooseKeep_KeepsDiceTowardCategory(YachtPointEnum category, int[] values, bool[] expected)
+    {
+        CollectionAssert.AreEqual(expected, GameMasterTurnPlanner.ChooseKeep(category, values));
+    }
+
+    [Test]
+    public void PlanFaces_RerollsTowardSpecialCategory()
+    {
+        var categories = new[] { YachtPointEnum.YACHT };
+        var rolls = new List<RollResolution>();
+        GameMasterTurnPlanner.PlanFaces(FiveD6(), categories, new ScorecardState(1), 1000, 3,
+            RollResolver.Uniform(), new RollState(1, 1, 3, 0, 0), new Random(5), rolls, out int rerollsUsed);
+        Assert.That(rerollsUsed, Is.GreaterThan(0));
+        Assert.That(rolls.Count, Is.EqualTo(rerollsUsed + 1));
+    }
 }
