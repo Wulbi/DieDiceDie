@@ -258,9 +258,11 @@ namespace DieDiceDie.Dice
             slot.Occupy(this);
             _body.interpolation = RigidbodyInterpolation.None;
 
+            // The slot transform marks the pocket floor; rest the die on it whatever its size.
             transform.SetParent(fixRoot, true);
             transform.localPosition = slotLocalPosition;
             transform.rotation = faceUpRotation;
+            transform.position += Vector3.up * GetSupportHeight(faceUpRotation);
 
             _body.position = transform.position;
             _body.rotation = transform.rotation;
