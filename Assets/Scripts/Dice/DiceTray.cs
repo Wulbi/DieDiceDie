@@ -26,7 +26,6 @@ namespace DieDiceDie.Dice
 
         readonly List<Die> _dice = new();
         PoolManager _pool;
-        readonly System.Random _faceRandom = new();
 
         public Transform DieRoot => dieRoot;
         public Transform StagingRoot => stagingRoot;
@@ -217,32 +216,84 @@ namespace DieDiceDie.Dice
             die.PrepareForRoll(worldPosition, dieRoot.rotation * RandomRotation(), worldPosition.y);
         }
 
-        public bool TryRollDice(bool reroll = false, bool quick = false, IReadOnlyList<int> selectedFaces = null)
+        /// <summary>
+        /// Shared rule for which dice roll next: tray order, skipping null and fixed dice.
+        /// Fails while any candidate is still rolling, has no faces, or when nothing would roll.
+        /// </summary>
+        public static bool CollectRolling<T>(IReadOnlyList<T> dice, System.Func<T, bool> isFixed,
+            System.Func<T, bool> isRolling, System.Func<T, int> faceCount, List<T> rolling)
         {
-            var rolls = new List<(Die Die, int FaceIndex)>(_dice.Count);
-            foreach (Die die in _dice)
+            rolling.Clear();
+            foreach (T die in dice)
             {
-                if (die == null || die.IsFixed)
+                if (die == null || isFixed(die))
                     continue;
-                if (die.IsRolling)
-                    return false;
-                if (die.FaceCount == 0)
+                if (isRolling(die) || faceCount(die) == 0)
                 {
-                    Debug.LogWarning("DiceTray: each rolling die needs configured face slots.", die);
+                    rolling.Clear();
                     return false;
                 }
 
-                if (selectedFaces != null && rolls.Count >= selectedFaces.Count)
-                    return false;
-                int face = selectedFaces == null ? _faceRandom.Next(die.FaceCount) : selectedFaces[rolls.Count];
-                if (face < 0 || face >= die.FaceCount)
-                    return false;
-
-                rolls.Add((die, face));
+                rolling.Add(die);
             }
 
-            if (rolls.Count == 0 || (selectedFaces != null && rolls.Count != selectedFaces.Count))
+            return rolling.Count > 0;
+        }
+
+        static bool CollectRollingDice(IReadOnlyList<Die> dice, List<Die> rolling)
+        {
+            // Unity's null check also skips destroyed dice, which the generic rule cannot see.
+            var live = new List<Die>(dice.Count);
+            foreach (Die die in dice)
+            {
+                if (die != null)
+                    live.Add(die);
+            }
+
+            if (CollectRolling(live, die => die.IsFixed, die => die.IsRolling, die => die.FaceCount, rolling))
+                return true;
+
+            foreach (Die die in live)
+            {
+                if (!die.IsFixed && !die.IsRolling && die.FaceCount == 0)
+                    Debug.LogWarning("DiceTray: each rolling die needs configured face slots.", die);
+            }
+
+            return false;
+        }
+
+        public bool TryCollectRollingDice(List<Die> rolling, List<int> fixedValues)
+        {
+            fixedValues.Clear();
+            if (!CollectRollingDice(_dice, rolling))
                 return false;
+
+            foreach (Die die in GetFixedDice())
+            {
+                if (die != null)
+                    fixedValues.Add(die.TopValue);
+            }
+
+            return true;
+        }
+
+        public bool TryRollDice(bool reroll = false, bool quick = false, IReadOnlyList<int> selectedFaces = null)
+        {
+            if (selectedFaces == null)
+                return false;
+
+            var dice = new List<Die>(_dice.Count);
+            if (!CollectRollingDice(_dice, dice) || dice.Count != selectedFaces.Count)
+                return false;
+
+            var rolls = new List<(Die Die, int FaceIndex)>(dice.Count);
+            for (int i = 0; i < dice.Count; i++)
+            {
+                int face = selectedFaces[i];
+                if (face < 0 || face >= dice[i].FaceCount)
+                    return false;
+                rolls.Add((dice[i], face));
+            }
 
             foreach (var (die, faceIndex) in rolls)
             {

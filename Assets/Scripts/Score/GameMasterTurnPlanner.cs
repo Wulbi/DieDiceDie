@@ -1,19 +1,27 @@
 using System;
 using System.Collections.Generic;
-using DieDiceDie.Dice;
+using DieDiceDie.Rolls;
 using GameLogic.Enum;
 
 namespace DieDiceDie.Score
 {
-    internal static class GameMasterTurnPlanner
+    public static class GameMasterTurnPlanner
     {
-        public static int[] PlanFaces(IReadOnlyList<Die> dice, IReadOnlyList<YachtPointEnum> categories,
-            ScorecardState scorecard, int targetScore, int rerollLimit, Random random, out int rerollsUsed)
+        /// <summary>
+        /// Plans Null's turn. Every logical roll (first roll and each reroll) is decided by
+        /// <paramref name="resolver"/> and appended to <paramref name="rolls"/> in order.
+        /// </summary>
+        public static int[] PlanFaces(IReadOnlyList<int[]> diceFaceValues, IReadOnlyList<YachtPointEnum> categories,
+            ScorecardState scorecard, int targetScore, int rerollLimit, RollResolver resolver, RollState state,
+            Random random, List<RollResolution> rolls, out int rerollsUsed)
         {
-            var faces = new int[dice.Count];
-            var values = new int[dice.Count];
-            for (int i = 0; i < dice.Count; i++)
-                DrawFace(dice, random, i, faces, values);
+            int count = diceFaceValues.Count;
+            var faces = new int[count];
+            var values = new int[count];
+            var all = new List<int>(count);
+            for (int i = 0; i < count; i++)
+                all.Add(i);
+            Resolve(diceFaceValues, all, resolver, state, rerollLimit, random, rolls, faces, values);
 
             rerollsUsed = 0;
             double targetAfterTurn = (double)targetScore * (scorecard.RecordedCount + 1) / scorecard.SlotCount;
@@ -36,29 +44,51 @@ namespace DieDiceDie.Score
                 if (keepValue == 0)
                     break;
 
-                bool rolled = false;
-                for (int i = 0; i < dice.Count; i++)
+                var rolling = new List<int>(count);
+                for (int i = 0; i < count; i++)
                 {
-                    if (values[i] == keepValue)
-                        continue;
-                    DrawFace(dice, random, i, faces, values);
-                    rolled = true;
+                    if (values[i] != keepValue)
+                        rolling.Add(i);
                 }
 
-                if (!rolled)
+                if (rolling.Count == 0)
                     break;
+                // This reroll counts as used, so the state shows rerolls still left after it.
+                Resolve(diceFaceValues, rolling, resolver, state, rerollLimit - rerollsUsed - 1, random, rolls,
+                    faces, values);
                 rerollsUsed++;
             }
 
             return faces;
         }
 
-        static void DrawFace(IReadOnlyList<Die> dice, Random random, int index, int[] faces, int[] values)
+        static void Resolve(IReadOnlyList<int[]> diceFaceValues, List<int> rolling, RollResolver resolver,
+            RollState state, int rerollsRemaining, Random random, List<RollResolution> rolls, int[] faces, int[] values)
         {
-            Die die = dice[index];
-            int face = random.Next(die.FaceCount);
-            faces[index] = face;
-            values[index] = die.GetFaceValue(face);
+            var rollingFaceValues = new List<int[]>(rolling.Count);
+            foreach (int i in rolling)
+                rollingFaceValues.Add(diceFaceValues[i]);
+
+            var fixedValues = new List<int>(diceFaceValues.Count - rolling.Count);
+            for (int i = 0, r = 0; i < diceFaceValues.Count; i++)
+            {
+                if (r < rolling.Count && rolling[r] == i)
+                    r++;
+                else
+                    fixedValues.Add(values[i]);
+            }
+
+            var request = new RollRequest(RollActor.Opponent, rollingFaceValues, fixedValues,
+                new RollState(state.Duel, state.Turn, rerollsRemaining, state.PlayerTotal, state.OpponentTotal));
+            RollResolution resolution = resolver.Resolve(request, random);
+            rolls?.Add(resolution);
+
+            for (int r = 0; r < rolling.Count; r++)
+            {
+                int i = rolling[r];
+                faces[i] = resolution.FaceIndices[r];
+                values[i] = diceFaceValues[i][faces[i]];
+            }
         }
 
         public static int ChooseSlot(IReadOnlyList<YachtPointEnum> categories, ScorecardState scorecard,

@@ -7,6 +7,7 @@ using DieDiceDie.Charms;
 using DieDiceDie.Dice;
 using DieDiceDie.Dialogue;
 using DieDiceDie.Growth;
+using DieDiceDie.Rolls;
 using DieDiceDie.Score;
 using DieDiceDie.Tutorial;
 using GameLogic.Enum;
@@ -27,6 +28,11 @@ public class GameManager : MonoBehaviour
     readonly System.Random _runSeedSource = new();
     System.Random _profileRandom;
     System.Random _opponentRollRandom;
+    System.Random _playerRollRandom;
+    readonly RollResolver _rollResolver = RollResolver.Uniform();
+    readonly List<Die> _rollingDice = new();
+    readonly List<int> _fixedRollValues = new();
+    int _rollIndexThisTurn;
     GameMasterScoreProfile.Band _opponentBand;
     int _opponentTargetScore;
     DieData[] _originalTemplateData;
@@ -37,6 +43,11 @@ public class GameManager : MonoBehaviour
     public string OpponentProfileSummary { get; private set; } = string.Empty;
     public IReadOnlyList<YachtPointEnum> OpponentCategories => _opponentCategories;
     public int OpponentTotal => _opponentScorecard?.Total ?? 0;
+    public RollResolution LastRoll { get; private set; }
+    public string RollCondition => _rollResolver.Condition;
+    public int CurrentAttempt => _run.Attempt;
+    /// <summary>Raised once per logical roll (player roll or each planned Null roll).</summary>
+    public event Action<RollResolution> RollResolved;
     public string OpponentLastPlay { get; private set; } = string.Empty;
     public bool HasStarted { get; private set; }
     public bool IsUiPaused { get; private set; }
@@ -154,6 +165,7 @@ public class GameManager : MonoBehaviour
         var runRandom = new System.Random(RunSeed);
         _profileRandom = new System.Random(runRandom.Next());
         _opponentRollRandom = new System.Random(runRandom.Next());
+        _playerRollRandom = new System.Random(runRandom.Next());
         _maxRerollsPerTurn = startingRerolls;
         _pencilReplacementUsedThisShop = false;
         _diceShopRerollUpgradeUsedThisShop = false;
@@ -320,6 +332,7 @@ public class GameManager : MonoBehaviour
     void ResetTurnState()
     {
         _currentTurn = startingTurn;
+        _rollIndexThisTurn = 0;
         RefillRerolls();
     }
 
@@ -414,9 +427,27 @@ public class GameManager : MonoBehaviour
         ClearAllDiceAndTopValues();
         DuelChanged?.Invoke();
 
-        int[] selectedFaces = GameMasterTurnPlanner.PlanFaces(_opponentTemplates, OpponentCategories,
-            _opponentScorecard, _opponentTargetScore, _opponentBand.RerollsPerTurn,
-            _opponentRollRandom, out int rerollsUsed);
+        var diceFaceValues = new List<int[]>(_opponentTemplates.Count);
+        foreach (Die template in _opponentTemplates)
+        {
+            var values = new int[template.FaceCount];
+            for (int f = 0; f < values.Length; f++)
+                values[f] = template.GetFaceValue(f);
+            diceFaceValues.Add(values);
+        }
+
+        var rolls = new List<RollResolution>();
+        var opponentState = new RollState(CurrentDuel, _currentTurn, _opponentBand.RerollsPerTurn,
+            TotalPoint, OpponentTotal);
+        int[] selectedFaces = GameMasterTurnPlanner.PlanFaces(diceFaceValues, OpponentCategories,
+            _opponentScorecard, _opponentTargetScore, _opponentBand.RerollsPerTurn, _rollResolver,
+            opponentState, _opponentRollRandom, rolls, out int rerollsUsed);
+        foreach (RollResolution roll in rolls)
+        {
+            LastRoll = roll;
+            RollResolved?.Invoke(roll);
+        }
+
         if (diceTray == null || diceTray.SpawnDiceFromTemplates(_opponentTemplates).Count != selectedFaces.Length
             || !diceTray.TryRollDice(quick: true, selectedFaces: selectedFaces))
         {
@@ -527,6 +558,7 @@ public class GameManager : MonoBehaviour
                 DuelChanged?.Invoke();
                 break;
             case DuelOutcome.Tie:
+                _run.RecordTie();
                 BeginRound(keepOpponentProfile: true);
                 break;
             case DuelOutcome.Loss:
@@ -642,6 +674,7 @@ public class GameManager : MonoBehaviour
         if (!roundComplete)
         {
             _currentTurn++;
+            _rollIndexThisTurn = 0;
             RefillRerolls();
             ClearAllDiceAndTopValues();
         }
@@ -772,9 +805,34 @@ public class GameManager : MonoBehaviour
         if (!hasActiveDice)
             diceTray.SpawnDiceFromTemplates(templateDice);
 
-        int[] tutorialFaces = _tutorial.Active ? _tutorial.GetSelectedFaces(diceTray.Dice) : null;
-        if ((_tutorial.Active && tutorialFaces == null)
-            || !diceTray.TryRollDice(reroll: hasActiveDice, selectedFaces: tutorialFaces))
+        IReadOnlyList<int> selectedFaces;
+        RollResolution resolution = null;
+        if (_tutorial.Active)
+        {
+            selectedFaces = _tutorial.GetSelectedFaces(diceTray.Dice);
+        }
+        else if (diceTray.TryCollectRollingDice(_rollingDice, _fixedRollValues))
+        {
+            var rollingFaceValues = new List<int[]>(_rollingDice.Count);
+            foreach (Die die in _rollingDice)
+            {
+                var values = new int[die.FaceCount];
+                for (int f = 0; f < values.Length; f++)
+                    values[f] = die.GetFaceValue(f);
+                rollingFaceValues.Add(values);
+            }
+
+            var request = new RollRequest(RollActor.Player, rollingFaceValues, _fixedRollValues.ToArray(),
+                new RollState(CurrentDuel, _currentTurn, _rerollsRemaining, TotalPoint, OpponentTotal));
+            resolution = _rollResolver.Resolve(request, _playerRollRandom);
+            selectedFaces = resolution.FaceIndices;
+        }
+        else
+        {
+            selectedFaces = null;
+        }
+
+        if (selectedFaces == null || !diceTray.TryRollDice(reroll: hasActiveDice, selectedFaces: selectedFaces))
         {
             if (!hasActiveDice)
                 diceTray.ClearSpawnedDice();
@@ -783,6 +841,12 @@ public class GameManager : MonoBehaviour
 
         if (_tutorial.Active)
             _tutorial.StartRoll();
+        if (resolution != null)
+        {
+            _rollIndexThisTurn++;
+            LastRoll = resolution;
+            RollResolved?.Invoke(resolution);
+        }
         RefreshTopValues();
         _rerollsRemaining--;
         RerollsChanged?.Invoke();

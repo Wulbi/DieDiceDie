@@ -63,4 +63,33 @@ public class RunProgressTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new RunProgress(0));
     }
+
+    [Test]
+    public void RecordTie_IncrementsAttemptWithoutAdvancingDuel()
+    {
+        var run = new RunProgress();
+        Assert.That(run.Attempt, Is.EqualTo(1));
+        run.RecordTie();
+        run.RecordTie();
+        Assert.That(run.Attempt, Is.EqualTo(3));
+        Assert.That(run.CurrentDuel, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void RecordWin_ResetsAttempt()
+    {
+        var run = new RunProgress();
+        run.RecordTie();
+        run.RecordWin();
+        Assert.That(run.Attempt, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void Reset_ResetsAttempt()
+    {
+        var run = new RunProgress();
+        run.RecordTie();
+        run.Reset();
+        Assert.That(run.Attempt, Is.EqualTo(1));
+    }
 }

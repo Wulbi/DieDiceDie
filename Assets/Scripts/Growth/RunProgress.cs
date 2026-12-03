@@ -18,6 +18,7 @@ namespace DieDiceDie.Growth
         public int Wins { get; private set; }
         public int CurrentDuel => Math.Min(Wins + 1, DuelCount);
         public bool IsCleared => Wins == DuelCount;
+        public int Attempt { get; private set; } = 1;
 
         public void RecordWin()
         {
@@ -25,11 +26,18 @@ namespace DieDiceDie.Growth
                 return;
 
             Wins++;
+            Attempt = 1;
+        }
+
+        public void RecordTie()
+        {
+            Attempt++;
         }
 
         public void Reset()
         {
             Wins = 0;
+            Attempt = 1;
         }
     }
 }
