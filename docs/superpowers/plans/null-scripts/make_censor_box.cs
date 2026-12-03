@@ -1,6 +1,7 @@
 // Builds Assets/Art/Characters/Null/Props/CensorBox.prefab (run with tools/cs.py via MCP execute_code).
 // Parts (meters, scale 1, front = local -Z): Body (black rounded box 0.5x0.22x0.04), Frame (4 red bars on the front
-// edge), Label (TextMeshPro "CENSORED"), Grip (right-hand IK reference on the back, local (0.17,-0.07,0.03)).
+// edge), Label (TextMeshPro "CENSORED"), Grip (right-hand IK reference on the back, local (-0.17,-0.07,0.045);
+// Task 6 moved it from (0.17,-0.07,0.03): box +X is the camera's right = the dealer's left, and the wrist needs palm room).
 // AddRoundedBox / SmoothNormalsToUV3 are copied from casino-backdrop-scripts/bake_props.cs.
 string dir = "Assets/Art/Characters/Null/Props";
 string[] parts = new string[] { "Assets/Art", "Assets/Art/Characters", "Assets/Art/Characters/Null", dir };
@@ -52,7 +53,7 @@ tmp.fontSize = 0.7f;
 tmp.ForceMeshUpdate();
 var tb = tmp.textBounds.size;
 var grip = new GameObject("Grip"); grip.transform.SetParent(root.transform, false);
-grip.transform.localPosition = new Vector3(0.17f, -0.07f, 0.03f);
+grip.transform.localPosition = new Vector3(-0.17f, -0.07f, 0.045f);
 
 PrefabUtility.SaveAsPrefabAsset(root, dir + "/CensorBox.prefab");
 UnityEngine.Object.DestroyImmediate(root);

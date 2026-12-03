@@ -124,11 +124,10 @@ namespace DieDiceDie.Characters.Editor
                 break;
             }
             usedPaths.Add(path);
-            if (dst == null)
-            {
-                dst = new Material(shader);
-                AssetDatabase.CreateAsset(dst, path);
-            }
+            // A new material is fully configured before CreateAsset: when a path was deleted and recreated
+            // (e.g. test TearDown), Unity can reload the just-created file and drop later in-memory edits.
+            bool isNew = dst == null;
+            if (isNew) dst = new Material(shader);
             dst.shader = shader;
 
             dst.SetTexture("_BaseMap", v.BaseMap);
@@ -155,7 +154,8 @@ namespace DieDiceDie.Characters.Editor
                 dst.DisableKeyword("_ALPHATEST_ON");
                 dst.renderQueue = -1;
             }
-            EditorUtility.SetDirty(dst);
+            if (isNew) AssetDatabase.CreateAsset(dst, path);
+            else EditorUtility.SetDirty(dst);
             return dst;
         }
 

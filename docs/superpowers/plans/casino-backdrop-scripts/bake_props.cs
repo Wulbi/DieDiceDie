@@ -113,7 +113,6 @@ for (int k = 0; k < 10; k++) {
 Place(P["Casino_Bar"], gBar, bar, "BarCounter");
 for (int i = 0; i < 5; i++) Place(P["Casino_BarStool"], gBar, TRn(CM(R["BR_StoolStem_" + i].transform)), "BarStool_" + i);
 Place(P["Casino_YachtTable"], gYacht, yt, "YachtTable");
-Place(P["Casino_Armchair"], gYacht, gm, "DealerArmchair");
 Place(P["Casino_PendantLamp"], gYacht, yt * Matrix4x4.Translate(new Vector3(0f, 4.5f, 0f)), "PendantLamp");
 Place(P["Casino_DiceCup"], gYacht, yt * Matrix4x4.Translate(new Vector3(0.5f, 0.78f, 0.17f)), "DiceCup");
 Place(P["Casino_ScorePad"], gYacht, yt * Matrix4x4.Translate(new Vector3(0.22f, 0.78f, 0f)), "ScorePad");

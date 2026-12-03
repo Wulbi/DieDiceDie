@@ -1021,7 +1021,6 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 2074076385593030363}
-  - {fileID: 3774431941497609720}
   - {fileID: 5812642693548353707}
   - {fileID: 7887076028996499037}
   - {fileID: 5866668620371955795}
@@ -3214,68 +3213,6 @@ PrefabInstance:
 Transform:
   m_CorrespondingSourceObject: {fileID: 6487613305362421837, guid: baaf6544445dae24fa456935abb3def4, type: 3}
   m_PrefabInstance: {fileID: 5441565356503246647}
-  m_PrefabAsset: {fileID: 0}
---- !u!1001 &5455951231291513275
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 4770612703016830601}
-    m_Modifications:
-    - target: {fileID: 4322031003872326675, guid: e45ec35122fc13e4d945babf5551e716, type: 3}
-      propertyPath: m_Name
-      value: DealerArmchair
-      objectReference: {fileID: 0}
-    - target: {fileID: 9211575817659089987, guid: e45ec35122fc13e4d945babf5551e716, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: -0.000000008727824
-      objectReference: {fileID: 0}
-    - target: {fileID: 9211575817659089987, guid: e45ec35122fc13e4d945babf5551e716, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: -0.000000029781035
-      objectReference: {fileID: 0}
-    - target: {fileID: 9211575817659089987, guid: e45ec35122fc13e4d945babf5551e716, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0.81999993
-      objectReference: {fileID: 0}
-    - target: {fileID: 9211575817659089987, guid: e45ec35122fc13e4d945babf5551e716, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: -0.000000043711392
-      objectReference: {fileID: 0}
-    - target: {fileID: 9211575817659089987, guid: e45ec35122fc13e4d945babf5551e716, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 9211575817659089987, guid: e45ec35122fc13e4d945babf5551e716, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 9211575817659089987, guid: e45ec35122fc13e4d945babf5551e716, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 9211575817659089987, guid: e45ec35122fc13e4d945babf5551e716, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 9211575817659089987, guid: e45ec35122fc13e4d945babf5551e716, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 9211575817659089987, guid: e45ec35122fc13e4d945babf5551e716, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: e45ec35122fc13e4d945babf5551e716, type: 3}
---- !u!4 &3774431941497609720 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 9211575817659089987, guid: e45ec35122fc13e4d945babf5551e716, type: 3}
-  m_PrefabInstance: {fileID: 5455951231291513275}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &5713267596407765430
 PrefabInstance:
