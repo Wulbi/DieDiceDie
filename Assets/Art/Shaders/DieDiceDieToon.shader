@@ -356,12 +356,15 @@ Shader "DieDiceDie/Toon"
                 o.uv = TRANSFORM_TEX(input.uv, _BaseMap);
                 return o;
             }
-            half4 frag(Varyings i) : SV_Target
+            half4 frag(Varyings i, FRONT_FACE_TYPE facing : FRONT_FACE_SEMANTIC) : SV_Target
             {
                 #if defined(_ALPHATEST_ON)
                     clip(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).a * _BaseColor.a - _Cutoff);
                 #endif
-                return half4(NormalizeNormalPerPixel(i.normalWS), 0.0);
+                // Same flip as ForwardLit: with Cull Off (_Cull 0) back faces must write their own normal (SSAO etc.).
+                float3 n = i.normalWS;
+                n = IS_FRONT_VFACE(facing, n, -n);
+                return half4(NormalizeNormalPerPixel(n), 0.0);
             }
             ENDHLSL
         }

@@ -43,7 +43,7 @@ Material:
     - _EmissionColor: {r: 0.51909906, g: 1.12828, b: 0.532936, a: 1}
     - _OutlineColor: {r: 0.22, g: 0.18, b: 0.2, a: 1}
     - _RimColor: {r: 1, g: 0.8, b: 0.6, a: 0.25}
-    - _ShadeColor: {r: 0.7, g: 0.7, b: 0.7, a: 1}
+    - _ShadeColor: {r: 0.52, g: 0.4, b: 0.5, a: 1}
     - _SpecColor: {r: 1, g: 0.95, b: 0.85, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

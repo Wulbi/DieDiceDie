@@ -16,17 +16,22 @@ namespace DieDiceDie.Characters.Editor
 
     /// <summary>
     /// Converts VRM (MToon10) / Standard / URP Lit materials into DieDiceDie/Toon copies
-    /// so an imported avatar matches the casino look.
+    /// so an imported avatar matches the casino look (2 px outline, casino shade depth).
     /// </summary>
     public static class VrmToonConverter
     {
         const string ToonShaderName = "DieDiceDie/Toon";
         const float DefaultCutoff = 0.5f;
-        // Standard/Lit materials have no shade colour; use a darkened base colour.
-        const float DefaultShadeFactor = 0.7f;
         const int AlphaTestQueue = 2450;
         const float OutlineWidthPx = 2f;
         static readonly Color OutlineTint = new Color(0.22f, 0.18f, 0.2f, 1f);
+
+        /// <summary>
+        /// The casino's DieDiceDie/Toon shade tint: 29 of the 37 casino/dice toon materials use (0.52, 0.40, 0.50);
+        /// the tinted exceptions (Tray_Gold (0.58, 0.40, 0.26), Casino_Chrome (0.45, 0.42, 0.52)) change the hue but
+        /// keep the same luminance (~0.433). Emissive neon/screen materials (0.8, 0.75, 0.75) are not a reference.
+        /// </summary>
+        public static readonly Color CasinoShadeTint = new Color(0.52f, 0.40f, 0.50f, 1f);
 
         public static ToonValues Map(Material src)
         {
@@ -38,7 +43,7 @@ namespace DieDiceDie.Characters.Editor
                 // MToon10: _AlphaMode 0 Opaque, 1 Cutout, 2 Transparent
                 v.BaseMap = src.GetTexture("_MainTex");
                 v.BaseColor = src.GetColor("_Color");
-                v.ShadeColor = src.GetColor("_ShadeColor");
+                v.ShadeColor = CasinoShade(v.BaseColor, src.GetColor("_ShadeColor"));
                 int mode = src.GetInt("_AlphaMode");
                 v.AlphaClip = mode == 1 || mode == 2;
                 v.DoubleSided = src.HasProperty("_DoubleSided") && src.GetInt("_DoubleSided") != 0;
@@ -51,8 +56,9 @@ namespace DieDiceDie.Characters.Editor
                 : src.HasProperty("_MainTex") ? src.GetTexture("_MainTex") : null;
             v.BaseColor = src.HasProperty("_BaseColor") ? src.GetColor("_BaseColor")
                 : src.HasProperty("_Color") ? src.GetColor("_Color") : Color.white;
-            v.ShadeColor = new Color(v.BaseColor.r * DefaultShadeFactor, v.BaseColor.g * DefaultShadeFactor,
-                v.BaseColor.b * DefaultShadeFactor, 1f);
+            // No shade colour on Standard/Lit. The shader already multiplies the albedo (incl. _BaseColor) by
+            // _ShadeColor, so the tint is the casino's as is (a BaseColor factor would square coloured bases).
+            v.ShadeColor = CasinoShadeTint;
 
             bool cutoutOrBlend = false;
             if (src.HasProperty("_Mode")) // Standard: 1 Cutout, 2 Fade, 3 Transparent
@@ -66,6 +72,36 @@ namespace DieDiceDie.Characters.Editor
             v.DoubleSided = src.HasProperty("_Cull") && Mathf.RoundToInt(src.GetFloat("_Cull")) == 0;
             if (cutoutOrBlend && src.HasProperty("_Cutoff")) v.Cutoff = src.GetFloat("_Cutoff");
             return v;
+        }
+
+        /// <summary>
+        /// Shade tint for DieDiceDie/Toon from an MToon pair. MToon's shade colour is absolute (shadow = shade x
+        /// texture) while DieDiceDie/Toon tints the albedo (base x texture) by _ShadeColor, so the MToon equivalent
+        /// is shade/base. Its hue is kept (a deliberately warm VRoid skin shade stays warm), its depth is the
+        /// casino's: CasinoShadeTint re-hued by shade/base, rescaled to CasinoShadeTint's luminance. A neutral
+        /// (shade == base, i.e. no band in MToon) or black ratio gives CasinoShadeTint.
+        /// </summary>
+        public static Color CasinoShade(Color baseColor, Color shadeColor)
+        {
+            var ratio = new Vector3(ShadeRatio(shadeColor.r, baseColor.r), ShadeRatio(shadeColor.g, baseColor.g),
+                ShadeRatio(shadeColor.b, baseColor.b));
+            float l = Luma(ratio);
+            if (l < 1e-4f) return CasinoShadeTint;
+            var casino = new Vector3(CasinoShadeTint.r, CasinoShadeTint.g, CasinoShadeTint.b);
+            Vector3 t = Vector3.Scale(casino, ratio / l);
+            t *= Luma(casino) / Luma(t);
+            return new Color(Mathf.Clamp01(t.x), Mathf.Clamp01(t.y), Mathf.Clamp01(t.z), 1f);
+        }
+
+        static float ShadeRatio(float shade, float baseValue)
+        {
+            return Mathf.Clamp(shade / Mathf.Max(baseValue, 1e-4f), 0f, 4f);
+        }
+
+        // Rec. 709 luminance.
+        static float Luma(Vector3 c)
+        {
+            return 0.2126f * c.x + 0.7152f * c.y + 0.0722f * c.z;
         }
 
         /// <summary>
