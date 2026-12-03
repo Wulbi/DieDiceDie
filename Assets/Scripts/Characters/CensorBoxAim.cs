@@ -1,13 +1,21 @@
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace DieDiceDie.Characters
 {
     /// <summary>
-    /// Keeps the CENSORED box between the dealer's face and the active camera, and moves the
-    /// right-arm IK target/hint so the hand follows the box's Grip.
-    /// Runs in LateUpdate: it reads this frame's head pose after animation and rigging, so the box
-    /// is exact this frame while the hand IK (evaluated during animation) follows one frame later.
+    /// Keeps the CENSORED box between the dealer's face and whatever camera is rendering, and moves the right-arm
+    /// IK target/hint so the hand follows the box's Grip.
+    /// - Box: re-aimed in RenderPipelineManager.beginCameraRendering for every game camera, right before that camera
+    ///   renders. So it faces each camera exactly, including a camera that cuts or moves after LateUpdate (e.g. a
+    ///   Cinemachine brain) and a close-up camera that is neither MainCamera nor NullCameraTarget.Override.
+    /// - Hand: LateUpdate aims the box at NullCameraTarget.Current (falling back to the last rendered game camera) and
+    ///   puts the IK target on the Grip. The IK is evaluated during the next animation update, so the hand follows
+    ///   one frame late (accepted).
+    /// Distances, the face offset and the hint offset scale with the avatar (the Animator's transform), not with this
+    /// object, so a Model scaled to fit a different height keeps the box on its head.
     /// </summary>
+    [DefaultExecutionOrder(1000)]   // LateUpdate after ordinary scripts that move the target camera (belt-and-braces)
     public class CensorBoxAim : MonoBehaviour
     {
         public Animator animator;
@@ -15,6 +23,9 @@ namespace DieDiceDie.Characters
         public Transform ikTarget;
         public Transform ikHint;
         public float distanceMeters = 0.28f;
+        [Tooltip("Closest the box may come to the face origin when the camera is very close (nose ~0.11 m in front " +
+                 "of the face origin + half the 4 cm board + margin). Below this the box sank into the face.")]
+        public float minDistanceMeters = 0.14f;
         public float maxAngleDeg = 100f;
         public Vector2 boxSizeMeters = new Vector2(0.5f, 0.22f);
 
@@ -24,7 +35,7 @@ namespace DieDiceDie.Characters
                  "the bone and the nose ~0.13 m in front, so aiming from the bone itself let a low camera see the eyes.")]
         public Vector3 faceOffsetMeters = new Vector3(0f, 0.05f, 0.02f);
 
-        [Tooltip("Elbow hint offset from the Grip, in meters, in this object's local axes " +
+        [Tooltip("Elbow hint offset from the Grip, in meters, in the avatar's local axes " +
                  "(the model faces local +Z, so +X is the dealer's right). Down and out to the right, " +
                  "slightly back, so the elbow bends down/outward like holding up a sign.")]
         public Vector3 hintOffsetMeters = new Vector3(0.25f, -0.3f, -0.05f);
@@ -33,6 +44,7 @@ namespace DieDiceDie.Characters
         Vector3 headLocalForward = Vector3.forward, headLocalUp = Vector3.up;
         Quaternion gripToHand = Quaternion.identity;
         bool calibrated;
+        Camera lastRenderedCamera;
 
         /// <summary>Head-local direction that points along the body's forward in the rest pose.</summary>
         public Vector3 HeadLocalForward { get { return headLocalForward; } }
@@ -41,9 +53,27 @@ namespace DieDiceDie.Characters
         /// <summary>Hand rotation relative to the Grip (IK target rotation = grip.rotation * GripToHand).</summary>
         public Quaternion GripToHand { get { return gripToHand; } }
 
+        /// <summary>World units per meter: the avatar's scale (Animator transform), or this object's without one.</summary>
+        float Scale { get { return (animator != null ? animator.transform : transform).lossyScale.x; } }
+
         void Awake()
         {
             Calibrate();
+        }
+
+        void OnEnable()
+        {
+            RenderPipelineManager.beginCameraRendering += OnBeginCameraRendering;
+        }
+
+        void OnDisable()
+        {
+            RenderPipelineManager.beginCameraRendering -= OnBeginCameraRendering;
+        }
+
+        void OnBeginCameraRendering(ScriptableRenderContext context, Camera cam)
+        {
+            AimForRenderingCamera(cam);
         }
 
         /// <summary>
@@ -139,19 +169,48 @@ namespace DieDiceDie.Characters
 
         void LateUpdate()
         {
-            if (!calibrated) Calibrate();
-            if (!calibrated) return;
+            AimAndDriveHand();
+        }
 
-            float s = transform.lossyScale.x;
+        /// <summary>
+        /// Per-frame step (LateUpdate): aims the box at NullCameraTarget.Current, or the last rendered game camera
+        /// when there is none (head forward if neither), and moves the IK target onto the Grip and the hint beside it.
+        /// </summary>
+        public void AimAndDriveHand()
+        {
             var cam = NullCameraTarget.Current;
-            Vector3? camPos = cam != null ? cam.transform.position : (Vector3?)null;
-            var pose = CensorBoxSolver.Solve(FaceOrigin, HeadForward, HeadUp, camPos,
-                distanceMeters * s, maxAngleDeg);
-            box.SetPositionAndRotation(pose.Position, pose.Rotation);
+            if (cam == null && lastRenderedCamera != null && lastRenderedCamera.isActiveAndEnabled) cam = lastRenderedCamera;
+            if (!AimFor(cam)) return;
 
             if (grip == null) return;
+            float s = Scale;
             if (ikTarget != null) ikTarget.SetPositionAndRotation(grip.position, grip.rotation * gripToHand);
-            if (ikHint != null) ikHint.position = grip.position + transform.rotation * (hintOffsetMeters * s);
+            if (ikHint != null) ikHint.position = grip.position + animator.transform.rotation * (hintOffsetMeters * s);
+        }
+
+        /// <summary>
+        /// Render-time step: re-aims the box at cam right before it renders. Only game (and VR) cameras count;
+        /// SceneView, Preview and Reflection cameras are ignored.
+        /// </summary>
+        public void AimForRenderingCamera(Camera cam)
+        {
+            if (cam == null || (cam.cameraType != CameraType.Game && cam.cameraType != CameraType.VR)) return;
+            lastRenderedCamera = cam;
+            AimFor(cam);
+        }
+
+        /// <summary>Poses the box between the face and cam (null: in front of the face). False if not calibrated.</summary>
+        public bool AimFor(Camera cam)
+        {
+            if (!calibrated) Calibrate();
+            if (!calibrated) return false;
+
+            float s = Scale;
+            Vector3? camPos = cam != null ? cam.transform.position : (Vector3?)null;
+            var pose = CensorBoxSolver.Solve(FaceOrigin, HeadForward, HeadUp, camPos,
+                distanceMeters * s, maxAngleDeg, minDistanceMeters * s);
+            box.SetPositionAndRotation(pose.Position, pose.Rotation);
+            return true;
         }
 
         /// <summary>Current face forward (head rotation applied to the calibrated axis).</summary>
@@ -166,20 +225,22 @@ namespace DieDiceDie.Characters
             {
                 Vector3 f = HeadForward, u = HeadUp, r = Vector3.Cross(u, f);
                 return head.position + (r * faceOffsetMeters.x + u * faceOffsetMeters.y + f * faceOffsetMeters.z)
-                    * transform.lossyScale.x;
+                    * Scale;
             }
         }
 
-        /// <summary>True if, from cam, the box (in its current pose) hides all face sample points.</summary>
+        /// <summary>
+        /// True if, from cam, the box (in its current pose) hides all face sample points. The face points scale with
+        /// the avatar; the box rectangle uses the box's own scale (its real rendered size).
+        /// </summary>
         public bool CoversFaceFor(Camera cam)
         {
             if (cam == null) return false;
             if (!calibrated) Calibrate();
             if (!calibrated) return false;
-            float s = transform.lossyScale.x;
-            var face = CensorBoxSolver.FacePoints(FaceOrigin, HeadForward, HeadUp, s);
+            var face = CensorBoxSolver.FacePoints(FaceOrigin, HeadForward, HeadUp, Scale);
             return CensorBoxSolver.CoversFace(cam.transform.position, face,
-                new BoxPose(box.position, box.rotation), boxSizeMeters * s);
+                new BoxPose(box.position, box.rotation), boxSizeMeters * box.lossyScale.x);
         }
     }
 }

@@ -70,6 +70,32 @@ public class CensorBoxSolverTests
     }
 
     [Test]
+    public void MinDistance_FloorsVeryCloseCamera()
+    {
+        // 0.6 x 0.2 = 0.12 m would sink the box into the nose; the floor keeps it at 0.14 m, still in front of a
+        // camera beyond the floor.
+        var cam = new Vector3(0f, 1.5f, 0.2f);
+        var pose = CensorBoxSolver.Solve(Head, Vector3.forward, Vector3.up, cam, Distance, MaxAngle, 0.14f);
+        Assert.That(Vector3.Distance(pose.Position, Head), Is.EqualTo(0.14f).Within(1e-4f));
+        Assert.That(pose.Position.z, Is.LessThan(cam.z), "box stays between camera and face");
+        var pts = CensorBoxSolver.FacePoints(Head, Vector3.forward, Vector3.up, 1f);
+        Assert.That(CensorBoxSolver.CoversFace(cam, pts, pose, BoxSize), Is.True);
+    }
+
+    [Test]
+    public void MinDistance_NeverExceedsDistance_AndScales()
+    {
+        var far = CensorBoxSolver.Solve(Head, Vector3.forward, Vector3.up, new Vector3(0f, 1.5f, 3f), Distance, MaxAngle, 0.5f);
+        Assert.That(Vector3.Distance(far.Position, Head), Is.EqualTo(Distance).Within(1e-4f));
+
+        const float s = 28f;
+        var head = Head * s;
+        var close = CensorBoxSolver.Solve(head, Vector3.forward, Vector3.up, head + Vector3.forward * 0.2f * s,
+            Distance * s, MaxAngle, 0.14f * s);
+        Assert.That(Vector3.Distance(close.Position, head), Is.EqualTo(0.14f * s).Within(1e-3f));
+    }
+
+    [Test]
     public void NoCamera_UsesHeadForward()
     {
         BoxPose pose = default(BoxPose);

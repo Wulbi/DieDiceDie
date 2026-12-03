@@ -21,8 +21,11 @@ namespace DieDiceDie.Characters
         const float MaxDistanceFraction = 0.6f;
         const float VerticalBlendDeg = 15f;
 
+        /// <param name="distance">Box distance from headPos (already scaled to world units).</param>
+        /// <param name="minDistance">Floor for the camera-distance clamp, same units (nose depth + half the board
+        /// thickness): a very close camera never pulls the box into the face. Capped at distance.</param>
         public static BoxPose Solve(Vector3 headPos, Vector3 headForward, Vector3 headUp,
-            Vector3? cameraPos, float distance, float maxAngleDeg)
+            Vector3? cameraPos, float distance, float maxAngleDeg, float minDistance = 0f)
         {
             if (!cameraPos.HasValue)
                 return new BoxPose(headPos + headForward.normalized * distance,
@@ -36,7 +39,9 @@ namespace DieDiceDie.Characters
 
             Vector3 fwd = headForward.normalized;
             Vector3 dir = Vector3.RotateTowards(fwd, toCam / camDist, maxAngleDeg * Mathf.Deg2Rad, 0f);
-            float d = Mathf.Min(distance, MaxDistanceFraction * camDist);
+            // Closer cameras pull the box in (it must stay between camera and face), but never closer than
+            // minDistance; a camera inside that radius is inside the box anyway.
+            float d = Mathf.Max(Mathf.Min(distance, MaxDistanceFraction * camDist), Mathf.Min(minDistance, distance));
             Vector3 pos = headPos + dir * d;
 
             Vector3 look = pos - cameraPos.Value;
