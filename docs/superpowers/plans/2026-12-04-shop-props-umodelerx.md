@@ -315,3 +315,59 @@ git commit -m "feat: add sticker label printer shop prop"
 git add docs/superpowers/plans/2026-12-04-shop-props-umodelerx.md docs/superpowers/plans/shop-props-scripts/shot_compare.cs docs/thesis-screenshots/shops/
 git commit -m "docs: record shop prop results and tone comparison"
 ```
+
+---
+
+## 결과 (2026-12-04)
+
+### 만든 파일
+- 프리팹: `Assets/Art/Shops/Prefabs/Shop_DiceGacha.prefab`, `Shop_PencilSharpener.prefab`, `Shop_StickerPrinter.prefab`
+- 머티리얼: `Assets/Art/Shops/Materials/` (`Shop_Eraser`, `Shop_PencilWood`, `Shop_DomeGlass`; 나머지는 카지노 머티리얼 재사용)
+- 메시: `Assets/Art/Shops/Meshes/Shop_*_*.asset` (구운 부품 메시)
+- 소스: DiceWorkshop.unity 의 `Shops (UModelerX source)` (루트 비활성 상태로 둠)
+- 스크립트: `docs/superpowers/plans/shop-props-scripts/` — `gen_shops.py`, `bake_shops.cs`, `verify_shops.cs`, `shop_mats.cs`, `shot_compare.cs`
+- 스크린샷: `docs/thesis-screenshots/shops/01~04`(프리팹), `05_shops_on_table.png`, `05b_gacha_dome_closeup.png`, `06_outline_check.png`
+
+### 부품 계층과 피벗 (연출 붙일 때 볼 것)
+모든 프리팹 루트는 원점 = 바닥 중심, 단위 m. 루트에 BoxCollider 하나. 부품은 Transform + MeshFilter + MeshRenderer 만 가진다.
+
+| 프리팹 | 부품 (부모 > 자식) | 피벗(로컬 위치) | 연출 축 |
+|---|---|---|---|
+| Shop_DiceGacha | Body | (0,0,0) | 고정 |
+| | Dome | (0,0.235,0) | 고정 (투명, 외곽선 없음) |
+| | DiceInside > Die_0..6 | (0,0.235,0) 아래 빈 오브젝트 | 돔 안 주사위 7개, 필요 시 개별 구르기 |
+| | Handle | (0,0.075,0.08) | 로컬 Z 회전 |
+| | Outlet | (0,0.045,0.08) | 고정 (배출구) |
+| Shop_PencilSharpener | ScoreSheet | (-0.02,0.001,-0.03), Y 8도 | 고정 (콜라이더 제외) |
+| | Body | (0,0.002,0) | 고정 |
+| | Crank | (0.062,0.06,0) | 로컬 X 회전 |
+| | Pencil > Tip | (0,0.098,0) | 로컬 -Y 하강, 최대 0.05 |
+| Shop_StickerPrinter | Body | (0,0,0) | 고정 |
+| | PaperStrip (빈 오브젝트, 콜라이더 제외) | (0,0.05,0.056) | 종이가 나오는 입구 |
+| | > Seg0 > Seg1 > Seg2 | Seg0 (0,0,0), Seg1 (0,0,0.055) 50도, Seg2 (0,0,0.065) 310도 | 사슬 로컬 X 회전, 접힘/펼침 |
+| | 각 Seg 아래 Sticker_Circle/Star/Square | Seg 중심 근처 | Seg 따라감 |
+
+### 배치 시 주의
+- 게임 씬에 놓을 때는 ×28 스케일이 걸린 `Casino` 노드의 자식으로 둔다 (프리팹은 미터 단위, 테이블 윗면 y≈0.78 기준). 스케일 노드 밖에 놓으면 28배 작게 보인다.
+- 콜라이더는 ScoreSheet / PaperStrip 을 제외하고 계산돼 있다 (배치 시 이 둘이 테이블 밖으로 나가도 클릭 영역은 본체 기준).
+
+### 돔 판정: 사용자 확인 대기
+구현자 관찰 (사실만): `05b_gacha_dome_closeup.png` 에서 돔 너머로 배경과 주사위 7개(일부)가 보이고, 주사위가 돔 앞면에 그려지는 현상은 보이지 않는다. 다만 돔은 툰이 아닌 URP Lit 반투명 재질이라 외곽선이 없고 하이라이트가 사실적인 광택으로 나와 주변 툰 소품보다 약간 부드러운 인상이다. 주사위는 돔 바닥에 몰려 작고 어둡게 보인다. 이 톤이 괜찮은지는 사용자 판단 대기. 툰 반투명 변형이 필요하다고 하면 이 계획 밖 후속 작업(셰이더 변경)으로 기록한다.
+
+### 톤·외곽선 대조 결과
+- 외곽선 두께·명암은 카지노 소품(요트 테이블, 주사위 컵)과 같은 톤으로 보인다 (외곽선 색 = 기본색 × 0.22, 카지노 머티리얼과 같은 규칙).
+- 외곽선 끊김 검사 (`06_outline_check.png`, 메모리 복사본 `_OutlineWidth` 8, 초록): 둥근 모서리 이음새에서 눈에 띄는 끊김은 없다. 프린터 본체 아래쪽 모서리 등에서 선이 일부 사라져 보이는 곳은 부풀린 외곽선이 테이블 윗면에 가려지는 위치이며 이음새 문제로는 보이지 않는다. 재베이크 안 함.
+
+### 받아들인 변형 (스펙 대비)
+- UModelerX 가 반지름/수평 크기를 0.01 이상으로 고정 → 연필이 계획보다 굵음, 연필심 끝은 구슬 모양, 구멍 테두리는 토러스 대신 납작한 금색 원판.
+- 프린터 Seg 길이 0.055 / 0.065 / 0.075 (계획 약 0.04 / 0.06 / -), 스티커 별은 가는 상자 3개를 교차한 별표(*) 모양.
+- 외곽선 색 = 기본색 × 0.22 (카지노 머티리얼과 동일 규칙).
+- bake 는 ColliderExclude 부품이 없으면 경고가 아니라 즉시 실패.
+
+### 알려진 흠
+- 돔은 외곽선이 없고 광택 톤이 다름 (위 판정 대기).
+- 프린터 종이 폭/길이 여유가 작음 (0.0541/0.055, 0.2021/0.21).
+- 별 스티커는 진짜 별이 아니라 별표 모양. 연필이 굵어 비율이 계획 그림과 다름.
+- `verify_shops.cs` 는 실패 케이스를 직접 돌려본 적 없음, 부품이 없으면 일찍 반환해 이후 실패 사유가 나열되지 않음.
+- `shop_mats.cs` 는 툰 셰이더에 없는 `_Color` 도 설정함 (무해, 죽은 코드).
+- 비교 스크린샷 왼쪽의 회색 쐐기 모양은 DiceWorkshop 씬에 원래 있는 오브젝트로 보이며 프리팹과 무관.
