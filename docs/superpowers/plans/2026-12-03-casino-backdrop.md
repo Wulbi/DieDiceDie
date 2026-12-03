@@ -88,6 +88,16 @@
 - MCP `execute_code`는 `AssetDatabase.DeleteAsset` 패턴을 막는다. 참조 검사는 `AssetDatabase.GetDependencies`로 하고, 파일 삭제는 `git rm` 뒤 `refresh_unity`로 했다.
 - 비활성 오브젝트의 `Renderer.bounds`는 비어 있다. 기둥 위치처럼 원본(비활성) 좌표가 필요하면 Transform이나 메시 로컬 bounds를 써야 한다.
 
+## 다이스 트레이 보관 홈 5개 (4차 수정, 모델링만)
+
+설계: `docs/superpowers/specs/2026-12-03-dice-tray-hold-slots-design.md`. 나중에 지금의 보관 슬롯(`DiceFixSlot`, 트레이 오른쪽 검은 큐브 5개)을 대체할 자리다.
+
+- `DiceTray_Casino` 북쪽 벽 바깥(+z)에 홈 띠를 붙였다(선택안 A). 굴림 영역 12×8과 벽 콜라이더는 그대로이고, 렌더 메시만 z 방향으로 8.98 → 11.38로 늘었다.
+- 홈 5개: 안쪽 1.9×1.9, 깊이 0.5, 바닥 펠트, 둥근 모서리 금 테두리(quadstrip closed). 중심 x = -4.4, -2.2, 0, 2.2, 4.4, z = 5.55 (트레이 로컬). 띠 윗면 y=0.7은 벽(1.22)보다 낮은 단이다. 뒤쪽 모서리에 짧은 금 기둥과 구슬 장식, 바닥 둘레에 금 트림.
+- 크기 근거: 가장 큰 주사위는 게임용 D8(`D8Dice`, 1.28)이고 45° 돌아가면 약 1.81이다. D4·EmptyDice·D8Dice·D12·D20을 45°로 돌려 넣어 확인했다. 가장 빠듯한 D8Dice가 바운딩 박스 기준으로 한 변당 0.04 남고, 정렬된 상태에서는 약 0.3 남는다(`13_hold_slots_fit_all_dice`).
+- 만든 방법: DiceWorkshop 씬의 `DiceTray_Source/HoldSlots`에 UModelerX로 추가(`gen_slots.py` → DSL)하고 `tray_round.cs`로 같은 메시 에셋에 다시 구웠다. 프리팹과 GUID는 그대로다.
+- 아직 안 한 것: 홈에 콜라이더와 슬롯 Transform 배치, 보관 로직 교체, Game 씬 적용. `Presentation Camera`처럼 낮은 시점에서는 홈 띠가 트레이 뒤 벽에 가려 거의 안 보인다(`14_hold_slots_presentation`). 위에서 내려다보는 Game 카메라에서는 잘 보인다.
+
 ## 남은 결정 / 다음 단계
 
 - **Game 씬 적용은 하지 않았다.** 지금 Game 카메라는 높이 8에서 수직으로 내려다봐서 화면을 트레이가 거의 채우고, 카지노는 오른쪽 테이블 펠트 일부만 보인다(`05_game_camera_topdown`). 배경이 보이게 하려면 카메라를 기울이거나(예: `Presentation Camera`와 비슷한 3/4 시점), 롤 연출 때만 카메라를 바꾸는 방식이 필요하다. 카메라를 바꾸면 UI 배치와 주사위 클릭 판정에도 영향이 있으니 결정 후 진행한다.
