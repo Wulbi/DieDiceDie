@@ -19,19 +19,20 @@ namespace DieDiceDie.Characters
     public static class CensorBoxSolver
     {
         const float MaxDistanceFraction = 0.6f;
+        const float VerticalBlendDeg = 15f;
 
         public static BoxPose Solve(Vector3 headPos, Vector3 headForward, Vector3 headUp,
             Vector3? cameraPos, float distance, float maxAngleDeg)
         {
             if (!cameraPos.HasValue)
                 return new BoxPose(headPos + headForward.normalized * distance,
-                    Quaternion.LookRotation(headForward, headUp));
+                    Quaternion.LookRotation(-headForward, headUp));
 
             Vector3 toCam = cameraPos.Value - headPos;
             float camDist = toCam.magnitude;
             if (camDist < 1e-5f)
                 return new BoxPose(headPos + headForward.normalized * distance,
-                    Quaternion.LookRotation(headForward, headUp));
+                    Quaternion.LookRotation(-headForward, headUp));
 
             Vector3 fwd = headForward.normalized;
             Vector3 dir = Vector3.RotateTowards(fwd, toCam / camDist, maxAngleDeg * Mathf.Deg2Rad, 0f);
@@ -39,9 +40,28 @@ namespace DieDiceDie.Characters
             Vector3 pos = headPos + dir * d;
 
             Vector3 look = pos - cameraPos.Value;
-            Quaternion rot = look.sqrMagnitude < 1e-10f
-                ? Quaternion.LookRotation(headForward, headUp)
-                : Quaternion.LookRotation(look, headUp);
+            Quaternion rot;
+            if (look.sqrMagnitude < 1e-10f)
+            {
+                rot = Quaternion.LookRotation(-headForward, headUp);
+            }
+            else
+            {
+                // Near the vertical axis the roll from headUp is unstable; blend toward a
+                // fallback up (keeps text upright as the camera arcs over/under the head).
+                Vector3 up = headUp.normalized;
+                Vector3 lookDir = look.normalized;
+                float dotUp = Vector3.Dot(lookDir, up);
+                float angleFromVertical = Mathf.Acos(Mathf.Clamp(Mathf.Abs(dotUp), 0f, 1f)) * Mathf.Rad2Deg;
+                float w = Mathf.SmoothStep(0f, 1f, angleFromVertical / VerticalBlendDeg);
+                if (w < 1f)
+                {
+                    Vector3 fallback = -Mathf.Sign(dotUp == 0f ? 1f : dotUp) * fwd;
+                    Vector3 blended = up * w + fallback * (1f - w);
+                    up = blended.sqrMagnitude < 1e-8f ? fallback : blended;
+                }
+                rot = Quaternion.LookRotation(look, up);
+            }
             return new BoxPose(pos, rot);
         }
 

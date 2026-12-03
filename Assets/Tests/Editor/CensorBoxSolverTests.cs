@@ -75,6 +75,41 @@ public class CensorBoxSolverTests
         BoxPose pose = default(BoxPose);
         Assert.DoesNotThrow(() => pose = Solve(null));
         Assert.That(Vector3.Distance(pose.Position, new Vector3(0f, 1.5f, 0.28f)), Is.LessThan(1e-4f));
+        Assert.That(Vector3.Distance(pose.Rotation * Vector3.back, Vector3.forward), Is.LessThan(1e-4f));
+    }
+
+    static void AssertFiniteRotation(Quaternion q)
+    {
+        Assert.That(float.IsNaN(q.x) || float.IsNaN(q.y) || float.IsNaN(q.z) || float.IsNaN(q.w), Is.False);
+        Assert.That(Mathf.Abs(Quaternion.Dot(q, q) - 1f), Is.LessThan(1e-3f));
+    }
+
+    [Test]
+    public void CameraDirectlyAbove_CoversFaceWithFiniteRotation()
+    {
+        var cam = new Vector3(0f, 3f, 0f);
+        AssertFiniteRotation(Solve(cam).Rotation);
+        Assert.That(Covers(cam), Is.True);
+    }
+
+    [Test]
+    public void CameraDirectlyBelow_CoversFaceWithFiniteRotation()
+    {
+        var cam = new Vector3(0f, 0f, 0f);
+        AssertFiniteRotation(Solve(cam).Rotation);
+        Assert.That(Covers(cam), Is.True);
+    }
+
+    [Test]
+    public void CameraHalfDegreeOffVertical_CoversFace()
+    {
+        var offs = new[] { Vector3.forward, Vector3.back, Vector3.left, Vector3.right };
+        foreach (var o in offs)
+        {
+            var cam = Head + Quaternion.AngleAxis(0.5f, Vector3.Cross(Vector3.up, o)) * (Vector3.up * 1.5f);
+            AssertFiniteRotation(Solve(cam).Rotation);
+            Assert.That(Covers(cam), Is.True, "offset " + o);
+        }
     }
 
     [Test]
