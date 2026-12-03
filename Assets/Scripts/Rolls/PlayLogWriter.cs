@@ -1,0 +1,191 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using UnityEngine;
+
+namespace DieDiceDie.Rolls
+{
+    /// <summary>Writes rolls, turns, duels and runs as CSV. Failures disable the writer after one warning.</summary>
+    public sealed class PlayLogWriter : IDisposable
+    {
+        const string RollsHeader = "run_seed,condition,duel,attempt,turn,actor,roll_index,die_index,faces,fixed,base_probs,final_probs,modules,value";
+        const string TurnsHeader = "run_seed,condition,duel,attempt,turn,actor,slot,category,score,base_score,rerolls_used";
+        const string DuelsHeader = "run_seed,condition,duel,attempt,band,target_score,player_total,opponent_total,outcome";
+        const string RunsHeader = "run_seed,condition,reached_duel,cleared,total_game_point";
+
+        static readonly char[] QuoteTriggers = { ',', '"', '\n', '\r' };
+
+        TextWriter _rolls, _turns, _duels, _runs;
+        bool _warned;
+        bool _disposed;
+
+        public bool Enabled { get; private set; }
+
+        public PlayLogWriter(string directory)
+        {
+            try
+            {
+                Directory.CreateDirectory(directory);
+                _rolls = OpenFile(directory, "rolls.csv");
+                _turns = OpenFile(directory, "turns.csv");
+                _duels = OpenFile(directory, "duels.csv");
+                _runs = OpenFile(directory, "runs.csv");
+                Enabled = true;
+                WriteHeaders();
+            }
+            catch (Exception e)
+            {
+                Fail(e);
+                CloseAll();
+            }
+        }
+
+        public PlayLogWriter(TextWriter rolls, TextWriter turns, TextWriter duels, TextWriter runs)
+        {
+            _rolls = rolls;
+            _turns = turns;
+            _duels = duels;
+            _runs = runs;
+            Enabled = true;
+            try { WriteHeaders(); }
+            catch (Exception e) { Fail(e); }
+        }
+
+        static TextWriter OpenFile(string directory, string name) =>
+            new StreamWriter(Path.Combine(directory, name), false, new UTF8Encoding(false));
+
+        void WriteHeaders()
+        {
+            WriteLine(_rolls, RollsHeader);
+            WriteLine(_turns, TurnsHeader);
+            WriteLine(_duels, DuelsHeader);
+            WriteLine(_runs, RunsHeader);
+        }
+
+        public void WriteRoll(LogContext context, int rollIndex, RollResolution resolution)
+        {
+            if (!Enabled || resolution == null) return;
+            try
+            {
+                string prefix = string.Join(",", Num(context.RunSeed), Text(context.Condition),
+                    Num(context.Duel), Num(context.Attempt), Num(context.Turn),
+                    Actor(resolution.Request.Actor), Num(rollIndex));
+                int dieIndex = 0;
+                foreach (DieRollRecord die in resolution.Dice)
+                {
+                    WriteLine(_rolls, string.Join(",", prefix, Num(dieIndex++),
+                        Text(JoinInts(die.FaceValues)), "0",
+                        Text(JoinProbs(die.BaseProbabilities)), Text(JoinProbs(die.FinalProbabilities)),
+                        Text(die.Modules == null ? string.Empty : string.Join(";", die.Modules)),
+                        Num(die.Value)));
+                }
+
+                IReadOnlyList<int> fixedValues = resolution.Request.FixedValues;
+                if (fixedValues != null)
+                {
+                    foreach (int value in fixedValues)
+                        WriteLine(_rolls, string.Join(",", prefix, Num(dieIndex++), "", "1", "", "", "", Num(value)));
+                }
+            }
+            catch (Exception e) { Fail(e); }
+        }
+
+        public void WriteTurn(TurnLogEntry e)
+        {
+            if (!Enabled) return;
+            try
+            {
+                LogContext c = e.Context;
+                WriteLine(_turns, string.Join(",", Num(c.RunSeed), Text(c.Condition), Num(c.Duel),
+                    Num(c.Attempt), Num(c.Turn), Actor(e.Actor), Num(e.Slot), Text(e.Category),
+                    Num(e.Score), Num(e.BaseScore), Num(e.RerollsUsed)));
+            }
+            catch (Exception ex) { Fail(ex); }
+        }
+
+        public void WriteDuel(DuelLogEntry e)
+        {
+            if (!Enabled) return;
+            try
+            {
+                LogContext c = e.Context;
+                WriteLine(_duels, string.Join(",", Num(c.RunSeed), Text(c.Condition), Num(c.Duel),
+                    Num(c.Attempt), Text(e.Band), Num(e.TargetScore), Num(e.PlayerTotal),
+                    Num(e.OpponentTotal), Text(e.Outcome)));
+            }
+            catch (Exception ex) { Fail(ex); }
+        }
+
+        public void WriteRun(RunLogEntry e)
+        {
+            if (!Enabled) return;
+            try
+            {
+                WriteLine(_runs, string.Join(",", Num(e.RunSeed), Text(e.Condition), Num(e.ReachedDuel),
+                    e.Cleared ? "1" : "0", Num(e.TotalGamePoint)));
+            }
+            catch (Exception ex) { Fail(ex); }
+        }
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            Enabled = false;
+            CloseAll();
+        }
+
+        void CloseAll()
+        {
+            foreach (TextWriter w in new[] { _rolls, _turns, _duels, _runs })
+            {
+                try { w?.Dispose(); }
+                catch { /* closing must not throw */ }
+            }
+            _rolls = _turns = _duels = _runs = null;
+        }
+
+        void Fail(Exception e)
+        {
+            Enabled = false;
+            if (_warned) return;
+            _warned = true;
+            Debug.LogWarning($"PlayLogWriter disabled: {e.Message}");
+        }
+
+        static void WriteLine(TextWriter writer, string line)
+        {
+            writer.WriteLine(line);
+            writer.Flush();
+        }
+
+        static string Num(int value) => value.ToString(CultureInfo.InvariantCulture);
+        static string Actor(RollActor actor) => actor == RollActor.Player ? "player" : "opponent";
+
+        static string JoinInts(int[] values)
+        {
+            if (values == null) return string.Empty;
+            var parts = new string[values.Length];
+            for (int i = 0; i < values.Length; i++) parts[i] = Num(values[i]);
+            return string.Join(";", parts);
+        }
+
+        static string JoinProbs(double[] values)
+        {
+            if (values == null) return string.Empty;
+            var parts = new string[values.Length];
+            for (int i = 0; i < values.Length; i++)
+                parts[i] = values[i].ToString("0.0000", CultureInfo.InvariantCulture);
+            return string.Join(";", parts);
+        }
+
+        static string Text(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return string.Empty;
+            if (value.IndexOfAny(QuoteTriggers) < 0) return value;
+            return "\"" + value.Replace("\"", "\"\"") + "\"";
+        }
+    }
+}

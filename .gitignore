@@ -77,3 +77,4 @@ crashlytics-build.properties
 # Local IDE and agent state
 .idea/
 .omx/
+/SimOutput/

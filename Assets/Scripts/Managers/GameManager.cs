@@ -33,6 +33,7 @@ public class GameManager : MonoBehaviour
     readonly List<Die> _rollingDice = new();
     readonly List<int> _fixedRollValues = new();
     int _rollIndexThisTurn;
+    PlayLogWriter _playLog;
     GameMasterScoreProfile.Band _opponentBand;
     int _opponentTargetScore;
     DieData[] _originalTemplateData;
@@ -301,6 +302,9 @@ public class GameManager : MonoBehaviour
         if (diceTray != null)
             diceTray.PrewarmDice(templateDice);
 
+        _playLog = new PlayLogWriter(System.IO.Path.Combine(Application.persistentDataPath, "PlayLogs",
+            DateTime.Now.ToString("yyyyMMdd_HHmmss", System.Globalization.CultureInfo.InvariantCulture)));
+
         UIManager.Instance.PushPanel(UIPanelType.LOGO_PANEL);
     }
 
@@ -414,6 +418,9 @@ public class GameManager : MonoBehaviour
         if (!_scorecard.TryRecord(slotIndex, result.DisplayScore))
             return false;
 
+        _playLog?.WriteTurn(new TurnLogEntry(CurrentLogContext(), RollActor.Player, slotIndex,
+            YachtScoreRules.GetDisplayName(category), result.DisplayScore, result.BaseScore,
+            Math.Max(0, _rollIndexThisTurn - 1)));
         Phase = ProgressPhase.OpponentTurn;
         CategoryScoresChanged?.Invoke();
         StartCoroutine(PlayOpponentTurn());
@@ -442,17 +449,18 @@ public class GameManager : MonoBehaviour
         int[] selectedFaces = GameMasterTurnPlanner.PlanFaces(diceFaceValues, OpponentCategories,
             _opponentScorecard, _opponentTargetScore, _opponentBand.RerollsPerTurn, _rollResolver,
             opponentState, _opponentRollRandom, rolls, out int rerollsUsed);
-        foreach (RollResolution roll in rolls)
-        {
-            LastRoll = roll;
-            RollResolved?.Invoke(roll);
-        }
-
         if (diceTray == null || diceTray.SpawnDiceFromTemplates(_opponentTemplates).Count != selectedFaces.Length
             || !diceTray.TryRollDice(quick: true, selectedFaces: selectedFaces))
         {
             InterruptDuel("Could not roll Null's configured dice.");
             yield break;
+        }
+
+        for (int i = 0; i < rolls.Count; i++)
+        {
+            LastRoll = rolls[i];
+            _playLog?.WriteRoll(CurrentLogContext(), i, rolls[i]);
+            RollResolved?.Invoke(rolls[i]);
         }
 
         EventManager.Instance.TriggerEvent(GameProgressEventType.DICE_ROLLED);
@@ -491,6 +499,8 @@ public class GameManager : MonoBehaviour
             return false;
 
         string category = YachtScoreRules.GetDisplayName(OpponentCategories[slot]);
+        _playLog?.WriteTurn(new TurnLogEntry(CurrentLogContext(), RollActor.Opponent, slot, category,
+            score, score, rerollsUsed));
         string rerollNote = rerollsUsed == 0 ? string.Empty : $"   |   Rerolls: {rerollsUsed}";
         OpponentLastPlay = $"{string.Join(" · ", _topValues)}   |   {category} +{score}{rerollNote}";
         return true;
@@ -508,8 +518,24 @@ public class GameManager : MonoBehaviour
         CompleteRound(DuelOutcome.Interrupted);
     }
 
+    LogContext CurrentLogContext() =>
+        new LogContext(RunSeed, RollCondition, CurrentDuel, CurrentAttempt, _currentTurn);
+
     void CompleteRound(DuelOutcome outcome)
     {
+        if (!_tutorial.Active)
+        {
+            string outcomeName = outcome switch
+            {
+                DuelOutcome.Win => "win",
+                DuelOutcome.Tie => "tie",
+                DuelOutcome.Loss => "loss",
+                _ => "interrupted"
+            };
+            _playLog?.WriteDuel(new DuelLogEntry(CurrentLogContext(), _opponentBand?.DisplayName,
+                _opponentTargetScore, TotalPoint, OpponentTotal, outcomeName));
+        }
+
         Phase = ProgressPhase.RoundResult;
         Outcome = outcome;
         ClearAllDiceAndTopValues();
@@ -570,6 +596,7 @@ public class GameManager : MonoBehaviour
 
     void StartNewRun()
     {
+        _playLog?.WriteRun(new RunLogEntry(RunSeed, RollCondition, CurrentDuel, RunCleared, _totalGamePoint));
         for (int i = 0; i < _originalTemplateData.Length; i++)
             GetTemplateDie(i)?.ApplyFrom(_originalTemplateData[i]);
         ResetGameProgress();
@@ -704,6 +731,8 @@ public class GameManager : MonoBehaviour
         if (instance != this)
             return;
 
+        _playLog?.Dispose();
+        _playLog = null;
         instance = null;
     }
 
@@ -845,6 +874,7 @@ public class GameManager : MonoBehaviour
         {
             _rollIndexThisTurn++;
             LastRoll = resolution;
+            _playLog?.WriteRoll(CurrentLogContext(), _rollIndexThisTurn - 1, resolution);
             RollResolved?.Invoke(resolution);
         }
         RefreshTopValues();
