@@ -2,6 +2,7 @@
 // Opens DiceWorkshop additively, builds temp root __ShopCompare (x0,z30), renders 05/05b/06 PNGs, destroys everything,
 // closes DiceWorkshop (never saved) and returns Game.unity as the active scene. Material assets are never modified:
 // the outline check uses in-memory copies assigned only to the temporary instances.
+if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "DiceWorkshop") return "ERROR: active scene is DiceWorkshop; make Game.unity active first (CloseScene on the active scene is not allowed)";
 var sb = new System.Text.StringBuilder();
 string outDir = "docs/thesis-screenshots/shops/";
 var game = UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene();

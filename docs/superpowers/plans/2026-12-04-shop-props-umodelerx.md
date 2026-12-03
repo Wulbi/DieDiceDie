@@ -337,15 +337,23 @@ git commit -m "docs: record shop prop results and tone comparison"
 | | Dome | (0,0.235,0) | 고정 (투명, 외곽선 없음) |
 | | DiceInside > Die_0..6 | (0,0.235,0) 아래 빈 오브젝트 | 돔 안 주사위 7개, 필요 시 개별 구르기 |
 | | Handle | (0,0.075,0.08) | 로컬 Z 회전 |
-| | Outlet | (0,0.045,0.08) | 고정 (배출구) |
+| | Outlet | (0,0.040,0.08) | 고정 (배출구 몸통) |
+| | Outlet > Lid | Outlet 기준 (0,-0.003,0.012), 피벗 = 뚜껑 윗(경첩) 모서리 | Outlet/Lid 로컬 X 회전 |
 | Shop_PencilSharpener | ScoreSheet | (-0.02,0.001,-0.03), Y 8도 | 고정 (콜라이더 제외) |
 | | Body | (0,0.002,0) | 고정 |
 | | Crank | (0.062,0.06,0) | 로컬 X 회전 |
-| | Pencil > Tip | (0,0.098,0) | 로컬 -Y 하강, 최대 0.05 |
+| | Pencil | (0,0.098,0) | Pencil 그룹이 로컬 Y 로 회전, 로컬 −Y 로 하강 (최대 0.05) |
+| | Pencil > Tip | Pencil 아래 (0,0,0) | 움직이지 않음, 교체/숨김만 |
 | Shop_StickerPrinter | Body | (0,0,0) | 고정 |
 | | PaperStrip (빈 오브젝트, 콜라이더 제외) | (0,0.05,0.056) | 종이가 나오는 입구 |
 | | > Seg0 > Seg1 > Seg2 | Seg0 (0,0,0), Seg1 (0,0,0.055) 50도, Seg2 (0,0,0.065) 310도 | 사슬 로컬 X 회전, 접힘/펼침 |
 | | 각 Seg 아래 Sticker_Circle/Star/Square | Seg 중심 근처 | Seg 따라감 |
+
+### 재베이크 순서
+1. DiceWorkshop 열기 → `Shops (UModelerX source)` SetActive(true) (bake 가 끝나면 비활성으로 되돌려 둔다).
+2. `gen_shops.py <gacha|sharpener|printer|all>` → `umx.py` 로 DSL 실행.
+3. `bake_shops.cs` (GUID 유지) → `verify_shops.cs` (PASS ×3) → 콘솔 오류 0 확인.
+4. Game.unity 를 활성 씬으로 되돌림 (Game.unity 는 수정하지 않는다).
 
 ### 배치 시 주의
 - 게임 씬에 놓을 때는 ×28 스케일이 걸린 `Casino` 노드의 자식으로 둔다 (프리팹은 미터 단위, 테이블 윗면 y≈0.78 기준). 스케일 노드 밖에 놓으면 28배 작게 보인다.
@@ -356,7 +364,7 @@ git commit -m "docs: record shop prop results and tone comparison"
 
 ### 톤·외곽선 대조 결과
 - 외곽선 두께·명암은 카지노 소품(요트 테이블, 주사위 컵)과 같은 톤으로 보인다 (외곽선 색 = 기본색 × 0.22, 카지노 머티리얼과 같은 규칙).
-- 외곽선 끊김 검사 (`06_outline_check.png`, 메모리 복사본 `_OutlineWidth` 8, 초록): 둥근 모서리 이음새에서 눈에 띄는 끊김은 없다. 프린터 본체 아래쪽 모서리 등에서 선이 일부 사라져 보이는 곳은 부풀린 외곽선이 테이블 윗면에 가려지는 위치이며 이음새 문제로는 보이지 않는다. 재베이크 안 함.
+- 외곽선 끊김 검사 (`06_outline_check.png`, 메모리 복사본 `_OutlineWidth` 8, 초록): 둥근 모서리 이음새에서 눈에 띄는 끊김은 없다. 선이 일부 사라져 보이는 곳이 두 군데 있다 (06 에서 확인): 프린터 본체 왼쪽 아래 모서리와, 가챠 손잡이 원판 오른쪽. 앞의 것은 테이블에 가려졌을 가능성이 있지만 확인하지 못했다(테이블 가림 미확인). 뒤의 것은 박혀 있는 원판의 외곽선이 본체에 가려진 것으로 보인다. 둘 다 이음새 문제로는 보이지 않는다. 재베이크 안 함.
 
 ### 받아들인 변형 (스펙 대비)
 - UModelerX 가 반지름/수평 크기를 0.01 이상으로 고정 → 연필이 계획보다 굵음, 연필심 끝은 구슬 모양, 구멍 테두리는 토러스 대신 납작한 금색 원판.
@@ -370,4 +378,9 @@ git commit -m "docs: record shop prop results and tone comparison"
 - 별 스티커는 진짜 별이 아니라 별표 모양. 연필이 굵어 비율이 계획 그림과 다름.
 - `verify_shops.cs` 는 실패 케이스를 직접 돌려본 적 없음, 부품이 없으면 일찍 반환해 이후 실패 사유가 나열되지 않음.
 - `shop_mats.cs` 는 툰 셰이더에 없는 `_Color` 도 설정함 (무해, 죽은 코드).
+- 프린터 슬롯 깊이는 0.01 (계획 0.006, 0.01 미만은 UModelerX 가 올려 버림).
+- 프린터 스티커-종이면, Seg 사슬 연결은 스크린샷으로만 확인했고 verify 에는 연결 검사가 없다.
+- bake 는 빠르게 실패하므로 중간 실패 시 앞 상점은 이미 저장된 부분 상태가 된다.
+- 연필 ScoreSheet 가로 여유가 0.0003 로 매우 작다.
+- 돔 안 주사위는 7개 중 약 5개만 보인다.
 - 비교 스크린샷 왼쪽의 회색 쐐기 모양은 DiceWorkshop 씬에 원래 있는 오브젝트로 보이며 프리팹과 무관.

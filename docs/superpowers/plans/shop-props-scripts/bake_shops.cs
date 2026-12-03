@@ -16,32 +16,38 @@ foreach (var f in new string[] { "Assets/Art/Shops", "Assets/Art/Shops/Meshes", 
   if (!AssetDatabase.IsValidFolder(f)) { var i = f.LastIndexOf('/'); AssetDatabase.CreateFolder(f.Substring(0, i), f.Substring(i + 1)); }
 TotalVerts = 0; RoundedCount = 0;
 int baked = 0;
-foreach (var shopName in Targets) {
-  var shopT = srcGo.transform.Find(shopName);
-  if (shopT == null) { sb.AppendLine("MISSING SOURCE " + shopName); continue; }
-  { string[] pre; if (ColliderExclude.TryGetValue(shopName, out pre)) foreach (var en in pre) if (shopT.Find(en) == null) { srcGo.SetActive(false); return sb + "FAIL " + shopName + ": exclude part not found: " + en + " (nothing written for this shop)"; } }
-  var go = new GameObject(shopName);
-  foreach (Transform part in shopT) BakePart(part, go.transform, shopName + "_" + part.name);
-  // root BoxCollider = union of every renderer except the excluded parts, in root-local space
-  var excl = new System.Collections.Generic.List<Transform>();
-  string[] exNames; if (ColliderExclude.TryGetValue(shopName, out exNames)) foreach (var en in exNames) { var et = go.transform.Find(en); if (et != null) excl.Add(et); else { UnityEngine.Object.DestroyImmediate(go); srcGo.SetActive(false); return sb + "FAIL " + shopName + ": exclude part not found: " + en + " (prefab not saved)"; } }
-  bool any = false; Bounds cb = new Bounds();
-  foreach (var mf in go.GetComponentsInChildren<MeshFilter>(true)) {
-    bool skip = false; foreach (var et in excl) if (mf.transform == et || mf.transform.IsChildOf(et)) skip = true;
-    if (skip || mf.sharedMesh == null) continue;
-    var m = go.transform.worldToLocalMatrix * mf.transform.localToWorldMatrix; var mb = mf.sharedMesh.bounds;
-    for (int k = 0; k < 8; k++) {
-      var p = m.MultiplyPoint3x4(mb.center + Vector3.Scale(mb.extents, new Vector3((k & 1) == 0 ? -1 : 1, (k & 2) == 0 ? -1 : 1, (k & 4) == 0 ? -1 : 1)));
-      if (!any) { cb = new Bounds(p, Vector3.zero); any = true; } else cb.Encapsulate(p);
+GameObject go = null;
+try {
+  foreach (var shopName in Targets) {
+    var shopT = srcGo.transform.Find(shopName);
+    if (shopT == null) { sb.AppendLine("MISSING SOURCE " + shopName); continue; }
+    { string[] pre; if (ColliderExclude.TryGetValue(shopName, out pre)) foreach (var en in pre) if (shopT.Find(en) == null) { srcGo.SetActive(false); return sb + "FAIL " + shopName + ": exclude part not found: " + en + " (nothing written for this shop)"; } }
+    go = new GameObject(shopName);
+    foreach (Transform part in shopT) BakePart(part, go.transform, shopName + "_" + part.name);
+    // root BoxCollider = union of every renderer except the excluded parts, in root-local space
+    var excl = new System.Collections.Generic.List<Transform>();
+    string[] exNames; if (ColliderExclude.TryGetValue(shopName, out exNames)) foreach (var en in exNames) { var et = go.transform.Find(en); if (et != null) excl.Add(et); else { UnityEngine.Object.DestroyImmediate(go); srcGo.SetActive(false); return sb + "FAIL " + shopName + ": exclude part not found: " + en + " (prefab not saved)"; } }
+    bool any = false; Bounds cb = new Bounds();
+    foreach (var mf in go.GetComponentsInChildren<MeshFilter>(true)) {
+      bool skip = false; foreach (var et in excl) if (mf.transform == et || mf.transform.IsChildOf(et)) skip = true;
+      if (skip || mf.sharedMesh == null) continue;
+      var m = go.transform.worldToLocalMatrix * mf.transform.localToWorldMatrix; var mb = mf.sharedMesh.bounds;
+      for (int k = 0; k < 8; k++) {
+        var p = m.MultiplyPoint3x4(mb.center + Vector3.Scale(mb.extents, new Vector3((k & 1) == 0 ? -1 : 1, (k & 2) == 0 ? -1 : 1, (k & 4) == 0 ? -1 : 1)));
+        if (!any) { cb = new Bounds(p, Vector3.zero); any = true; } else cb.Encapsulate(p);
+      }
     }
+    if (any) { var bc = go.AddComponent<BoxCollider>(); bc.center = cb.center; bc.size = cb.size; }
+    PrefabUtility.SaveAsPrefabAsset(go, "Assets/Art/Shops/Prefabs/" + shopName + ".prefab");
+    UnityEngine.Object.DestroyImmediate(go); go = null;
+    baked++;
+    sb.AppendLine(shopName + " collider " + cb.center.ToString("F4") + " size " + cb.size.ToString("F4"));
   }
-  if (any) { var bc = go.AddComponent<BoxCollider>(); bc.center = cb.center; bc.size = cb.size; }
-  PrefabUtility.SaveAsPrefabAsset(go, "Assets/Art/Shops/Prefabs/" + shopName + ".prefab");
-  UnityEngine.Object.DestroyImmediate(go);
-  baked++;
-  sb.AppendLine(shopName + " collider " + cb.center.ToString("F4") + " size " + cb.size.ToString("F4"));
+} finally {
+  // a temporary Shop_* root must never survive an exception; the source root always goes back to inactive
+  if (go != null) UnityEngine.Object.DestroyImmediate(go);
+  srcGo.SetActive(false);
 }
-srcGo.SetActive(false);
 UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
 UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene);
 AssetDatabase.SaveAssets();

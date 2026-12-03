@@ -113,7 +113,10 @@ static void CheckGacha(GameObject go, System.Collections.Generic.List<string> f)
   foreach (Transform d in inside) {
     if (!d.name.StartsWith("Die_")) continue;
     dice++;
-    if (d.GetComponent<MeshFilter>() == null) { f.Add(d.name + " has no MeshFilter"); continue; }
+    var dmf = d.GetComponent<MeshFilter>();
+    if (dmf == null) { f.Add(d.name + " has no MeshFilter"); continue; }
+    Bounds dlb; BoundsIn(d, new System.Collections.Generic.List<MeshFilter> { dmf }, out dlb);
+    if (dlb.center.magnitude > 0.002f) f.Add(d.name + " pivot is not the die centre (local mesh centre " + dlb.center.ToString("F4") + ")");
     Bounds dbb; BoundsIn(root, Filters(d, null), out dbb);
     if ((dbb.center - domeC).magnitude > domeR - 0.01f) f.Add(d.name + " outside dome by " + ((dbb.center - domeC).magnitude - (domeR - 0.01f)).ToString("F4"));
   }
@@ -130,6 +133,13 @@ static void CheckGacha(GameObject go, System.Collections.Generic.List<string> f)
   BoundsIn(root, Filters(root.Find("Outlet"), null), out ob); BoundsIn(root, Filters(root.Find("Body"), null), out bodyB);
   if (ob.max.z < bodyB.max.z - 0.005f) f.Add("outlet max.z " + ob.max.z.ToString("F4") + " < body " + bodyB.max.z.ToString("F4"));
   if (ob.max.y > 0.07f) f.Add("outlet max.y " + ob.max.y.ToString("F4"));
+  var lid = root.Find("Outlet/Lid");
+  if (lid == null) f.Add("no child Outlet/Lid");
+  else if (lid.GetComponent<MeshFilter>() == null) f.Add("Outlet/Lid has no MeshFilter");
+  else {
+    Bounds lb; BoundsIn(lid, new System.Collections.Generic.List<MeshFilter> { lid.GetComponent<MeshFilter>() }, out lb);
+    if (Mathf.Abs(lb.max.y) > 0.002f) f.Add("Lid pivot not on top edge (local max.y " + lb.max.y.ToString("F4") + ")");
+  }
 }
 
 static void CheckSharpener(GameObject go, System.Collections.Generic.List<string> f) {

@@ -4,6 +4,8 @@ Usage: python gen_shops.py [root|gacha|sharpener|printer|all] > shops.umx
 Run the result with .superpowers/sdd/2026-12-03-dealer-null-character/tools/umx.py in the DiceWorkshop scene.
 - `root`    creates the empty container "Shops (UModelerX source)" @0,0,20 (run once, a re-run would add a second container).
 - every shop block starts with `del "<Shop>"`, so it can be re-run without overlapping.
+- bake_shops.cs leaves the source root inactive: SetActive(true) on "Shops (UModelerX source)" before running the DSL.
+- `all` = gacha + sharpener + printer (not `root`).
 - Layout contract (bake_shops.cs): Shops (UModelerX source)/<Shop>/<Part>[/<SubPart>...]. Only groups are parts, shapes are
   leaves; a group's mesh is built from its DIRECT shape children only. Group name = prefab child name.
 """
@@ -56,10 +58,12 @@ def gacha():
     a(t + 'group "Handle" @0,0.075,0.08')
     a(t + '  cylinder "GC_HandleDisc" r=0.035 h=0.012 disksegments=32 smooth=1 pivot=center rot=90,0,0 mat=Tray_Gold')
     a(t + '  box "GC_HandleBar" w=0.012 h=0.06 d=0.012 pivot=center mat=Tray_BlackLacquer @0,0,0.012')
-    # Outlet: pivot = lid hinge line (top edge of the opening, on the front face)
-    a(t + 'group "Outlet" @0,0.045,0.08')
+    # Outlet: static box, top at y 0.040 (handle disc bottom is y 0.040, so no overlap). Lid = child group `Lid`,
+    # pivot on the lid's top (hinge) edge so it swings about local X; Lid pivot absolute y = 0.040 - 0.003 = 0.037.
+    a(t + 'group "Outlet" @0,0.040,0.08')
     a(t + '  box "GC_OutletBox" w=0.06 d=0.01 h=0.035 mat=Tray_BlackLacquer @0,-0.035,0.005')
-    a(t + '  box "GC_OutletLid" w=0.056 d=0.004 h=0.03 mat=Tray_Gold @0,-0.033,0.012')
+    a(t + '  group "Lid" @0,-0.003,0.012')
+    a(t + '    box "GC_OutletLid" w=0.056 d=0.004 h=0.03 mat=Tray_Gold @0,-0.03,0')
 
 
 def sharpener():
@@ -132,7 +136,7 @@ BLOCKS = {"root": root, "gacha": gacha, "sharpener": sharpener, "printer": print
 
 if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "all"
-    names = ["gacha"] if which == "all" else [which]
+    names = ["gacha", "sharpener", "printer"] if which == "all" else [which]
     for n in names:
         if n not in BLOCKS:
             sys.exit(f"shop block '{n}' is not written yet")

@@ -16,7 +16,10 @@ if (glass == null) { glass = new Material(Shader.Find("Universal Render Pipeline
 glass.SetFloat("_Surface", 1f); glass.SetFloat("_Blend", 0f);
 glass.SetOverrideTag("RenderType", "Transparent");
 glass.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-glass.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+// URP-validated state: with _BlendModePreserveSpecular = 1 the saved asset uses premultiplied blending (SrcBlend One + _ALPHAPREMULTIPLY_ON).
+bool preserveSpec = glass.HasProperty("_BlendModePreserveSpecular") && glass.GetFloat("_BlendModePreserveSpecular") > 0.5f;
+glass.SetFloat("_SrcBlend", (float)(preserveSpec ? UnityEngine.Rendering.BlendMode.One : UnityEngine.Rendering.BlendMode.SrcAlpha));
+if (preserveSpec) glass.EnableKeyword("_ALPHAPREMULTIPLY_ON"); else glass.DisableKeyword("_ALPHAPREMULTIPLY_ON");
 glass.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
 glass.SetFloat("_ZWrite", 0f);
 glass.SetShaderPassEnabled("ShadowCaster", false);
