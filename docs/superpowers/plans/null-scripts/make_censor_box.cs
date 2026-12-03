@@ -1,4 +1,6 @@
-// Builds Assets/Art/Characters/Null/Props/CensorBox.prefab (run with tools/cs.py via MCP execute_code).
+// Builds Assets/Art/Characters/Null/Props/CensorBox.prefab.
+// Run via the MCP for Unity `execute_code` tool (action execute, compiler codedom) — the body is a method body;
+// static helpers after the closing brace.
 // Parts (meters, scale 1, front = local -Z): Body (black rounded box 0.5x0.22x0.04), Frame (4 red bars on the front
 // edge), Label (TextMeshPro "CENSORED"), Grip (right-hand IK reference on the back, local (-0.17,-0.07,0.045);
 // Task 6 moved it from (0.17,-0.07,0.03): box +X is the camera's right = the dealer's left, and the wrist needs palm room).

@@ -1,4 +1,6 @@
-// Assembles the stand-in dealer Null in Assets/Scenes/CasinoBackdrop.unity (run with tools/cs.py via MCP execute_code).
+// Assembles the stand-in dealer Null in Assets/Scenes/CasinoBackdrop.unity.
+// Run via the MCP for Unity `execute_code` tool (action execute, compiler codedom) — the body is a method body;
+// static helpers after the closing brace.
 // Re-runnable: replaces Dealer_Null, rebuilds the right-arm clip/mask/controller, skips steps already done.
 //  1. Casino_Environment.prefab: drop the DealerArmchair instance (the Casino_Armchair prop prefab stays;
 //     bake_props.cs no longer places it, so a re-bake keeps the same result).
@@ -8,7 +10,8 @@
 //     Humanoid curves incl. RootT/RootQ), Null.controller (Base: default state "TPose" playing that clip;
 //     RightArm: override layer, weight 1, mask, plays HoldBox).
 //     Why not an empty base state: a Humanoid state with no motion writes body position 0, so the hips drop to
-//     the root and the dealer sinks ~0.9 m into the floor. Task 7 replaces TPose with Mixamo Idle as default.
+//     the root and the dealer sinks ~0.9 m into the floor. Task 7 replaces TPose with Mixamo Idle as default; a
+//     re-run only rewrites the base default state while it is still "TPose" (or has no motion).
 //  4. Scene: Dealer_Null (world (10.1, -22.01, 21.0), Y 180, scale 28)
 //       Model      Seed-san.vrm instance: Animator (Null.controller) + RigBuilder, materials -> DieDiceDie/Toon
 //         Rig      Rig: RightArmIK (TwoBoneIK, weight 1), LeftArmIK (weight 0), IKTarget, IKHint, IKTarget_L, IKHint_L
@@ -133,8 +136,12 @@ if (ctrl == null) {
   log.Append("controller created; ");
 }
 var baseDefault = ctrl.layers[0].stateMachine.defaultState;
-baseDefault.name = "TPose";
-baseDefault.motion = tpose;
+if (baseDefault.name == "TPose" || baseDefault.motion == null) {
+  baseDefault.name = "TPose";
+  baseDefault.motion = tpose;
+} else {
+  log.Append("base default state '" + baseDefault.name + "' kept; ");   // Task 7's Idle: never rename it back
+}
 EditorUtility.SetDirty(ctrl);
 AssetDatabase.SaveAssets();
 
