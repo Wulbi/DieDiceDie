@@ -13,7 +13,7 @@ namespace DieDiceDie.Rolls
         const string RollsHeader = "run_seed,condition,duel,attempt,turn,actor,roll_index,die_index,faces,fixed,base_probs,final_probs,modules,value";
         const string TurnsHeader = "run_seed,condition,duel,attempt,turn,actor,slot,category,score,base_score,rerolls_used";
         const string DuelsHeader = "run_seed,condition,duel,attempt,band,target_score,player_total,opponent_total,outcome";
-        const string RunsHeader = "run_seed,condition,reached_duel,cleared,total_game_point";
+        const string RunsHeader = "run_seed,condition,reached_duel,cleared,total_game_point,end_reason";
 
         static readonly char[] QuoteTriggers = { ',', '"', '\n', '\r' };
 
@@ -64,6 +64,11 @@ namespace DieDiceDie.Rolls
             WriteLine(_runs, RunsHeader);
         }
 
+        /// <summary>
+        /// Writes one rolls.csv line per die. <c>die_index</c> is the die's position in this roll record:
+        /// the rolling dice first (in <see cref="RollResolution.Dice"/> order), then the fixed dice
+        /// (in <see cref="RollRequest.FixedValues"/> order). It is not the dice tray slot.
+        /// </summary>
         public void WriteRoll(LogContext context, int rollIndex, RollResolution resolution)
         {
             if (!Enabled || resolution == null) return;
@@ -124,7 +129,7 @@ namespace DieDiceDie.Rolls
             try
             {
                 WriteLine(_runs, string.Join(",", Num(e.RunSeed), Text(e.Condition), Num(e.ReachedDuel),
-                    e.Cleared ? "1" : "0", Num(e.TotalGamePoint)));
+                    e.Cleared ? "1" : "0", Num(e.TotalGamePoint), Text(e.EndReason)));
             }
             catch (Exception ex) { Fail(ex); }
         }

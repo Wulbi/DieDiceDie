@@ -102,5 +102,38 @@ namespace DieDiceDie.Tests
             var resolver = With("ZeroAll", w => { Array.Clear(w, 0, w.Length); return true; });
             Assert.Throws<InvalidOperationException>(() => resolver.Resolve(Request(Six()), new Random(1)));
         }
+
+        [Test]
+        public void Resolve_RejectsNegativeNaNAndInfiniteWeights()
+        {
+            foreach (double bad in new[] { -1.0, double.NaN, double.PositiveInfinity })
+            {
+                var resolver = With("Bad", w => { w[2] = bad; return true; });
+                Assert.Throws<InvalidOperationException>(() => resolver.Resolve(Request(Six()), new Random(1)),
+                    $"weight {bad} must be rejected");
+            }
+        }
+
+        sealed class CountingRandom : Random
+        {
+            public CountingRandom(int seed) : base(seed) { }
+            public int Calls { get; private set; }
+            protected override double Sample() { Calls++; return base.Sample(); }
+            public override double NextDouble() { Calls++; return base.Sample(); }
+        }
+
+        [Test]
+        public void Resolve_DrawsExactlyOneNextDoublePerRollingDie()
+        {
+            var request = Request(Six(), Six(), Six(), Six(), Six());
+
+            var uniformRandom = new CountingRandom(9);
+            RollResolver.Uniform().Resolve(request, uniformRandom);
+            Assert.AreEqual(5, uniformRandom.Calls);
+
+            var adjustedRandom = new CountingRandom(9);
+            With("Skew", w => { w[5] = 4; w[0] = 0; return true; }).Resolve(request, adjustedRandom);
+            Assert.AreEqual(5, adjustedRandom.Calls);
+        }
     }
 }

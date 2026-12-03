@@ -10,6 +10,9 @@ using DieDiceDie.Growth;
 using DieDiceDie.Rolls;
 using DieDiceDie.Score;
 using DieDiceDie.Tutorial;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+using DieDiceDie.UI;
+#endif
 using GameLogic.Enum;
 using UnityEngine;
 using UnityEngine.Serialization;
@@ -34,6 +37,8 @@ public class GameManager : MonoBehaviour
     readonly List<int> _fixedRollValues = new();
     int _rollIndexThisTurn;
     PlayLogWriter _playLog;
+    string _runEndReason = PlayLogOutcome.Interrupted;
+    bool _quitLogged;
     GameMasterScoreProfile.Band _opponentBand;
     int _opponentTargetScore;
     DieData[] _originalTemplateData;
@@ -143,8 +148,10 @@ public class GameManager : MonoBehaviour
 
         instance = this;
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
         if (GetComponent<RollDebugOverlay>() == null)
             gameObject.AddComponent<RollDebugOverlay>();
+#endif
 
         if (diceTray == null)
             diceTray = FindAnyObjectByType<DiceTray>();
@@ -306,7 +313,7 @@ public class GameManager : MonoBehaviour
             diceTray.PrewarmDice(templateDice);
 
         _playLog = new PlayLogWriter(System.IO.Path.Combine(Application.persistentDataPath, "PlayLogs",
-            DateTime.Now.ToString("yyyyMMdd_HHmmss", System.Globalization.CultureInfo.InvariantCulture)));
+            DateTime.Now.ToString("yyyyMMdd_HHmmss_fff", System.Globalization.CultureInfo.InvariantCulture)));
 
         UIManager.Instance.PushPanel(UIPanelType.LOGO_PANEL);
     }
@@ -437,14 +444,7 @@ public class GameManager : MonoBehaviour
         ClearAllDiceAndTopValues();
         DuelChanged?.Invoke();
 
-        var diceFaceValues = new List<int[]>(_opponentTemplates.Count);
-        foreach (Die template in _opponentTemplates)
-        {
-            var values = new int[template.FaceCount];
-            for (int f = 0; f < values.Length; f++)
-                values[f] = template.GetFaceValue(f);
-            diceFaceValues.Add(values);
-        }
+        List<int[]> diceFaceValues = FaceArrays(_opponentTemplates);
 
         var rolls = new List<RollResolution>();
         var opponentState = new RollState(CurrentDuel, _currentTurn, _opponentBand.RerollsPerTurn,
@@ -512,7 +512,21 @@ public class GameManager : MonoBehaviour
     public void ForfeitRun()
     {
         if (CanForfeit)
-            CompleteRound(DuelOutcome.Loss);
+            CompleteRound(DuelOutcome.Loss, forfeit: true);
+    }
+
+    /// <summary>Face values of each die, in order; the input shape <see cref="RollResolver"/> expects.</summary>
+    static List<int[]> FaceArrays(IReadOnlyList<Die> dice)
+    {
+        var faceArrays = new List<int[]>(dice.Count);
+        foreach (Die die in dice)
+        {
+            var values = new int[die.FaceCount];
+            for (int f = 0; f < values.Length; f++)
+                values[f] = die.GetFaceValue(f);
+            faceArrays.Add(values);
+        }
+        return faceArrays;
     }
 
     void InterruptDuel(string reason)
@@ -524,19 +538,19 @@ public class GameManager : MonoBehaviour
     LogContext CurrentLogContext() =>
         new LogContext(RunSeed, RollCondition, CurrentDuel, CurrentAttempt, _currentTurn);
 
-    void CompleteRound(DuelOutcome outcome)
+    void CompleteRound(DuelOutcome outcome, bool forfeit = false)
     {
         if (!_tutorial.Active)
         {
             string outcomeName = outcome switch
             {
-                DuelOutcome.Win => "win",
-                DuelOutcome.Tie => "tie",
-                DuelOutcome.Loss => "loss",
-                _ => "interrupted"
+                DuelOutcome.Win => PlayLogOutcome.Win,
+                DuelOutcome.Tie => PlayLogOutcome.Tie,
+                DuelOutcome.Loss => forfeit ? PlayLogOutcome.Forfeit : PlayLogOutcome.Loss,
+                _ => PlayLogOutcome.Interrupted
             };
-            _playLog?.WriteDuel(new DuelLogEntry(CurrentLogContext(), _opponentBand?.DisplayName,
-                _opponentTargetScore, TotalPoint, OpponentTotal, outcomeName));
+            WriteDuelLog(outcomeName);
+            _runEndReason = PlayLogOutcome.RunEndReason(outcomeName);
         }
 
         Phase = ProgressPhase.RoundResult;
@@ -597,9 +611,17 @@ public class GameManager : MonoBehaviour
         }
     }
 
+    void WriteDuelLog(string outcome) =>
+        _playLog?.WriteDuel(new DuelLogEntry(CurrentLogContext(), _opponentBand?.DisplayName,
+            _opponentTargetScore, TotalPoint, OpponentTotal, outcome));
+
+    void WriteRunLog(string endReason) =>
+        _playLog?.WriteRun(new RunLogEntry(RunSeed, RollCondition, CurrentDuel, RunCleared, _totalGamePoint,
+            endReason));
+
     void StartNewRun()
     {
-        _playLog?.WriteRun(new RunLogEntry(RunSeed, RollCondition, CurrentDuel, RunCleared, _totalGamePoint));
+        WriteRunLog(_runEndReason);
         for (int i = 0; i < _originalTemplateData.Length; i++)
             GetTemplateDie(i)?.ApplyFrom(_originalTemplateData[i]);
         ResetGameProgress();
@@ -729,6 +751,29 @@ public class GameManager : MonoBehaviour
         Die.SettleStateChanged -= HandleDieSettleStateChanged;
     }
 
+    void OnApplicationQuit()
+    {
+        if (instance != this || _quitLogged)
+            return;
+
+        _quitLogged = true;
+        if (HasStarted && !_tutorial.Active)
+        {
+            bool inDuelPhase = Phase == ProgressPhase.Playing || Phase == ProgressPhase.OpponentTurn;
+            if (PlayLogOutcome.DuelInProgressOnQuit(inDuelPhase, _scorecard?.RecordedCount ?? 0,
+                    _opponentScorecard?.RecordedCount ?? 0, _rollIndexThisTurn))
+                WriteDuelLog(PlayLogOutcome.Quit);
+            // On a result screen that already ended the run (loss, forfeit, interrupted, clear), keep that reason.
+            bool runAlreadyEnded = Phase == ProgressPhase.RoundResult
+                && (Outcome == DuelOutcome.Loss || Outcome == DuelOutcome.Interrupted
+                    || (Outcome == DuelOutcome.Win && RunCleared));
+            WriteRunLog(runAlreadyEnded ? _runEndReason : PlayLogOutcome.Quit);
+        }
+
+        _playLog?.Dispose();
+        _playLog = null;
+    }
+
     void OnDestroy()
     {
         if (instance != this)
@@ -845,16 +890,7 @@ public class GameManager : MonoBehaviour
         }
         else if (diceTray.TryCollectRollingDice(_rollingDice, _fixedRollValues))
         {
-            var rollingFaceValues = new List<int[]>(_rollingDice.Count);
-            foreach (Die die in _rollingDice)
-            {
-                var values = new int[die.FaceCount];
-                for (int f = 0; f < values.Length; f++)
-                    values[f] = die.GetFaceValue(f);
-                rollingFaceValues.Add(values);
-            }
-
-            var request = new RollRequest(RollActor.Player, rollingFaceValues, _fixedRollValues.ToArray(),
+            var request = new RollRequest(RollActor.Player, FaceArrays(_rollingDice), _fixedRollValues.ToArray(),
                 new RollState(CurrentDuel, _currentTurn, _rerollsRemaining, TotalPoint, OpponentTotal));
             resolution = _rollResolver.Resolve(request, _playerRollRandom);
             selectedFaces = resolution.FaceIndices;

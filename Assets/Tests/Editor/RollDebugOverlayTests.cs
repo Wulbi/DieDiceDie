@@ -1,4 +1,5 @@
 using DieDiceDie.Rolls;
+using DieDiceDie.UI;
 using NUnit.Framework;
 
 namespace DieDiceDie.Tests
@@ -17,6 +18,7 @@ namespace DieDiceDie.Tests
             StringAssert.Contains("none", text);
             StringAssert.Contains("16.7% → 16.7%", text);
             StringAssert.Contains("Fixed 4", text);
+            StringAssert.Contains("Rolls left 2", text);
         }
 
         [Test]

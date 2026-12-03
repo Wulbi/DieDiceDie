@@ -11,6 +11,11 @@ namespace DieDiceDie.Score
         /// Plans Null's turn. Every logical roll (first roll and each reroll) is decided by
         /// <paramref name="resolver"/> and appended to <paramref name="rolls"/> in order.
         /// </summary>
+        /// <param name="state">
+        /// Roll context passed to the resolver. Its <see cref="RollState.RerollsRemaining"/> is ignored:
+        /// for the k-th logical roll (k = 0 for the first roll) it is replaced with (R+1)-k, where
+        /// R = <paramref name="rerollLimit"/>, i.e. rolls left this turn including the current one.
+        /// </param>
         public static int[] PlanFaces(IReadOnlyList<int[]> diceFaceValues, IReadOnlyList<YachtPointEnum> categories,
             ScorecardState scorecard, int targetScore, int rerollLimit, RollResolver resolver, RollState state,
             Random random, List<RollResolution> rolls, out int rerollsUsed)

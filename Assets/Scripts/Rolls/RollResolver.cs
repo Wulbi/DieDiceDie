@@ -69,7 +69,8 @@ namespace DieDiceDie.Rolls
             double total = 0;
             foreach (var w in weights)
             {
-                if (w < 0 || double.IsNaN(w)) throw new InvalidOperationException("Negative roll weight.");
+                if (w < 0 || double.IsNaN(w) || double.IsInfinity(w))
+                    throw new InvalidOperationException($"Invalid roll weight {w}: weights must be finite and non-negative.");
                 total += w;
             }
             if (total <= 0) throw new InvalidOperationException("Roll weights sum to zero.");

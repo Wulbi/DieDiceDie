@@ -50,7 +50,7 @@ namespace DieDiceDie.Tests
             Assert.AreEqual("run_seed,condition,duel,attempt,turn,actor,roll_index,die_index,faces,fixed,base_probs,final_probs,modules,value", Lines(_rolls)[0]);
             Assert.AreEqual("run_seed,condition,duel,attempt,turn,actor,slot,category,score,base_score,rerolls_used", Lines(_turns)[0]);
             Assert.AreEqual("run_seed,condition,duel,attempt,band,target_score,player_total,opponent_total,outcome", Lines(_duels)[0]);
-            Assert.AreEqual("run_seed,condition,reached_duel,cleared,total_game_point", Lines(_runs)[0]);
+            Assert.AreEqual("run_seed,condition,reached_duel,cleared,total_game_point,end_reason", Lines(_runs)[0]);
             Assert.AreEqual(1, Lines(_rolls).Length);
         }
 
@@ -93,6 +93,43 @@ namespace DieDiceDie.Tests
         }
 
         [Test]
+        public void WriteRun_WritesEndReasonAsLastColumn()
+        {
+            using var writer = Create();
+            writer.WriteRun(new RunLogEntry(42, "none", 3, false, 120, PlayLogOutcome.Quit));
+            Assert.AreEqual("42,none,3,0,120,quit", Lines(_runs)[1]);
+        }
+
+        [Test]
+        public void WriteDuel_WritesForfeitAndQuitOutcomes()
+        {
+            using var writer = Create();
+            writer.WriteDuel(new DuelLogEntry(Ctx(), "B", 100, 10, 20, PlayLogOutcome.Forfeit));
+            writer.WriteDuel(new DuelLogEntry(Ctx(), "B", 100, 10, 20, PlayLogOutcome.Quit));
+            StringAssert.EndsWith(",forfeit", Lines(_duels)[1]);
+            StringAssert.EndsWith(",quit", Lines(_duels)[2]);
+        }
+
+        [Test]
+        public void RunEndReason_FollowsTheDuelThatEndedTheRun()
+        {
+            Assert.AreEqual("clear", PlayLogOutcome.RunEndReason(PlayLogOutcome.Win));
+            Assert.AreEqual("loss", PlayLogOutcome.RunEndReason(PlayLogOutcome.Loss));
+            Assert.AreEqual("forfeit", PlayLogOutcome.RunEndReason(PlayLogOutcome.Forfeit));
+            Assert.AreEqual("interrupted", PlayLogOutcome.RunEndReason(PlayLogOutcome.Interrupted));
+        }
+
+        [Test]
+        public void DuelInProgressOnQuit_NeedsDuelPhaseAndActivity()
+        {
+            Assert.IsFalse(PlayLogOutcome.DuelInProgressOnQuit(true, 0, 0, 0), "fresh duel, nothing done");
+            Assert.IsTrue(PlayLogOutcome.DuelInProgressOnQuit(true, 0, 0, 1), "rolled this duel");
+            Assert.IsTrue(PlayLogOutcome.DuelInProgressOnQuit(true, 1, 0, 0), "player scored");
+            Assert.IsTrue(PlayLogOutcome.DuelInProgressOnQuit(true, 0, 1, 0), "opponent scored");
+            Assert.IsFalse(PlayLogOutcome.DuelInProgressOnQuit(false, 3, 3, 2), "shop or round result");
+        }
+
+        [Test]
         public void Writer_DisabledWhenDirectoryCannotBeCreated()
         {
             string file = Path.GetTempFileName();
@@ -101,7 +138,7 @@ namespace DieDiceDie.Tests
                 LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("PlayLogWriter disabled"));
                 using var writer = new PlayLogWriter(file);
                 Assert.IsFalse(writer.Enabled);
-                Assert.DoesNotThrow(() => writer.WriteRun(new RunLogEntry(1, "uniform", 1, false, 0)));
+                Assert.DoesNotThrow(() => writer.WriteRun(new RunLogEntry(1, "uniform", 1, false, 0, "loss")));
             }
             finally { File.Delete(file); }
         }
@@ -111,7 +148,7 @@ namespace DieDiceDie.Tests
         {
             var writer = Create();
             writer.Dispose();
-            Assert.DoesNotThrow(() => writer.WriteRun(new RunLogEntry(1, "uniform", 1, true, 5)));
+            Assert.DoesNotThrow(() => writer.WriteRun(new RunLogEntry(1, "uniform", 1, true, 5, "clear")));
             Assert.AreEqual(1, Lines(_runs).Length);
         }
     }

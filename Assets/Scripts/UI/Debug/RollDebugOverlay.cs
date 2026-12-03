@@ -1,16 +1,23 @@
 using System.Globalization;
 using System.Text;
+using DieDiceDie.Rolls;
 using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
 #endif
 
-namespace DieDiceDie.Rolls
+namespace DieDiceDie.UI
 {
-    /// <summary>Developer overlay (F2) showing the last roll's base and applied probabilities.</summary>
+    /// <summary>
+    /// Developer overlay (F2) showing the last roll's base and applied probabilities.
+    /// GameManager adds it only in the editor and development builds.
+    /// </summary>
     public sealed class RollDebugOverlay : MonoBehaviour
     {
+        static readonly Color BackgroundColor = new Color(0f, 0f, 0f, 0.85f);
+
         GUIStyle _style;
+        Texture2D _background;
 
         public bool Visible { get; set; }
 
@@ -28,6 +35,9 @@ namespace DieDiceDie.Rolls
 
             if (_style == null)
             {
+                _background = new Texture2D(1, 1) { hideFlags = HideFlags.HideAndDontSave };
+                _background.SetPixel(0, 0, BackgroundColor);
+                _background.Apply();
                 _style = new GUIStyle(GUI.skin.box)
                 {
                     alignment = TextAnchor.UpperLeft,
@@ -35,11 +45,19 @@ namespace DieDiceDie.Rolls
                     richText = false,
                     padding = new RectOffset(10, 10, 8, 8),
                 };
+                _style.normal.background = _background;
+                _style.normal.textColor = Color.white;
             }
 
             string text = Format(gm.LastRoll);
             var size = _style.CalcSize(new GUIContent(text));
             GUI.Box(new Rect(10, 10, size.x, size.y), text, _style);
+        }
+
+        void OnDestroy()
+        {
+            if (_background != null)
+                Destroy(_background);
         }
 
         public static string Format(RollResolution roll)
@@ -55,7 +73,7 @@ namespace DieDiceDie.Rolls
                 sb.Append("  Actor: ").Append(req.Actor);
                 sb.Append("  Duel ").Append(req.State.Duel)
                   .Append(" / Turn ").Append(req.State.Turn)
-                  .Append(" / Rerolls left ").Append(req.State.RerollsRemaining);
+                  .Append(" / Rolls left ").Append(req.State.RerollsRemaining);
             }
 
             if (roll.Dice != null)

@@ -38,6 +38,8 @@ public class GameMasterTurnPlannerTests
         CollectionAssert.AreEqual(a, b);
         Assert.That(rollsB.Count, Is.EqualTo(rollsA.Count));
         Assert.That(usedB, Is.EqualTo(usedA));
+        for (int i = 0; i < rollsA.Count; i++)
+            CollectionAssert.AreEqual(rollsA[i].FaceIndices, rollsB[i].FaceIndices, $"roll {i}");
     }
 
     [Test]
