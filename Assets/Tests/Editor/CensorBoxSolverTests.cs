@@ -1,0 +1,91 @@
+using DieDiceDie.Characters;
+using NUnit.Framework;
+using UnityEngine;
+
+public class CensorBoxSolverTests
+{
+    static readonly Vector3 Head = new Vector3(0f, 1.5f, 0f);
+    static readonly Vector2 BoxSize = new Vector2(0.5f, 0.22f);
+    const float Distance = 0.28f;
+    const float MaxAngle = 100f;
+
+    static BoxPose Solve(Vector3? cam)
+    {
+        return CensorBoxSolver.Solve(Head, Vector3.forward, Vector3.up, cam, Distance, MaxAngle);
+    }
+
+    static bool Covers(Vector3 cam)
+    {
+        var pose = Solve(cam);
+        var pts = CensorBoxSolver.FacePoints(Head, Vector3.forward, Vector3.up, 1f);
+        return CensorBoxSolver.CoversFace(cam, pts, pose, BoxSize);
+    }
+
+    [Test]
+    public void CameraAhead_BoxOnLineAndFacingCamera()
+    {
+        var pose = Solve(new Vector3(0f, 1.5f, 2f));
+        Assert.That(Vector3.Distance(pose.Position, new Vector3(0f, 1.5f, 0.28f)), Is.LessThan(1e-4f));
+        Assert.That(Vector3.Dot(pose.Rotation * Vector3.back, Vector3.forward), Is.GreaterThan(0.999f));
+    }
+
+    [Test]
+    public void SpecViewpoints_AllCoverFace()
+    {
+        var cams = new[]
+        {
+            new Vector3(0f, 1.5f, 1f),
+            Head + Quaternion.Euler(0f, -45f, 0f) * Vector3.forward,
+            Head + Quaternion.Euler(0f, 45f, 0f) * Vector3.forward,
+            new Vector3(0f, 2.5f, 0.8f),
+            new Vector3(0f, 0.9f, 0.9f),
+            new Vector3(0f, 1.6f, 3f),
+        };
+        foreach (var cam in cams)
+            Assert.That(Covers(cam), Is.True, "camera " + cam);
+    }
+
+    [Test]
+    public void CameraBehind_ClampedToMaxAngle()
+    {
+        var pose = Solve(new Vector3(0f, 1.5f, -2f));
+        Assert.That(Vector3.Angle(pose.Position - Head, Vector3.forward), Is.LessThanOrEqualTo(100.01f));
+    }
+
+    [Test]
+    public void CameraSwitch_ReaimsImmediately()
+    {
+        Solve(new Vector3(2f, 1.5f, 2f));
+        var second = Solve(new Vector3(-2f, 1.5f, 2f));
+        Assert.That(second.Position.x, Is.LessThan(0f));
+    }
+
+    [Test]
+    public void VeryCloseCamera_BoxStaysBetween()
+    {
+        var cam = new Vector3(0f, 1.5f, 0.3f);
+        var pose = Solve(cam);
+        Assert.That(Vector3.Distance(pose.Position, Head), Is.LessThanOrEqualTo(0.18f + 1e-4f));
+        Assert.That(Covers(cam), Is.True);
+    }
+
+    [Test]
+    public void NoCamera_UsesHeadForward()
+    {
+        BoxPose pose = default(BoxPose);
+        Assert.DoesNotThrow(() => pose = Solve(null));
+        Assert.That(Vector3.Distance(pose.Position, new Vector3(0f, 1.5f, 0.28f)), Is.LessThan(1e-4f));
+    }
+
+    [Test]
+    public void Scale28_DistancesScale()
+    {
+        const float s = 28f;
+        var head = Head * s;
+        var cam = head + Vector3.forward * s;
+        var pose = CensorBoxSolver.Solve(head, Vector3.forward, Vector3.up, cam, Distance * s, MaxAngle);
+        var pts = CensorBoxSolver.FacePoints(head, Vector3.forward, Vector3.up, s);
+        Assert.That(CensorBoxSolver.CoversFace(cam, pts, pose, BoxSize * s), Is.True);
+        Assert.That(Vector3.Distance(pose.Position, head), Is.EqualTo(7.84f).Within(1e-3f));
+    }
+}
