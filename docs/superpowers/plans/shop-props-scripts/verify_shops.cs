@@ -6,7 +6,7 @@ foreach (var n in names) {
   if (AssetDatabase.LoadAssetAtPath<GameObject>(path) == null) { sb.AppendLine("MISSING " + n); continue; }
   var root = PrefabUtility.LoadPrefabContents(path);
   var fails = new System.Collections.Generic.List<string>();
-  try { CheckCommon(root, n, fails); if (n == "Shop_DiceGacha") CheckGacha(root, fails); }
+  try { CheckCommon(root, n, fails); if (n == "Shop_DiceGacha") CheckGacha(root, fails); if (n == "Shop_PencilSharpener") CheckSharpener(root, fails); }
   catch (System.Exception e) { fails.Add("exception " + e.Message); }
   PrefabUtility.UnloadPrefabContents(root);
   sb.AppendLine(fails.Count == 0 ? "PASS " + n : "FAIL " + n + ": " + string.Join("; ", fails.ToArray()));
@@ -130,3 +130,38 @@ static void CheckGacha(GameObject go, System.Collections.Generic.List<string> f)
   BoundsIn(root, Filters(root.Find("Outlet"), null), out ob); BoundsIn(root, Filters(root.Find("Body"), null), out bodyB);
   if (ob.max.z < bodyB.max.z - 0.005f) f.Add("outlet max.z " + ob.max.z.ToString("F4") + " < body " + bodyB.max.z.ToString("F4"));
   if (ob.max.y > 0.07f) f.Add("outlet max.y " + ob.max.y.ToString("F4"));
+}
+
+static void CheckSharpener(GameObject go, System.Collections.Generic.List<string> f) {
+  var root = go.transform;
+  foreach (var part in new string[] { "ScoreSheet", "Body", "Crank", "Pencil", "Pencil/Tip" }) if (root.Find(part) == null) f.Add("no child " + part);
+  if (f.Count > 0) return;
+  Bounds all; BoundsIn(root, Filters(root, null), out all);
+  if (all.size.y < 0.20f || all.size.y > 0.30f) f.Add("height " + all.size.y.ToString("F3"));
+  var body = root.Find("Body"); Bounds bb; BoundsIn(root, Filters(body, null), out bb);
+  if (bb.size.x < 0.11f || bb.size.x > 0.13f) f.Add("Body x " + bb.size.x.ToString("F4"));
+  if (bb.size.z < 0.09f || bb.size.z > 0.11f) f.Add("Body z " + bb.size.z.ToString("F4"));
+  if (bb.size.y < 0.09f || bb.size.y > 0.11f) f.Add("Body y " + bb.size.y.ToString("F4"));
+  if (bb.min.y < 0.001f || bb.min.y > 0.004f) f.Add("Body min.y " + bb.min.y.ToString("F4"));
+
+  Bounds sb; BoundsIn(root, Filters(root.Find("ScoreSheet"), null), out sb);
+  if (Mathf.Abs(sb.size.x - 0.16f) > 0.03f || Mathf.Abs(sb.size.z - 0.225f) > 0.03f) f.Add("sheet " + sb.size.x.ToString("F4") + "x" + sb.size.z.ToString("F4"));
+  if (sb.size.y > 0.004f) f.Add("sheet thickness " + sb.size.y.ToString("F4"));
+
+  var crank = root.Find("Crank"); Vector3 cp = root.InverseTransformPoint(crank.position);
+  if (cp.x < bb.max.x - 0.002f || cp.x > bb.max.x + 0.01f) f.Add("crank x " + cp.x.ToString("F4") + " vs body max.x " + bb.max.x.ToString("F4"));
+  if (cp.y < bb.min.y || cp.y > bb.max.y || cp.z < bb.min.z || cp.z > bb.max.z) f.Add("crank y/z " + cp.ToString("F4"));
+
+  var pencil = root.Find("Pencil"); Bounds pb; BoundsIn(pencil, Filters(pencil, null), out pb);
+  float dia = Mathf.Max(pb.size.x, pb.size.z);
+  if (pb.size.y < 5f * dia) f.Add("pencil aspect " + pb.size.y.ToString("F4") + "/" + dia.ToString("F4"));
+  if (Mathf.Abs(pb.center.x) > 0.002f || Mathf.Abs(pb.center.z) > 0.002f) f.Add("pencil center " + pb.center.ToString("F4"));
+  if (pb.size.y < 0.15f || pb.size.y > 0.19f) f.Add("pencil length " + pb.size.y.ToString("F4"));
+
+  Bounds pr; BoundsIn(root, Filters(pencil, null), out pr);
+  float depth = bb.max.y - pr.min.y;
+  if (depth < 0.015f || depth > 0.03f) f.Add("insert depth " + depth.ToString("F4"));
+  var p0 = pencil.localPosition; pencil.localPosition = p0 + new Vector3(0f, -0.05f, 0f);
+  Bounds pd; BoundsIn(root, Filters(pencil, null), out pd);
+  pencil.localPosition = p0;
+  if (pd.min.y <= bb.min.y + 0.02f) f.Add("descent clearance " + (pd.min.y - bb.min.y).ToString("F4"));

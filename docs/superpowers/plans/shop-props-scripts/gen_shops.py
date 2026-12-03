@@ -62,11 +62,42 @@ def gacha():
     a(t + '  box "GC_OutletLid" w=0.056 d=0.004 h=0.03 mat=Tray_Gold @0,-0.033,0.012')
 
 
+def sharpener():
+    shop_header("Shop_PencilSharpener")
+    t = "    "
+    # ScoreSheet: pivot = sheet floor-centre, thin box (stays a flat box: thinner than the rounding threshold)
+    a(t + 'group "ScoreSheet" @-0.02,0.001,-0.03 rot=0,8,0')
+    a(t + '  box "PS_Sheet" w=0.16 d=0.225 h=0.002 mat=Casino_ScorePad')
+    # Body: pivot = bottom of the base plate (y 0.002 = on top of the sheet thickness)
+    a(t + 'group "Body" @0,0.002,0')
+    a(t + '  box "PS_BodyBase" w=0.124 d=0.104 h=0.008 mat=Tray_BlackLacquer')
+    a(t + '  box "PS_BodyMain" w=0.12 d=0.10 h=0.08 mat=Casino_ChipRed @0,0.008,0')
+    a(t + '  box "PS_BodyTop" w=0.124 d=0.104 h=0.012 mat=Tray_Gold @0,0.088,0')
+    a(t + '  cylinder "PS_FrontHole" r=0.022 h=0.004 disksegments=24 smooth=1 pivot=center rot=90,0,0 mat=Tray_BlackLacquer @0,0.05,0.052')
+    # NOTE: UModelerX clamps every horizontal shape dimension / radius to >= 0.01, so thin parts (r 0.006 pencil, 0.008 arm, torus r2 0.002) are
+    # authored at the smallest allowed size instead; the torus bezel becomes a flat gold disc.
+    a(t + '  cylinder "PS_TopBezel" r=0.019 h=0.0015 disksegments=24 smooth=1 mat=Tray_Gold @0,0.102,0')
+    a(t + '  cylinder "PS_TopHole" r=0.014 h=0.001 disksegments=24 smooth=1 mat=Tray_BlackLacquer @0,0.1035,0')
+    # Crank: pivot = axle centre on the +X side face (x 0.062 = body side face)
+    a(t + 'group "Crank" @0.062,0.06,0')
+    a(t + '  cylinder "PS_Axle" r=0.01 h=0.02 disksegments=16 smooth=1 pivot=center rot=0,0,90 mat=Casino_Chrome')
+    a(t + '  box "PS_Arm" w=0.01 d=0.01 h=0.05 mat=Tray_BlackLacquer @0.015,0,0')
+    a(t + '  cylinder "PS_Knob" r=0.01 h=0.02 disksegments=16 smooth=1 pivot=center rot=0,0,90 mat=Tray_Gold @0.025,0.05,0')
+    # Pencil: pivot = boundary between the hex shaft and the sharpened end; local +Y = pencil length
+    a(t + 'group "Pencil" @0,0.098,0')
+    a(t + '  cylinder "PS_Shaft" r=0.0105 h=0.13 disksegments=6 mat=Tray_Gold')
+    a(t + '  cylinder "PS_Ferrule" r=0.011 h=0.012 disksegments=16 smooth=1 mat=Casino_Chrome @0,0.13,0')
+    a(t + '  cylinder "PS_Eraser" r=0.0105 h=0.012 disksegments=16 smooth=1 mat=Shop_Eraser @0,0.142,0')
+    a(t + '  group "Tip" @0,0,0')
+    a(t + '    cone "PS_TipWood" r=0.0105 h=0.018 sides=12 smooth=1 rot=180,0,0 mat=Shop_PencilWood')
+    a(t + '    superellipsoid "PS_TipLead" w=0.005 d=0.005 h=0.008 e1=1 e2=1 seg=10 rings=8 smooth=1 pivot=center mat=Tray_BlackLacquer @0,-0.0155,0')
+
+
 def root():
     a(f'group "{ROOT}" @0,0,20')
 
 
-BLOCKS = {"root": root, "gacha": gacha}
+BLOCKS = {"root": root, "gacha": gacha, "sharpener": sharpener}
 
 if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "all"

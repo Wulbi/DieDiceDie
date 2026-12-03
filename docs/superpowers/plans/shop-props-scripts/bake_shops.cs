@@ -23,7 +23,7 @@ foreach (var shopName in Targets) {
   foreach (Transform part in shopT) BakePart(part, go.transform, shopName + "_" + part.name);
   // root BoxCollider = union of every renderer except the excluded parts, in root-local space
   var excl = new System.Collections.Generic.List<Transform>();
-  string[] exNames; if (ColliderExclude.TryGetValue(shopName, out exNames)) foreach (var en in exNames) { var et = go.transform.Find(en); if (et != null) excl.Add(et); else sb.AppendLine("WARN exclude part not found: " + en); }
+  string[] exNames; if (ColliderExclude.TryGetValue(shopName, out exNames)) foreach (var en in exNames) { var et = go.transform.Find(en); if (et != null) excl.Add(et); else { UnityEngine.Object.DestroyImmediate(go); srcGo.SetActive(false); return sb + "FAIL " + shopName + ": exclude part not found: " + en + " (prefab not saved)"; } }
   bool any = false; Bounds cb = new Bounds();
   foreach (var mf in go.GetComponentsInChildren<MeshFilter>(true)) {
     bool skip = false; foreach (var et in excl) if (mf.transform == et || mf.transform.IsChildOf(et)) skip = true;
@@ -49,7 +49,7 @@ sb.AppendLine("baked=" + baked + " verts=" + TotalVerts);
 return sb.ToString();
 }
 
-static readonly string[] Targets = { "Shop_DiceGacha" };
+static readonly string[] Targets = { "Shop_DiceGacha", "Shop_PencilSharpener" };
 static readonly System.Collections.Generic.Dictionary<string, string[]> ColliderExclude = new System.Collections.Generic.Dictionary<string, string[]> {
   { "Shop_PencilSharpener", new string[] { "ScoreSheet" } },
   { "Shop_StickerPrinter", new string[] { "PaperStrip" } },
