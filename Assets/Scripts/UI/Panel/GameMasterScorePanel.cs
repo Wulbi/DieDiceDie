@@ -33,7 +33,7 @@ namespace DieDiceDie
             rect.anchorMin = new Vector2(0.78f, 0f);
             rect.anchorMax = new Vector2(1f, 1f);
             rect.offsetMin = new Vector2(0f, 80f);
-            rect.offsetMax = new Vector2(-16f, -16f);
+            rect.offsetMax = new Vector2(-16f, -80f);
 
             var background = gameObject.AddComponent<UnityEngine.UI.Image>();
             background.color = PalePaper;

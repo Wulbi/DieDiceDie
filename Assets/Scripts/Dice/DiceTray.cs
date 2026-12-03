@@ -15,7 +15,7 @@ namespace DieDiceDie.Dice
         [SerializeField] Transform stagingRoot;
         [SerializeField] Transform trayBoundsRoot;
         [SerializeField] DiceFixController diceFix;
-        [SerializeField] Vector2 traySize = new(12f, 8f);
+        [SerializeField] Vector2 traySize = new(10f, 10f);
         [SerializeField] float wallHeight = 1.2f;
         [SerializeField] float wallThickness = 0.25f;
         [FormerlySerializedAs("rollForce")]

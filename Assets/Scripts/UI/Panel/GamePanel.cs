@@ -149,6 +149,7 @@ namespace DieDiceDie
                 () => GameManager.Instance?.ContinueFromRoundResult());
             (practiceButton, practiceLabel) = CreateAction("Tutorial Action", panelRect, -560f,
                 () => GameManager.Instance?.ToggleTutorial());
+            // Continue (RoundResult only) and Token (only while the player can act) are never active together, so sharing x = +560 is intentional.
             (tokenButton, tokenLabel) = CreateAction("Reroll Token Action", panelRect, 560f,
                 () => GameManager.Instance?.TryUseRerollToken());
 
