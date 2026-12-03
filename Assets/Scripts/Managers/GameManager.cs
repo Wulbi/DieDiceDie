@@ -143,6 +143,9 @@ public class GameManager : MonoBehaviour
 
         instance = this;
 
+        if (GetComponent<RollDebugOverlay>() == null)
+            gameObject.AddComponent<RollDebugOverlay>();
+
         if (diceTray == null)
             diceTray = FindAnyObjectByType<DiceTray>();
 
