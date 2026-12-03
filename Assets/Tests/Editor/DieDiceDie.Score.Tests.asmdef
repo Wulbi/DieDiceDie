@@ -1,6 +1,6 @@
 {
     "name": "DieDiceDie.Score.Tests",
-    "references": ["DieDiceDie", "Unity.TextMeshPro"],
+    "references": ["DieDiceDie", "DieDiceDie.Characters.Editor", "Unity.TextMeshPro"],
     "includePlatforms": ["Editor"],
     "optionalUnityReferences": ["TestAssemblies"]
 }

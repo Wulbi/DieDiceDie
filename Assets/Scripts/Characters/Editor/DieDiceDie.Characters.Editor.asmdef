@@ -1,0 +1,14 @@
+{
+    "name": "DieDiceDie.Characters.Editor",
+    "rootNamespace": "DieDiceDie",
+    "references": ["DieDiceDie"],
+    "includePlatforms": ["Editor"],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

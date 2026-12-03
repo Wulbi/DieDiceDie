@@ -10,6 +10,9 @@ Shader "DieDiceDie/Toon"
         [MainTexture] _BaseMap ("Base Map", 2D) = "white" {}
         [MainColor] _BaseColor ("Base Color", Color) = (1,1,1,1)
 
+        [Header(Alpha Clip)]
+        _Cutoff ("Alpha Cutoff", Range(0, 1)) = 0.5
+
         [Header(Cel Shading)]
         _ShadeColor ("Shade Tint", Color) = (0.55, 0.42, 0.5, 1)
         _ShadeThreshold ("Shade Threshold", Range(-1, 1)) = 0.05
@@ -55,6 +58,7 @@ Shader "DieDiceDie/Toon"
             half4 _EmissionColor;
             half4 _OutlineColor;
             half _OutlineWidth;
+            half _Cutoff;
         CBUFFER_END
 
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
@@ -78,6 +82,7 @@ Shader "DieDiceDie/Toon"
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
+            #pragma shader_feature_local _ALPHATEST_ON
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
@@ -134,6 +139,9 @@ Shader "DieDiceDie/Toon"
                 UNITY_SETUP_INSTANCE_ID(i);
                 half4 baseSample = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv) * _BaseColor;
                 half3 albedo = baseSample.rgb;
+                #if defined(_ALPHATEST_ON)
+                    clip(baseSample.a - _Cutoff);
+                #endif
                 half3 n = normalize(i.normalWS);
                 half3 v = GetWorldSpaceNormalizeViewDir(i.positionWS);
 
@@ -194,11 +202,13 @@ Shader "DieDiceDie/Toon"
             #pragma fragment frag
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
+            #pragma shader_feature_local _ALPHATEST_ON
 
             struct Attributes
             {
                 float4 positionOS : POSITION;
                 float3 normalOS   : NORMAL;
+                float2 uv         : TEXCOORD0;
                 float3 smoothNormalOS : TEXCOORD3;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
@@ -207,6 +217,7 @@ Shader "DieDiceDie/Toon"
             {
                 float4 positionCS : SV_POSITION;
                 half fogFactor : TEXCOORD0;
+                float2 uv : TEXCOORD1;
             };
 
             Varyings vert(Attributes input)
@@ -225,12 +236,16 @@ Shader "DieDiceDie/Toon"
                 }
                 o.positionCS = posCS;
                 o.fogFactor = ComputeFogFactor(posCS.z);
+                o.uv = TRANSFORM_TEX(input.uv, _BaseMap);
                 return o;
             }
 
             half4 frag(Varyings i) : SV_Target
             {
                 clip(_OutlineWidth - 0.001);
+                #if defined(_ALPHATEST_ON)
+                    clip(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).a * _BaseColor.a - _Cutoff);
+                #endif
                 return half4(MixFog(_OutlineColor.rgb, i.fogFactor), 1);
             }
             ENDHLSL
@@ -250,18 +265,20 @@ Shader "DieDiceDie/Toon"
             #pragma fragment frag
             #pragma multi_compile_instancing
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+            #pragma shader_feature_local _ALPHATEST_ON
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
 
             float3 _LightDirection;
             float3 _LightPosition;
 
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct Varyings { float4 positionCS : SV_POSITION; };
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; };
 
             Varyings vert(Attributes input)
             {
                 Varyings o;
                 UNITY_SETUP_INSTANCE_ID(input);
+                o.uv = TRANSFORM_TEX(input.uv, _BaseMap);
                 float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
                 float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
                 #if _CASTING_PUNCTUAL_LIGHT_SHADOW
@@ -278,7 +295,13 @@ Shader "DieDiceDie/Toon"
                 o.positionCS = positionCS;
                 return o;
             }
-            half4 frag(Varyings i) : SV_Target { return 0; }
+            half4 frag(Varyings i) : SV_Target
+            {
+                #if defined(_ALPHATEST_ON)
+                    clip(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).a * _BaseColor.a - _Cutoff);
+                #endif
+                return 0;
+            }
             ENDHLSL
         }
 
@@ -294,10 +317,17 @@ Shader "DieDiceDie/Toon"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_instancing
-            struct Attributes { float4 positionOS : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct Varyings { float4 positionCS : SV_POSITION; };
-            Varyings vert(Attributes input) { Varyings o; UNITY_SETUP_INSTANCE_ID(input); o.positionCS = TransformObjectToHClip(input.positionOS.xyz); return o; }
-            half frag(Varyings i) : SV_Target { return i.positionCS.z; }
+            #pragma shader_feature_local _ALPHATEST_ON
+            struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; };
+            Varyings vert(Attributes input) { Varyings o; UNITY_SETUP_INSTANCE_ID(input); o.positionCS = TransformObjectToHClip(input.positionOS.xyz); o.uv = TRANSFORM_TEX(input.uv, _BaseMap); return o; }
+            half frag(Varyings i) : SV_Target
+            {
+                #if defined(_ALPHATEST_ON)
+                    clip(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).a * _BaseColor.a - _Cutoff);
+                #endif
+                return i.positionCS.z;
+            }
             ENDHLSL
         }
 
@@ -312,16 +342,24 @@ Shader "DieDiceDie/Toon"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_instancing
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct Varyings { float4 positionCS : SV_POSITION; float3 normalWS : TEXCOORD0; };
+            #pragma shader_feature_local _ALPHATEST_ON
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 normalWS : TEXCOORD0; float2 uv : TEXCOORD1; };
             Varyings vert(Attributes input)
             {
                 Varyings o; UNITY_SETUP_INSTANCE_ID(input);
                 o.positionCS = TransformObjectToHClip(input.positionOS.xyz);
                 o.normalWS = TransformObjectToWorldNormal(input.normalOS);
+                o.uv = TRANSFORM_TEX(input.uv, _BaseMap);
                 return o;
             }
-            half4 frag(Varyings i) : SV_Target { return half4(NormalizeNormalPerPixel(i.normalWS), 0.0); }
+            half4 frag(Varyings i) : SV_Target
+            {
+                #if defined(_ALPHATEST_ON)
+                    clip(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).a * _BaseColor.a - _Cutoff);
+                #endif
+                return half4(NormalizeNormalPerPixel(i.normalWS), 0.0);
+            }
             ENDHLSL
         }
     }
