@@ -5,8 +5,9 @@
 // Re-runnable: replaces Dealer_Null, rebuilds the right-arm clip/mask/controller, skips steps already done.
 //  1. Casino_Environment.prefab: drop the DealerArmchair instance (the Casino_Armchair prop prefab stays;
 //     bake_props.cs no longer places it, so a re-bake keeps the same result).
-//  2. CensorBox.prefab: Grip (-0.17, -0.07, 0.045) (see GripX / GripZ below).
-//  3. Null_RightArm_HoldBox.anim (Humanoid muscle curves, right arm raised to face height, fingers nearly flat),
+//  2. (CensorBox.prefab is built by make_censor_box.cs, Grip included; run that first.)
+//  3. Null_RightArm_HoldBox.anim (Humanoid muscle curves, right arm raised to face height, fingers lightly curled
+//     over the front of the board, thumb opposed behind it),
 //     Null_RightArm.mask (right arm + right fingers), Null_Base_TPose.anim (the avatar's rest T-pose as
 //     Humanoid curves incl. RootT/RootQ; rebuilt from AvatarPath on every run), Null.controller (Base: default state "TPose" playing that clip;
 //     RightArm: override layer, weight 1, mask, plays HoldBox).
@@ -26,21 +27,17 @@ const string EnvPath = "Assets/Art/Casino/Prefabs/Casino_Environment.prefab";
 const string NullDir = "Assets/Art/Characters/Null";
 const string AnimDir = "Assets/Art/Characters/Null/Animations";
 const string ToonDir = "Assets/Art/Characters/Null/ToonMaterials";
-// Task 4 put the Grip at box-local x +0.17. Box +X is the camera's right (front = -Z faces the camera),
-// i.e. the dealer's LEFT, so the right hand had to reach across her face. -0.17 = dealer's right corner.
-const float GripX = -0.17f;
-// The Grip is where the wrist (RightHand bone) goes; at z 0.03 (1 cm behind the back face) the palm sank into the
-// 4 cm board. 0.045 leaves room for the palm.
-const float GripZ = 0.045f;
-// Head bone -> face origin for this avatar (CensorBoxAim.faceOffsetMeters; the box is centred on the line from this
-// point to the camera). Null.fbx at 1.65 m, head-bone relative: eyes +0.048 up, nose tip +0.02 up / 0.12 forward, and
-// the fringe overhangs to 0.146 forward. The origin sits 0.03 forward (the nominal "nose 0.11 in front" would be 0.01):
-// further back a camera 35 deg below saw the fringe/brow line over the box top, and at minDistanceMeters the board's
-// back face (0.12 from the origin) cut into the fringe. Seed-san used the component default (0, 0.05, 0.02).
-var FaceOffset = new Vector3(0f, 0.02f, 0.03f);
-// CensorBoxAim.distanceMeters for this avatar. The component default 0.28 put the Grip 3 cm out of the right hand's
-// reach from the high side view once the origin moved 2 cm forward; 0.26 keeps the box where it was.
-const float BoxDistance = 0.26f;
+// Head bone -> face origin for this avatar (CensorBoxAim.faceOffsetMeters): the middle of the features, on the face's
+// surface; the box is aimed along the line from this point to the camera. Null.fbx at 1.65 m, head-bone relative:
+// brows +0.08 up, eyes +0.04..+0.06, nose tip +0.02 up / 0.12 forward, mouth -0.005, chin -0.035, cheeks ~0.09-0.10
+// forward, fringe overhanging to 0.145 forward. The origin is the middle of the feature region (-0.02..+0.085 up,
+// 0.06..0.135 forward): from the front the 12 cm board spans -0.0275..+0.0925, hiding eyes, brows, nose and mouth and
+// leaving the chin and the top of the head showing (user decision 2026-12-04). The other CensorBoxAim values
+// (distances, board size, feature region, hand anchor, finger tilt) are the component defaults, tuned on this avatar.
+var FaceOffset = new Vector3(0f, 0.0325f, 0.0975f);
+// Right-hand finger muscles for the hold (see step 3).
+const float FingerCurl1 = 0.5f, FingerCurl2 = 0.5f, FingerCurl3 = 0.55f, FingerSpread = -0.6f;
+const float Thumb1 = -1f, ThumbSpread = -1f, Thumb2 = -0.5f, Thumb3 = -0.5f;
 var log = new System.Text.StringBuilder();
 
 var active = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
@@ -51,15 +48,6 @@ var env = PrefabUtility.LoadPrefabContents(EnvPath);
 var chair = FindDeep(env.transform, "DealerArmchair");
 if (chair != null) { UnityEngine.Object.DestroyImmediate(chair.gameObject); PrefabUtility.SaveAsPrefabAsset(env, EnvPath); log.Append("removed DealerArmchair; "); }
 PrefabUtility.UnloadPrefabContents(env);
-
-// 2. Grip on the dealer's right.
-var boxContents = PrefabUtility.LoadPrefabContents(BoxPath);
-var gripT = boxContents.transform.Find("Grip");
-if (Mathf.Abs(gripT.localPosition.x - GripX) > 1e-4f || Mathf.Abs(gripT.localPosition.z - GripZ) > 1e-4f) {
-  gripT.localPosition = new Vector3(GripX, gripT.localPosition.y, GripZ);
-  PrefabUtility.SaveAsPrefabAsset(boxContents, BoxPath); log.Append("grip=" + gripT.localPosition.ToString("F3") + "; ");
-}
-PrefabUtility.UnloadPrefabContents(boxContents);
 
 // 3. Clip, mask, controller.
 if (!AssetDatabase.IsValidFolder(AnimDir)) AssetDatabase.CreateFolder(NullDir, "Animations");
@@ -78,18 +66,18 @@ muscles["Right Forearm Twist In-Out"] = 0f;
 muscles["Right Hand Down-Up"] = 0f;
 muscles["Right Hand In-Out"] = 0f;
 string[] fingers = { "Index", "Middle", "Ring", "Little" };
-// Fingers nearly flat against the back of the box (rest T-pose is 0.67/0.81 = straight; negative values curl
-// toward the palm, i.e. into the box, and showed through the CENSORED face).
+// The fingers lie on the front of the board, lightly curled so the pads press on it (rest T-pose is 0.67/0.81 =
+// straight; negative values curl toward the palm, i.e. into the board). The thumb opposes them behind the board.
 foreach (var f in fingers) {
-  muscles["RightHand." + f + ".1 Stretched"] = 0.5f;
-  muscles["RightHand." + f + ".2 Stretched"] = 0.6f;
-  muscles["RightHand." + f + ".3 Stretched"] = 0.6f;
-  muscles["RightHand." + f + ".Spread"] = -0.3f;
+  muscles["RightHand." + f + ".1 Stretched"] = FingerCurl1;
+  muscles["RightHand." + f + ".2 Stretched"] = FingerCurl2;
+  muscles["RightHand." + f + ".3 Stretched"] = FingerCurl3;
+  muscles["RightHand." + f + ".Spread"] = FingerSpread;
 }
-muscles["RightHand.Thumb.1 Stretched"] = -0.5f;
-muscles["RightHand.Thumb.Spread"] = 0.3f;
-muscles["RightHand.Thumb.2 Stretched"] = 0.5f;
-muscles["RightHand.Thumb.3 Stretched"] = 0.5f;
+muscles["RightHand.Thumb.1 Stretched"] = Thumb1;
+muscles["RightHand.Thumb.Spread"] = ThumbSpread;
+muscles["RightHand.Thumb.2 Stretched"] = Thumb2;
+muscles["RightHand.Thumb.3 Stretched"] = Thumb3;
 foreach (var kv in muscles) SetConst(clip, kv.Key, kv.Value);
 var clipSettings = AnimationUtility.GetAnimationClipSettings(clip);
 clipSettings.loopTime = true;
@@ -204,19 +192,16 @@ box.transform.localScale = Vector3.one;
 
 var aim = dealer.AddComponent<DieDiceDie.Characters.CensorBoxAim>();
 aim.animator = animator; aim.box = box.transform; aim.ikTarget = target; aim.ikHint = hint;
-aim.faceOffsetMeters = FaceOffset; aim.distanceMeters = BoxDistance;
+aim.faceOffsetMeters = FaceOffset;
 
 // Edit-time pose (LateUpdate does this every frame in play mode): box toward the Presentation Camera.
 var head = animator.GetBoneTransform(HumanBodyBones.Head);
 Camera pres = null;
 foreach (var c in UnityEngine.Object.FindObjectsByType<Camera>(FindObjectsInactive.Include, FindObjectsSortMode.None)) if (c.name == "Presentation Camera") pres = c;
-Vector3? camPos = pres != null ? pres.transform.position : (Vector3?)null;
-var fo = aim.faceOffsetMeters;
-Vector3 faceOrigin = head.position + (dealer.transform.right * fo.x + dealer.transform.up * fo.y + dealer.transform.forward * fo.z) * 28f;
-var pose = DieDiceDie.Characters.CensorBoxSolver.Solve(faceOrigin, dealer.transform.forward, dealer.transform.up, camPos, aim.distanceMeters * 28f, aim.maxAngleDeg);
-box.transform.SetPositionAndRotation(pose.Position, pose.Rotation);
+aim.Calibrate();
+aim.AimFor(pres);
 var grip = box.transform.Find("Grip");
-target.SetPositionAndRotation(grip.position, grip.rotation);
+target.SetPositionAndRotation(grip.position, grip.rotation * aim.GripToHand);
 hint.position = grip.position + dealer.transform.rotation * (aim.hintOffsetMeters * 28f);
 
 string headInfo = "head=" + head.position.ToString("F2") + " pres=" + (pres != null);

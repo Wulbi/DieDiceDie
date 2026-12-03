@@ -6,7 +6,7 @@ using UnityEngine;
 /// <summary>CensorBoxAim behaviour on a minimal dealer rig (stand-in avatar + bare box/IK transforms).</summary>
 public class CensorBoxAimTests
 {
-    static readonly Vector3 GripLocal = new Vector3(-0.17f, -0.07f, 0.045f);
+    static readonly Vector3 GripLocal = CensorBoxPrefabTests.GripLocal;
 
     GameObject root;
     readonly System.Collections.Generic.List<GameObject> extra = new System.Collections.Generic.List<GameObject>();
@@ -67,9 +67,11 @@ public class CensorBoxAimTests
         return MakeCamera(name, aim.FaceOrigin + dir * scale, aim.FaceOrigin);
     }
 
-    static float FrontFacing(Transform box, Vector3 camPos)
+    // How squarely the board faces camPos along the face-to-camera line (the board's centre slides in its own plane,
+    // away from that line, toward the hand).
+    static float FrontFacing(CensorBoxAim aim, Vector3 camPos)
     {
-        return Vector3.Dot(box.rotation * Vector3.back, (camPos - box.position).normalized);
+        return Vector3.Dot(aim.box.rotation * Vector3.back, (camPos - aim.FaceOrigin).normalized);
     }
 
     [Test]
@@ -78,8 +80,11 @@ public class CensorBoxAimTests
         var aim = BuildDealer(28f, 1f, true);
         Assert.DoesNotThrow(() => aim.AimFor(null));
         float s = 28f;
-        Vector3 expected = aim.FaceOrigin + aim.HeadForward * aim.distanceMeters * s;
-        Assert.That(Vector3.Distance(aim.box.position, expected), Is.LessThan(1e-3f * s), "box " + aim.box.position);
+        Vector3 rel = aim.box.position - aim.FaceOrigin;
+        Assert.That(Vector3.Dot(rel, aim.HeadForward), Is.EqualTo(aim.distanceMeters * s).Within(1e-3f * s), "box distance");
+        Vector3 inPlane = rel - aim.HeadForward * Vector3.Dot(rel, aim.HeadForward);
+        Assert.That(Vector3.Dot(inPlane, aim.box.right), Is.GreaterThan(-0.2f * s).And.LessThan(0f),
+            "slid toward her right (box -X), in its own plane");
         Assert.That(Vector3.Dot(aim.box.rotation * Vector3.back, aim.HeadForward), Is.GreaterThan(0.999f),
             "front face points away from the face");
     }
@@ -108,8 +113,39 @@ public class CensorBoxAimTests
 
         var cam = CameraAround(aim, "CamFar", 0f, 3f * s);
         aim.AimFor(cam);
-        Assert.That(Vector3.Distance(aim.box.position, aim.FaceOrigin),
+        Assert.That(Vector3.Dot(aim.box.position - aim.FaceOrigin, aim.HeadForward),
             Is.EqualTo(aim.distanceMeters * s).Within(1e-3f * s), "box distance scaled by the avatar");
+    }
+
+    // The box is held by its end: it reaches out to the dealer's right, where the right hand grips it, and only
+    // just past the face on her left. It hides the features and leaves the chin and the top of the head showing.
+    [Test]
+    public void BoxIsHeldByItsEnd_OnTheDealersRight_AndShowsChinAndCrown()
+    {
+        var aim = BuildDealer(28f, 1f, true);
+        const float s = 28f;
+        var cam = CameraAround(aim, "CamFront", 0f, s);
+        NullCameraTarget.Override = cam;
+        aim.AimAndDriveHand();
+
+        Vector3 dealerRight = aim.animator.transform.right;
+        float centre = Vector3.Dot(aim.box.position - aim.FaceOrigin, dealerRight) / s;
+        float half = aim.boxSizeMeters.x * 0.5f;
+        Assert.That(centre, Is.GreaterThan(0.03f), "box centre sits toward the dealer's right");
+        Assert.That(half - centre, Is.InRange(0.08f, 0.12f), "box reaches just past the face on her left");
+        float grip = Vector3.Dot(aim.box.Find("Grip").position - aim.FaceOrigin, dealerRight) / s;
+        Assert.That(grip, Is.GreaterThan(centre + half - 0.08f), "Grip at the box's right-hand end");
+        Assert.That(Vector3.Dot(aim.box.Find("Grip").position - aim.box.position, aim.box.rotation * Vector3.back),
+            Is.GreaterThan(0f), "the hand holds the box from its front (fingers on the face of the board)");
+
+        Assert.That(aim.CoversFaceFor(cam), Is.True, "features hidden");
+        Assert.That(aim.boxSizeMeters.y, Is.LessThan(0.15f), "box no taller than the face");
+        var pose = new BoxPose(aim.box.position, aim.box.rotation);
+        Vector2 size = aim.boxSizeMeters * s;
+        var chin = new[] { aim.FaceOrigin - aim.HeadUp * 0.08f * s };
+        var crown = new[] { aim.FaceOrigin + (aim.HeadUp * 0.16f - aim.HeadForward * 0.05f) * s };
+        Assert.That(CensorBoxSolver.CoversFace(cam.transform.position, chin, pose, size), Is.False, "chin hidden");
+        Assert.That(CensorBoxSolver.CoversFace(cam.transform.position, crown, pose, size), Is.False, "crown hidden");
     }
 
     [Test]
@@ -132,12 +168,12 @@ public class CensorBoxAimTests
         var camB = CameraAround(aim, "CamB", -40f, 28f);
 
         aim.AimForRenderingCamera(camA);
-        Assert.That(FrontFacing(aim.box, camA.transform.position), Is.GreaterThan(0.999f), "faces A");
+        Assert.That(FrontFacing(aim, camA.transform.position), Is.GreaterThan(0.999f), "faces A");
         Assert.That(aim.CoversFaceFor(camA), Is.True);
-        Assert.That(FrontFacing(aim.box, camB.transform.position), Is.LessThan(0.99f), "A and B need different poses");
+        Assert.That(FrontFacing(aim, camB.transform.position), Is.LessThan(0.99f), "A and B need different poses");
 
         aim.AimForRenderingCamera(camB);
-        Assert.That(FrontFacing(aim.box, camB.transform.position), Is.GreaterThan(0.999f), "re-aimed to B at once");
+        Assert.That(FrontFacing(aim, camB.transform.position), Is.GreaterThan(0.999f), "re-aimed to B at once");
         Assert.That(aim.CoversFaceFor(camB), Is.True);
 
         var sceneCam = CameraAround(aim, "SceneViewCam", 0f, 28f);
@@ -157,7 +193,7 @@ public class CensorBoxAimTests
         NullCameraTarget.Override = cam;
         aim.AimAndDriveHand();
         Transform grip = aim.box.Find("Grip");
-        Assert.That(FrontFacing(aim.box, cam.transform.position), Is.GreaterThan(0.999f));
+        Assert.That(FrontFacing(aim, cam.transform.position), Is.GreaterThan(0.999f));
         Assert.That(Vector3.Distance(aim.ikTarget.position, grip.position), Is.LessThan(1e-4f));
         Assert.That(Quaternion.Angle(aim.ikTarget.rotation, grip.rotation * aim.GripToHand), Is.LessThan(1e-2f));
         Vector3 hint = grip.position + aim.animator.transform.rotation * (aim.hintOffsetMeters * 28f);

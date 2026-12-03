@@ -1,10 +1,19 @@
 // Builds Assets/Art/Characters/Null/Props/CensorBox.prefab.
 // Run via the MCP for Unity `execute_code` tool (action execute, compiler codedom) — the body is a method body;
 // static helpers after the closing brace.
-// Parts (meters, scale 1, front = local -Z): Body (black rounded box 0.5x0.22x0.04), Frame (4 red bars on the front
-// edge), Label (TextMeshPro "CENSORED"), Grip (right-hand IK reference on the back, local (-0.17,-0.07,0.045);
-// Task 6 moved it from (0.17,-0.07,0.03): box +X is the camera's right = the dealer's left, and the wrist needs palm room).
+// The box is a small black board the dealer holds by its end (2026-12-04 rework; it was 0.5x0.22x0.04 and hid the
+// whole head). Parts (meters, scale 1, front = local -Z):
+//   Body    black rounded board 0.36 x 0.12 x 0.02
+//   Frame   red stamp border round the text (4 thin bars) + two pairs of short red dashes, flat on the front face
+//   Label   TextMeshPro "CENSORED", cream; Stencil = thin black strips across the letters (stencil bridges)
+//   Grip    right-hand wrist point (CensorBoxAim puts the IK target here): just outside the -X end, below the
+//           bottom edge, a little in front of the front face. Box +X is the camera's right = the dealer's left.
+// The text block sits right of centre (LabelX): the hand covers the -X end of the board.
 // AddRoundedBox / SmoothNormalsToUV3 are copied from casino-backdrop-scripts/bake_props.cs.
+const float HalfW = 0.18f, HalfH = 0.06f, HalfT = 0.01f;
+const float LabelX = 0.03f;            // centre of the text block
+const float StampHalfW = 0.128f, StampHalfH = 0.04f, StampBar = 0.005f;
+var GripLocal = new Vector3(-0.24f, -0.075f, -0.03f);
 string dir = "Assets/Art/Characters/Null/Props";
 string[] parts = new string[] { "Assets/Art", "Assets/Art/Characters", "Assets/Art/Characters/Null", dir };
 for (int i = 1; i < parts.Length; i++)
@@ -13,30 +22,37 @@ for (int i = 1; i < parts.Length; i++)
 var lacquer = AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Dice/Materials/Tray_BlackLacquer.mat");
 if (lacquer == null) return "Tray_BlackLacquer missing";
 // Both materials copy Tray_BlackLacquer (DieDiceDie/Toon); the frame then gets red base + emission.
-var black = new Material(lacquer); black.name = "CensorBox_Black";
-AssetDatabase.CreateAsset(black, dir + "/CensorBox_Black.mat");
-var frameM = new Material(lacquer); frameM.name = "CensorBox_Frame";
-frameM.SetColor("_BaseColor", new Color(0.85f, 0.06f, 0.08f, 1f));
-frameM.SetColor("_Color", new Color(0.85f, 0.06f, 0.08f, 1f));
-frameM.SetColor("_EmissionColor", new Color(0.8f, 0.08f, 0.1f, 1f));
+// Existing assets are updated in place so the prefab and the scene instance keep their references.
+var black = AssetDatabase.LoadAssetAtPath<Material>(dir + "/CensorBox_Black.mat");
+if (black == null) { black = new Material(lacquer); black.name = "CensorBox_Black"; AssetDatabase.CreateAsset(black, dir + "/CensorBox_Black.mat"); }
+var frameM = AssetDatabase.LoadAssetAtPath<Material>(dir + "/CensorBox_Frame.mat");
+if (frameM == null) { frameM = new Material(lacquer); frameM.name = "CensorBox_Frame"; AssetDatabase.CreateAsset(frameM, dir + "/CensorBox_Frame.mat"); }
+frameM.SetColor("_BaseColor", new Color(0.62f, 0.07f, 0.09f, 1f));
+frameM.SetColor("_Color", new Color(0.62f, 0.07f, 0.09f, 1f));
+frameM.SetColor("_EmissionColor", new Color(0.45f, 0.05f, 0.06f, 1f));
 frameM.SetColor("_OutlineColor", new Color(0.12f, 0.01f, 0.02f, 1f));
-AssetDatabase.CreateAsset(frameM, dir + "/CensorBox_Frame.mat");
+EditorUtility.SetDirty(frameM);
 
 var V = new System.Collections.Generic.List<Vector3>(); var N = new System.Collections.Generic.List<Vector3>();
 var U = new System.Collections.Generic.List<Vector2>(); var T = new System.Collections.Generic.List<int>();
-AddRoundedBox(V, N, U, T, Vector3.zero, new Vector3(0.25f, 0.11f, 0.02f), 0.006f, 3);
-var bodyMesh = Finish(V, N, U, T, "CensorBox_Body");
-AssetDatabase.CreateAsset(bodyMesh, dir + "/CensorBox_Body.asset");
+AddRoundedBox(V, N, U, T, Vector3.zero, new Vector3(HalfW, HalfH, HalfT), 0.004f, 3);
+var bodyMesh = SaveMesh(Finish(V, N, U, T, "CensorBox_Body"), dir + "/CensorBox_Body.asset");
 
+// Stamp border + dashes: 1.2 mm proud of the front face.
 V = new System.Collections.Generic.List<Vector3>(); N = new System.Collections.Generic.List<Vector3>();
 U = new System.Collections.Generic.List<Vector2>(); T = new System.Collections.Generic.List<int>();
-float bar = 0.012f, fz = -0.02f;
-AddRoundedBox(V, N, U, T, new Vector3(0f, 0.11f - bar * 0.5f, fz), new Vector3(0.25f, bar * 0.5f, 0.003f), 0.002f, 3);
-AddRoundedBox(V, N, U, T, new Vector3(0f, -0.11f + bar * 0.5f, fz), new Vector3(0.25f, bar * 0.5f, 0.003f), 0.002f, 3);
-AddRoundedBox(V, N, U, T, new Vector3(0.25f - bar * 0.5f, 0f, fz), new Vector3(bar * 0.5f, 0.11f - bar, 0.003f), 0.002f, 3);
-AddRoundedBox(V, N, U, T, new Vector3(-0.25f + bar * 0.5f, 0f, fz), new Vector3(bar * 0.5f, 0.11f - bar, 0.003f), 0.002f, 3);
-var frameMesh = Finish(V, N, U, T, "CensorBox_Frame");
-AssetDatabase.CreateAsset(frameMesh, dir + "/CensorBox_FrameMesh.asset");
+float fz = -HalfT - 0.0002f, ft = 0.001f, hb = StampBar * 0.5f;
+AddRoundedBox(V, N, U, T, new Vector3(LabelX, StampHalfH - hb, fz), new Vector3(StampHalfW, hb, ft), 0.0008f, 2);
+AddRoundedBox(V, N, U, T, new Vector3(LabelX, -StampHalfH + hb, fz), new Vector3(StampHalfW, hb, ft), 0.0008f, 2);
+AddRoundedBox(V, N, U, T, new Vector3(LabelX + StampHalfW - hb, 0f, fz), new Vector3(hb, StampHalfH - StampBar, ft), 0.0008f, 2);
+AddRoundedBox(V, N, U, T, new Vector3(LabelX - StampHalfW + hb, 0f, fz), new Vector3(hb, StampHalfH - StampBar, ft), 0.0008f, 2);
+// Dashes: top-left and bottom-right corners outside the border, as on the concept sheet.
+for (int k = 0; k < 2; k++) {
+  float dy = 0.007f * k;
+  AddRoundedBox(V, N, U, T, new Vector3(LabelX - StampHalfW + 0.012f, StampHalfH + 0.007f + dy, fz), new Vector3(0.011f, 0.0018f, ft), 0.0006f, 2);
+  AddRoundedBox(V, N, U, T, new Vector3(LabelX + StampHalfW - 0.012f, -StampHalfH - 0.007f - dy, fz), new Vector3(0.011f, 0.0018f, ft), 0.0006f, 2);
+}
+var frameMesh = SaveMesh(Finish(V, N, U, T, "CensorBox_Frame"), dir + "/CensorBox_FrameMesh.asset");
 
 var root = new GameObject("CensorBox");
 var body = new GameObject("Body"); body.transform.SetParent(root.transform, false);
@@ -44,23 +60,56 @@ body.AddComponent<MeshFilter>().sharedMesh = bodyMesh; body.AddComponent<MeshRen
 var fr = new GameObject("Frame"); fr.transform.SetParent(root.transform, false);
 fr.AddComponent<MeshFilter>().sharedMesh = frameMesh; fr.AddComponent<MeshRenderer>().sharedMaterial = frameM;
 var label = new GameObject("Label"); label.transform.SetParent(root.transform, false);
-label.transform.localPosition = new Vector3(0f, 0f, -0.0235f);
+label.transform.localPosition = new Vector3(LabelX, 0f, -HalfT - 0.0015f);
 var tmp = label.AddComponent<TMPro.TextMeshPro>();
 tmp.font = AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>("Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset");
 tmp.text = "CENSORED"; tmp.color = new Color(0.93f, 0.9f, 0.82f, 1f);
 tmp.alignment = TMPro.TextAlignmentOptions.Center; tmp.fontStyle = TMPro.FontStyles.Bold;
 tmp.enableWordWrapping = false; tmp.overflowMode = TMPro.TextOverflowModes.Overflow;
-tmp.rectTransform.sizeDelta = new Vector2(0.45f, 0.17f);
-tmp.fontSize = 0.7f;
+tmp.rectTransform.sizeDelta = new Vector2(StampHalfW * 2f, StampHalfH * 2f);
+tmp.characterSpacing = 4f;
+tmp.fontSize = 0.5f;
 tmp.ForceMeshUpdate();
-var tb = tmp.textBounds.size;
+// Fit the text to the stamp border: 0.232 wide.
+float want = (StampHalfW - StampBar - 0.007f) * 2f;
+tmp.fontSize = 0.5f * want / Mathf.Max(tmp.textBounds.size.x, 1e-4f);
+tmp.ForceMeshUpdate();
+var tb = tmp.textBounds;
+
+// Stencil bridges: a thin black strip down the middle of every letter, on top of the text.
+V = new System.Collections.Generic.List<Vector3>(); N = new System.Collections.Generic.List<Vector3>();
+U = new System.Collections.Generic.List<Vector2>(); T = new System.Collections.Generic.List<int>();
+var info = tmp.textInfo;
+for (int i = 0; i < info.characterCount; i++) {
+  var ci = info.characterInfo[i];
+  if (!ci.isVisible) continue;
+  float cx = (ci.bottomLeft.x + ci.topRight.x) * 0.5f;
+  float h = ci.topRight.y - ci.bottomLeft.y;
+  AddRoundedBox(V, N, U, T, new Vector3(LabelX + cx, (ci.bottomLeft.y + ci.topRight.y) * 0.5f, -HalfT - 0.0019f),
+    new Vector3(0.0011f, h * 0.5f + 0.001f, 0.0003f), 0.0002f, 1);
+}
+var stencilMesh = SaveMesh(Finish(V, N, U, T, "CensorBox_Stencil"), dir + "/CensorBox_StencilMesh.asset");
+var st = new GameObject("Stencil"); st.transform.SetParent(root.transform, false);
+st.AddComponent<MeshFilter>().sharedMesh = stencilMesh; st.AddComponent<MeshRenderer>().sharedMaterial = black;
+
 var grip = new GameObject("Grip"); grip.transform.SetParent(root.transform, false);
-grip.transform.localPosition = new Vector3(-0.17f, -0.07f, 0.045f);
+grip.transform.localPosition = GripLocal;
 
 PrefabUtility.SaveAsPrefabAsset(root, dir + "/CensorBox.prefab");
 UnityEngine.Object.DestroyImmediate(root);
 AssetDatabase.SaveAssets(); AssetDatabase.Refresh();
-return "ok text bounds=" + tb + " body bounds=" + bodyMesh.bounds.size;
+return "ok text bounds=" + tb.size.ToString("F3") + " fontSize=" + tmp.fontSize.ToString("F3") + " body bounds=" + bodyMesh.bounds.size.ToString("F3");
+}
+
+// Overwrites the mesh asset in place (same GUID) so prefab/scene references survive a re-run.
+static Mesh SaveMesh(Mesh m, string path) {
+  var old = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+  if (old == null) { AssetDatabase.CreateAsset(m, path); return m; }
+  string n = m.name;
+  EditorUtility.CopySerialized(m, old); old.name = n;
+  EditorUtility.SetDirty(old);
+  UnityEngine.Object.DestroyImmediate(m);
+  return old;
 }
 
 static Mesh Finish(System.Collections.Generic.List<Vector3> V, System.Collections.Generic.List<Vector3> N, System.Collections.Generic.List<Vector2> U, System.Collections.Generic.List<int> T, string name) {

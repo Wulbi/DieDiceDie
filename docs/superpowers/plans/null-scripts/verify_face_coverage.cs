@@ -58,9 +58,12 @@
 // the head bone here (measured on the mesh) and the nose is searched within 2 cm of that height; the depth band then
 // starts at that nose (hair in front of it still counts). float.NaN = frontmost centre-line vertex, as before.
 // Null.fbx at 1.65 m (orthographic front render, head-bone relative): chin -0.035, mouth -0.005, nose tip +0.02,
-// eyes +0.037..+0.06, brows +0.08, eye outer corners +-0.064. So NoseUpMeters 0.02 and FaceAboveNoseMeters 0.08
-// (brows are 0.06 above the nose, plus the same 2 cm margin the VRoid default keeps: Seed-san nose 0.04, brows 0.12,
-// FaceAboveNoseMeters 0.10, NoseUpMeters NaN).
+// eyes +0.037..+0.06, brows +0.08, eye outer corners +-0.064.
+// Since 2026-12-04 (user decision) the box hides the features only (eyes, brows, nose, mouth); the chin and the
+// forehead/top of the head are meant to show around it. So the region runs from just under the mouth (nose tip
+// -0.04 = -0.02) to just over the brows (nose tip +0.065 = +0.085), +-0.07 wide (eye outer corners +-0.064), and
+// 0.06 deep (the cheeks under the eyes). NoseUpMeters 0.02. (Before: the whole face incl. chin, above/below 0.08,
+// half width 0.08, depth 0.07. Seed-san: nose 0.04, brows 0.12, FaceAboveNoseMeters 0.10, NoseUpMeters NaN.)
 
 // ---- parameters ----
 const string DealerName = "Dealer_Null";
@@ -69,10 +72,10 @@ const float HeadYawDeg = 0f;           // turn the head bone around the body's u
 const float ViewDistanceMeters = 1f;   // camera distance from the face centre (spec: close-up 1 m)
 const float HighAzimuthDeg = -70f;     // "high": 45 deg up, rotated toward her left
 const string LampNameContains = "PendantLamp";   // hidden during "highFront" only (see header)
-const float FaceDepthMeters = 0.07f;
-const float FaceHalfWidthMeters = 0.08f;
-const float FaceAboveNoseMeters = 0.08f;  // Null.fbx (Seed-san: 0.10)
-const float FaceBelowNoseMeters = 0.08f;
+const float FaceDepthMeters = 0.06f;
+const float FaceHalfWidthMeters = 0.07f;
+const float FaceAboveNoseMeters = 0.065f; // Null.fbx, features only (Seed-san whole face: 0.10)
+const float FaceBelowNoseMeters = 0.04f;  // just under the mouth: the chin shows
 const float NoseUpMeters = 0.02f;      // Null.fbx; float.NaN for avatars without an overhanging fringe (Seed-san)
 // ---------------------
 
