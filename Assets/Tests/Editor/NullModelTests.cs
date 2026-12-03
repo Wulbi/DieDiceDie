@@ -1,11 +1,16 @@
 using NUnit.Framework;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>The Tripo-generated dealer Null model: the things a wrong export would break silently.</summary>
 public class NullModelTests
 {
     public const string ModelPath = "Assets/Art/Characters/Null/Model/Null.fbx";
+    const string ScenePath = "Assets/Scenes/CasinoBackdrop.unity";
+    const string ToonDir = "Assets/Art/Characters/Null/ToonMaterials";
+    const string ToonShader = "DieDiceDie/Toon";
 
     GameObject instance;
 
@@ -110,5 +115,77 @@ public class NullModelTests
             if (mf.sharedMesh != null) triangles += mf.sharedMesh.triangles.Length / 3;
         Assert.That(triangles, Is.GreaterThan(0), "no meshes");
         Assert.That(triangles, Is.LessThanOrEqualTo(80000), "triangle count");
+    }
+
+    // Opens CasinoBackdrop additively when it is not loaded (same pattern as DealerNullSceneTests) and hands over
+    // Dealer_Null/Model.
+    static void WithDealerModel(System.Action<GameObject> check)
+    {
+        var scene = SceneManager.GetSceneByPath(ScenePath);
+        bool openedHere = !scene.isLoaded;
+        if (openedHere) scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
+        try
+        {
+            GameObject dealer = null;
+            foreach (var r in scene.GetRootGameObjects())
+                if (r.name == "Dealer_Null") dealer = r;
+            Assert.That(dealer, Is.Not.Null, "Dealer_Null root missing in " + ScenePath);
+            var model = dealer.transform.Find("Model");
+            Assert.That(model, Is.Not.Null, "Model child");
+            check(model.gameObject);
+        }
+        finally
+        {
+            if (openedHere && scene.isLoaded) EditorSceneManager.CloseScene(scene, true);
+        }
+    }
+
+    [Test]
+    public void Dealer_UsesNullModel()
+    {
+        WithDealerModel(model =>
+        {
+            var source = PrefabUtility.GetCorrespondingObjectFromSource(model);
+            Assert.That(AssetDatabase.GetAssetPath(source), Is.EqualTo(ModelPath));
+            Assert.That(model.transform.localScale, Is.EqualTo(Vector3.one));
+        });
+    }
+
+    [Test]
+    public void Dealer_NullRenderersUseToonShader()
+    {
+        WithDealerModel(model =>
+        {
+            var renderers = model.GetComponentsInChildren<Renderer>(true);
+            Assert.That(renderers.Length, Is.GreaterThan(0), "no renderers");
+            foreach (var r in renderers)
+                foreach (var m in r.sharedMaterials)
+                {
+                    Assert.That(m, Is.Not.Null, r.name + " has an empty material slot");
+                    Assert.That(m.shader.name, Is.EqualTo(ToonShader), r.name + " / " + m.name);
+                    Assert.That(AssetDatabase.GetAssetPath(m), Does.StartWith(ToonDir + "/"), r.name + " / " + m.name);
+                }
+        });
+    }
+
+    static float Luma(Color c)
+    {
+        return 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
+    }
+
+    [Test]
+    public void NullToonMaterials_UseCasinoShadeDepth()
+    {
+        var guids = AssetDatabase.FindAssets("t:Material", new[] { ToonDir });
+        Assert.That(guids.Length, Is.GreaterThan(0), ToonDir);
+        float casinoLuma = Luma(DieDiceDie.Characters.Editor.VrmToonConverter.CasinoShadeTint);
+        foreach (var g in guids)
+        {
+            var path = AssetDatabase.GUIDToAssetPath(g);
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            Assert.That(mat.shader.name, Is.EqualTo(ToonShader), path);
+            Assert.That(Luma(mat.GetColor("_ShadeColor")), Is.EqualTo(casinoLuma).Within(0.01f),
+                path + " _ShadeColor " + mat.GetColor("_ShadeColor"));
+        }
     }
 }

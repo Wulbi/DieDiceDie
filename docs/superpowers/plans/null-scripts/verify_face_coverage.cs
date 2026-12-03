@@ -40,7 +40,8 @@
 // What it prints per viewpoint (JSON): view, headYaw, frame, covers (= CoversFaceFor), facePts (real face vertices
 // tested), uncovered (vertices whose camera ray misses the box rectangle), gripDistM (|RightHand bone - Grip| in
 // meters), gripRequired, front (camera in the head's front hemisphere), camAngle (deg between head forward and
-// camera), hiddenLamps.
+// camera), hiddenLamps, and when uncovered > 0 uncoveredMin/uncoveredMax (head-local right/up/forward bounds, meters,
+// of the uncovered vertices).
 // PASS criterion: for every viewpoint uncovered == 0 and covers == true; additionally gripDistM <= 0.03 whenever
 // front == true and gripRequired (the hand must hold the box when it can be seen). gripRequired is false for "cut"
 // (the hand IK follows one frame late, accepted) and "secondCam" (the hand follows NullCameraTarget.Current only).
@@ -52,6 +53,14 @@
 // up between NoseTip-FaceBelowNoseMeters and NoseTip+FaceAboveNoseMeters, where NoseTip is the frontmost vertex near
 // the centre line. The region is derived from the mesh only, never from faceOffsetMeters, so a wrong offset shows up.
 // Defaults fit a VRoid-style head (Seed-san: nose tip ~0.04 m above the head bone, brows ~0.12, chin ~-0.03).
+// NoseUpMeters: on an avatar whose fringe overhangs the face (Null.fbx: the fringe is the frontmost centre-line
+// geometry, 0.09 m above the head bone) the frontmost vertex is hair, not the nose. Give the nose tip's height above
+// the head bone here (measured on the mesh) and the nose is searched within 2 cm of that height; the depth band then
+// starts at that nose (hair in front of it still counts). float.NaN = frontmost centre-line vertex, as before.
+// Null.fbx at 1.65 m (orthographic front render, head-bone relative): chin -0.035, mouth -0.005, nose tip +0.02,
+// eyes +0.037..+0.06, brows +0.08, eye outer corners +-0.064. So NoseUpMeters 0.02 and FaceAboveNoseMeters 0.08
+// (brows are 0.06 above the nose, plus the same 2 cm margin the VRoid default keeps: Seed-san nose 0.04, brows 0.12,
+// FaceAboveNoseMeters 0.10, NoseUpMeters NaN).
 
 // ---- parameters ----
 const string DealerName = "Dealer_Null";
@@ -62,8 +71,9 @@ const float HighAzimuthDeg = -70f;     // "high": 45 deg up, rotated toward her 
 const string LampNameContains = "PendantLamp";   // hidden during "highFront" only (see header)
 const float FaceDepthMeters = 0.07f;
 const float FaceHalfWidthMeters = 0.08f;
-const float FaceAboveNoseMeters = 0.10f;
+const float FaceAboveNoseMeters = 0.08f;  // Null.fbx (Seed-san: 0.10)
 const float FaceBelowNoseMeters = 0.08f;
+const float NoseUpMeters = 0.02f;      // Null.fbx; float.NaN for avatars without an overhanging fringe (Seed-san)
 // ---------------------
 
 if (!EditorApplication.isPlaying) return "enter play mode first";
@@ -72,14 +82,14 @@ if (dealer == null) return DealerName + " not found";
 var aim = dealer.GetComponent<DieDiceDie.Characters.CensorBoxAim>();
 if (aim == null || aim.animator == null || aim.box == null) return "CensorBoxAim missing or not wired";
 FaceCov.Start(dealer, aim, PresentationCameraName, HeadYawDeg, ViewDistanceMeters, HighAzimuthDeg, LampNameContains,
-  new Vector4(FaceDepthMeters, FaceHalfWidthMeters, FaceAboveNoseMeters, FaceBelowNoseMeters));
+  new Vector4(FaceDepthMeters, FaceHalfWidthMeters, FaceAboveNoseMeters, FaceBelowNoseMeters), NoseUpMeters);
 return "started: " + FaceCov.Views.Length + " viewpoints, head yaw " + HeadYawDeg + ". Read console 'FACECOV' or Temp/face_coverage.json";
 }
 
 public static class FaceCov {
   public static readonly string[] Views = { "presentation", "front", "left45", "right45", "high", "highFront", "low", "cut", "secondCam" };
   static GameObject dealer; static DieDiceDie.Characters.CensorBoxAim aim; static Transform head, hand, grip, body;
-  static string lampName; static float yaw, dist, highAz; static Vector4 region;
+  static string lampName; static float yaw, dist, highAz, noseUp; static Vector4 region;
   static int index, readyFrame, deadlineFrame; static Camera cam, cam2, presCam, target; static Vector3 faceCentre;
   static bool pending, advance, gripRequired;
   static bool cutArmed; static int cutAtFrame, cutFrame = -1; static Vector3 cutToPos; static Quaternion cutToRot;
@@ -90,9 +100,10 @@ public static class FaceCov {
   static Quaternion lastSet, baseRot; static bool hasYaw;
 
   public static void Start(GameObject d, DieDiceDie.Characters.CensorBoxAim a, string pres, float headYaw,
-      float viewDist, float highAzimuth, string lamp, Vector4 faceRegion) {
+      float viewDist, float highAzimuth, string lamp, Vector4 faceRegion, float noseUpMeters) {
     Stop();
     dealer = d; aim = a; yaw = headYaw; dist = viewDist; highAz = highAzimuth; lampName = lamp; region = faceRegion;
+    noseUp = noseUpMeters;
     body = aim.animator.transform;
     head = aim.animator.GetBoneTransform(HumanBodyBones.Head);
     hand = aim.animator.GetBoneTransform(HumanBodyBones.RightHand);
@@ -192,7 +203,16 @@ public static class FaceCov {
     Vector2 size = aim.boxSizeMeters * aim.box.lossyScale.x;   // the box's real size, as in CoversFaceFor
     int uncovered = 0;
     var one = new Vector3[1];
-    foreach (var p in pts) { one[0] = p; if (!DieDiceDie.Characters.CensorBoxSolver.CoversFace(c.transform.position, one, boxPose, size)) uncovered++; }
+    // head-local (right, up, forward) meters of the uncovered vertices: tells which way the box falls short
+    Vector3 hf = aim.HeadForward, hu = aim.HeadUp, hr = Vector3.Cross(hu, hf);
+    Vector3 umin = Vector3.one * 9f, umax = Vector3.one * -9f;
+    foreach (var p in pts) {
+      one[0] = p;
+      if (DieDiceDie.Characters.CensorBoxSolver.CoversFace(c.transform.position, one, boxPose, size)) continue;
+      uncovered++;
+      Vector3 d = (p - head.position) / s; var l = new Vector3(Vector3.Dot(d, hr), Vector3.Dot(d, hu), Vector3.Dot(d, hf));
+      umin = Vector3.Min(umin, l); umax = Vector3.Max(umax, l);
+    }
     bool covers = aim.CoversFaceFor(c);
     Vector3 toCam = c.transform.position - head.position;
     bool front = Vector3.Dot(toCam, aim.HeadForward) > 0f;
@@ -207,6 +227,7 @@ public static class FaceCov {
       + ",\"gripRequired\":" + (gripRequired ? "true" : "false")
       + ",\"front\":" + (front ? "true" : "false") + ",\"camAngle\":" + Vector3.Angle(aim.HeadForward, toCam).ToString("F1")
       + ",\"hiddenLamps\":" + hidden.Count
+      + (uncovered > 0 ? ",\"uncoveredMin\":\"" + umin.ToString("F3") + "\",\"uncoveredMax\":\"" + umax.ToString("F3") + "\"" : "")
       + ",\"pass\":" + (pass ? "true" : "false") + "}";
     rows.Add(row);
     Debug.Log("FACECOV " + row);
@@ -255,11 +276,13 @@ public static class FaceCov {
     float zMax = float.MinValue, noseZ = float.MinValue, noseY = 0f;
     foreach (var l in candLocal) {
       if (l.z > zMax) zMax = l.z;
-      if (Mathf.Abs(l.x) < 0.02f && l.z > noseZ) { noseZ = l.z; noseY = l.y; }
+      if (Mathf.Abs(l.x) < 0.02f && (float.IsNaN(noseUp) || Mathf.Abs(l.y - noseUp) <= 0.02f) && l.z > noseZ) { noseZ = l.z; noseY = l.y; }
     }
+    if (noseZ == float.MinValue) return result;                 // no centre-line vertex at the given nose height
+    float zRef = float.IsNaN(noseUp) ? zMax : noseZ;
     for (int i = 0; i < cand.Count; i++) {
       var l = candLocal[i];
-      if (l.z >= zMax - region.x && Mathf.Abs(l.x) <= region.y && l.y <= noseY + region.z && l.y >= noseY - region.w)
+      if (l.z >= zRef - region.x && Mathf.Abs(l.x) <= region.y && l.y <= noseY + region.z && l.y >= noseY - region.w)
         result.Add(cand[i]);
     }
     return result;

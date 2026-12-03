@@ -1,4 +1,5 @@
-// Assembles the stand-in dealer Null in Assets/Scenes/CasinoBackdrop.unity.
+// Assembles the dealer Null (Tripo-generated Null.fbx; the Seed-san stand-in before that) in
+// Assets/Scenes/CasinoBackdrop.unity. To assemble another avatar change AvatarPath, ToonDir and FaceOffset.
 // Run via the MCP for Unity `execute_code` tool (action execute, compiler codedom) — the body is a method body;
 // static helpers after the closing brace.
 // Re-runnable: replaces Dealer_Null, rebuilds the right-arm clip/mask/controller, skips steps already done.
@@ -7,30 +8,39 @@
 //  2. CensorBox.prefab: Grip (-0.17, -0.07, 0.045) (see GripX / GripZ below).
 //  3. Null_RightArm_HoldBox.anim (Humanoid muscle curves, right arm raised to face height, fingers nearly flat),
 //     Null_RightArm.mask (right arm + right fingers), Null_Base_TPose.anim (the avatar's rest T-pose as
-//     Humanoid curves incl. RootT/RootQ), Null.controller (Base: default state "TPose" playing that clip;
+//     Humanoid curves incl. RootT/RootQ; rebuilt from AvatarPath on every run), Null.controller (Base: default state "TPose" playing that clip;
 //     RightArm: override layer, weight 1, mask, plays HoldBox).
 //     Why not an empty base state: a Humanoid state with no motion writes body position 0, so the hips drop to
 //     the root and the dealer sinks ~0.9 m into the floor. Task 7 replaces TPose with Mixamo Idle as default; a
 //     re-run only rewrites the base default state while it is still "TPose" (or has no motion).
 //  4. Scene: Dealer_Null (world (10.1, -22.01, 21.0), Y 180, scale 28)
-//       Model      Seed-san.vrm instance: Animator (Null.controller) + RigBuilder, materials -> DieDiceDie/Toon
+//       Model      AvatarPath instance: Animator (Null.controller) + RigBuilder, materials -> DieDiceDie/Toon
 //         Rig      Rig: RightArmIK (TwoBoneIK, weight 1), LeftArmIK (weight 0), IKTarget, IKHint, IKTarget_L, IKHint_L
 //       CensorBox  CensorBox.prefab instance (moved every LateUpdate by CensorBoxAim)
 //     CensorBoxAim on Dealer_Null. Animation Rigging needs RigBuilder on the Animator object and the Rig inside it.
 // Requires: active scene not dirty (it switches to CasinoBackdrop and saves it; reopen Game.unity afterwards).
 const string ScenePath = "Assets/Scenes/CasinoBackdrop.unity";
-const string AvatarPath = "Assets/Art/Characters/StandIn/Seed-san.vrm";
+const string AvatarPath = "Assets/Art/Characters/Null/Model/Null.fbx";
 const string BoxPath = "Assets/Art/Characters/Null/Props/CensorBox.prefab";
 const string EnvPath = "Assets/Art/Casino/Prefabs/Casino_Environment.prefab";
 const string NullDir = "Assets/Art/Characters/Null";
 const string AnimDir = "Assets/Art/Characters/Null/Animations";
-const string ToonDir = "Assets/Art/Characters/StandIn/ToonMaterials";
+const string ToonDir = "Assets/Art/Characters/Null/ToonMaterials";
 // Task 4 put the Grip at box-local x +0.17. Box +X is the camera's right (front = -Z faces the camera),
 // i.e. the dealer's LEFT, so the right hand had to reach across her face. -0.17 = dealer's right corner.
 const float GripX = -0.17f;
 // The Grip is where the wrist (RightHand bone) goes; at z 0.03 (1 cm behind the back face) the palm sank into the
 // 4 cm board. 0.045 leaves room for the palm.
 const float GripZ = 0.045f;
+// Head bone -> face origin for this avatar (CensorBoxAim.faceOffsetMeters; the box is centred on the line from this
+// point to the camera). Null.fbx at 1.65 m, head-bone relative: eyes +0.048 up, nose tip +0.02 up / 0.12 forward, and
+// the fringe overhangs to 0.146 forward. The origin sits 0.03 forward (the nominal "nose 0.11 in front" would be 0.01):
+// further back a camera 35 deg below saw the fringe/brow line over the box top, and at minDistanceMeters the board's
+// back face (0.12 from the origin) cut into the fringe. Seed-san used the component default (0, 0.05, 0.02).
+var FaceOffset = new Vector3(0f, 0.02f, 0.03f);
+// CensorBoxAim.distanceMeters for this avatar. The component default 0.28 put the Grip 3 cm out of the right hand's
+// reach from the high side view once the origin moved 2 cm forward; 0.26 keeps the box where it was.
+const float BoxDistance = 0.26f;
 var log = new System.Text.StringBuilder();
 
 var active = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
@@ -194,6 +204,7 @@ box.transform.localScale = Vector3.one;
 
 var aim = dealer.AddComponent<DieDiceDie.Characters.CensorBoxAim>();
 aim.animator = animator; aim.box = box.transform; aim.ikTarget = target; aim.ikHint = hint;
+aim.faceOffsetMeters = FaceOffset; aim.distanceMeters = BoxDistance;
 
 // Edit-time pose (LateUpdate does this every frame in play mode): box toward the Presentation Camera.
 var head = animator.GetBoneTransform(HumanBodyBones.Head);
