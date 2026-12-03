@@ -45,8 +45,8 @@
 |---|---|---|
 | 기본 대기 | Idle (예: "Standing Idle", "Breathing Idle") | `Null_Idle.fbx` |
 | 대화 1 | Talking (예: "Talking") | `Null_Talking_A.fbx` |
-| 대화 2 | Talking 다른 것 (예: "Talking" 계열 중 A와 다른 몸짓) | `Null_Talking_B.fbx` |
-| 정중한 인사 | Bow (예: "Standing Greeting", "Bow") | `Null_Bow.fbx` |
+| 대화 2 | A와 다른 Talking 계열 동작 아무거나 (예: "Talking", "Talking (2)", "Hand Raising", "Explaining" 중 A와 다른 것) | `Null_Talking_B.fbx` |
+| 정중한 인사 | Bow 계열 (예: "Bow", "Quick Formal Bow"). "Standing Greeting"은 손 흔드는 가벼운 인사라 정중한 인사로는 맞지 않으니, 정말 Bow 계열이 없을 때만 마지막 대안으로 쓴다 | `Null_Bow.fbx` |
 | 생각 | Thinking (예: "Thinking", "Standing Thinking") | `Null_Thinking.fbx` |
 
 - [ ] 5개 파일을 `Assets/Art/Characters/Null/Animations/`에 둔다
