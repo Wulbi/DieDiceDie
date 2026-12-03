@@ -1,0 +1,66 @@
+using DieDiceDie;
+using GameLogic.Enum;
+using NUnit.Framework;
+
+public class YachtScoreRulesTests
+{
+    [TestCase(YachtPointEnum.ONES, new[] { 1, 1, 2, 3, 1 }, 3)]
+    [TestCase(YachtPointEnum.TWOS, new[] { 2, 2, 2, 3, 1 }, 6)]
+    [TestCase(YachtPointEnum.THREES, new[] { 3, 1, 2, 3, 1 }, 6)]
+    [TestCase(YachtPointEnum.FOURS, new[] { 4, 1, 2, 3, 1 }, 4)]
+    [TestCase(YachtPointEnum.FIVES, new[] { 5, 5, 2, 5, 5 }, 20)]
+    [TestCase(YachtPointEnum.SIXES, new[] { 6, 6, 6, 2, 1 }, 18)]
+    [TestCase(YachtPointEnum.SIXES, new[] { 1, 2, 3, 4, 5 }, 0)]
+    [TestCase(YachtPointEnum.CHOICE, new[] { 1, 2, 3, 4, 6 }, 16)]
+    [TestCase(YachtPointEnum.FOURKIND, new[] { 3, 3, 3, 3, 5 }, 17)]
+    [TestCase(YachtPointEnum.FOURKIND, new[] { 3, 3, 3, 5, 5 }, 0)]
+    [TestCase(YachtPointEnum.FOURKIND, new[] { 4, 4, 4, 4, 4 }, 20)]
+    [TestCase(YachtPointEnum.FULLHOUSE, new[] { 2, 2, 5, 5, 5 }, 19)]
+    [TestCase(YachtPointEnum.FULLHOUSE, new[] { 2, 2, 5, 5, 6 }, 0)]
+    [TestCase(YachtPointEnum.FULLHOUSE, new[] { 4, 4, 4, 4, 6 }, 0)]
+    [TestCase(YachtPointEnum.FULLHOUSE, new[] { 4, 4, 4, 4, 4 }, 20)]
+    [TestCase(YachtPointEnum.SSTRAIGHT, new[] { 1, 2, 3, 4, 6 }, 15)]
+    [TestCase(YachtPointEnum.SSTRAIGHT, new[] { 3, 4, 5, 6, 6 }, 15)]
+    [TestCase(YachtPointEnum.SSTRAIGHT, new[] { 2, 3, 4, 5, 6 }, 15)]
+    [TestCase(YachtPointEnum.SSTRAIGHT, new[] { 1, 2, 3, 5, 6 }, 0)]
+    [TestCase(YachtPointEnum.LSTRAIGHT, new[] { 1, 2, 3, 4, 5 }, 30)]
+    [TestCase(YachtPointEnum.LSTRAIGHT, new[] { 6, 5, 4, 3, 2 }, 30)]
+    [TestCase(YachtPointEnum.LSTRAIGHT, new[] { 1, 2, 3, 4, 6 }, 0)]
+    [TestCase(YachtPointEnum.YACHT, new[] { 6, 6, 6, 6, 6 }, 50)]
+    [TestCase(YachtPointEnum.YACHT, new[] { 6, 6, 6, 6, 5 }, 0)]
+    public void TryCalculate_ScoresCategory(YachtPointEnum category, int[] dice, int expected)
+    {
+        Assert.That(YachtScoreRules.TryCalculate(category, dice, out int score), Is.True);
+        Assert.That(score, Is.EqualTo(expected));
+    }
+
+    [TestCase(YachtPointEnum.FOURKIND)]
+    [TestCase(YachtPointEnum.FULLHOUSE)]
+    [TestCase(YachtPointEnum.SSTRAIGHT)]
+    [TestCase(YachtPointEnum.LSTRAIGHT)]
+    [TestCase(YachtPointEnum.YACHT)]
+    public void TryCalculate_FullHandCategoryRejectsFourDice(YachtPointEnum category)
+    {
+        Assert.That(YachtScoreRules.TryCalculate(category, new[] { 1, 2, 3, 4 }, out _), Is.False);
+    }
+
+    [Test]
+    public void TryCalculate_NoneIsInvalid()
+    {
+        Assert.That(YachtScoreRules.TryCalculate(YachtPointEnum.NONE, new[] { 1, 2, 3, 4, 5 }, out _), Is.False);
+    }
+
+    [Test]
+    public void Yacht_FillsEveryNonStraightCategory()
+    {
+        int[] yacht = { 5, 5, 5, 5, 5 };
+        foreach (YachtPointEnum category in System.Enum.GetValues(typeof(YachtPointEnum)))
+        {
+            if (category is YachtPointEnum.NONE or YachtPointEnum.SSTRAIGHT or YachtPointEnum.LSTRAIGHT
+                || (category < YachtPointEnum.CHOICE && category != YachtPointEnum.FIVES))
+                continue;
+            Assert.That(YachtScoreRules.TryCalculate(category, yacht, out int score), Is.True, category.ToString());
+            Assert.That(score, Is.GreaterThan(0), category.ToString());
+        }
+    }
+}

@@ -143,6 +143,10 @@ namespace DieDiceDie
             if (dice.Count < 5)
                 return false;
 
+            // A Yacht (five of a kind) also counts as a Full House.
+            if (HasYacht(dice))
+                return true;
+
             var counts = CountFaces(dice);
             bool hasThree = false;
             bool hasTwo = false;
