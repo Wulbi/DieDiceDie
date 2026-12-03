@@ -49,8 +49,8 @@ public class GameMasterTurnPlannerTests
         Assert.That(rolls.Count, Is.GreaterThan(1));
         RollRequest second = rolls[1].Request;
         Assert.That(second.RollingFaceValues.Count + second.FixedValues.Count, Is.EqualTo(5));
-        Assert.That(rolls[0].Request.State.RerollsRemaining, Is.EqualTo(2));
-        Assert.That(second.State.RerollsRemaining, Is.EqualTo(1));
+        Assert.That(rolls[0].Request.State.RerollsRemaining, Is.EqualTo(3));
+        Assert.That(second.State.RerollsRemaining, Is.EqualTo(2));
     }
 
     [Test]

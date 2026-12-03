@@ -21,7 +21,8 @@ namespace DieDiceDie.Score
             var all = new List<int>(count);
             for (int i = 0; i < count; i++)
                 all.Add(i);
-            Resolve(diceFaceValues, all, resolver, state, rerollLimit, random, rolls, faces, values);
+            // RerollsRemaining = rolls left this turn including this one (same scale as the player).
+            Resolve(diceFaceValues, all, resolver, state, rerollLimit + 1, random, rolls, faces, values);
 
             rerollsUsed = 0;
             double targetAfterTurn = (double)targetScore * (scorecard.RecordedCount + 1) / scorecard.SlotCount;
@@ -53,8 +54,7 @@ namespace DieDiceDie.Score
 
                 if (rolling.Count == 0)
                     break;
-                // This reroll counts as used, so the state shows rerolls still left after it.
-                Resolve(diceFaceValues, rolling, resolver, state, rerollLimit - rerollsUsed - 1, random, rolls,
+                Resolve(diceFaceValues, rolling, resolver, state, rerollLimit - rerollsUsed, random, rolls,
                     faces, values);
                 rerollsUsed++;
             }
