@@ -220,7 +220,7 @@ namespace DieDiceDie.Dialogue
             _languageLabel.font = korean || _koreanFont == null ? TMP_Settings.defaultFontAsset : _koreanFont;
             _languageLabel.text = korean ? "EN" : _koreanFont == null ? "KO" : "한국어";
             bool translated = korean && _koreanFont != null;
-            _speaker.text = translated ? "게임마스터" : "Game Master";
+            _speaker.text = "Null";
             _line.text = _lines[_lineIndex].Translate(translated ? "ko" : "en");
             _line.fontSizeMax = 26f * TextScale;
             _line.fontSizeMin = 15f * TextScale;

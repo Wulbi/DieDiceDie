@@ -32,7 +32,7 @@ namespace DieDiceDie
             var background = gameObject.AddComponent<UnityEngine.UI.Image>();
             background.color = PalePaper;
             background.raycastTarget = false;
-            AddLabel("Heading", "Game Master", 34f, 0.06f, 0.86f, 0.94f, 0.97f, TextAlignmentOptions.Left);
+            AddLabel("Heading", "Null", 34f, 0.06f, 0.86f, 0.94f, 0.97f, TextAlignmentOptions.Left);
             profileText = AddLabel("Profile", string.Empty, 22f, 0.06f, 0.73f, 0.94f, 0.87f, TextAlignmentOptions.Left);
             totalText = AddLabel("Total", string.Empty, 29f, 0.06f, 0.04f, 0.94f, 0.14f, TextAlignmentOptions.Right);
         }

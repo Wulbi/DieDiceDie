@@ -25,7 +25,7 @@ namespace DieDiceDie.Tutorial
             Step.Keep => "Click the two dice showing 3 to keep them.",
             Step.Reroll => "Press Space again. The two kept dice will stay.",
             Step.Score => "Press Shift, then record Threes. Three 3s are worth 9 points.",
-            Step.Complete => "You recorded 9 practice points. Ready to face the Game Master?",
+            Step.Complete => "You recorded 9 practice points. Ready to face Null?",
             _ => string.Empty
         };
 
@@ -41,7 +41,7 @@ namespace DieDiceDie.Tutorial
                 Step.Keep => "3이 나온 주사위 두 개를 클릭해서 고정하세요.",
                 Step.Reroll => "Space를 다시 누르세요. 고정한 주사위 두 개는 그대로 남습니다.",
                 Step.Score => "Shift로 점수표를 열고 Threes에 기록하세요. 3 세 개는 9점입니다.",
-                Step.Complete => "연습으로 9점을 기록했습니다! 이제 게임마스터와 대결해 보세요.",
+                Step.Complete => "연습으로 9점을 기록했습니다! 이제 Null과 대결해 보세요.",
                 _ => string.Empty
             };
         }

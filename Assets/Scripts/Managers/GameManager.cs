@@ -419,7 +419,7 @@ public class GameManager : MonoBehaviour
         if (diceTray == null || diceTray.SpawnDiceFromTemplates(_opponentTemplates).Count != selectedFaces.Length
             || !diceTray.TryRollDice(quick: true, selectedFaces: selectedFaces))
         {
-            InterruptDuel("Could not roll the Game Master's configured dice.");
+            InterruptDuel("Could not roll Null's configured dice.");
             yield break;
         }
 
@@ -428,7 +428,7 @@ public class GameManager : MonoBehaviour
 
         if (!RecordOpponentScore(rerollsUsed))
         {
-            InterruptDuel("The Game Master has no valid unrecorded category.");
+            InterruptDuel("Null has no valid unrecorded category.");
             yield break;
         }
 
@@ -569,7 +569,7 @@ public class GameManager : MonoBehaviour
             CurrentDuel = _run.CurrentDuel;
             if (!SelectOpponentProfile())
             {
-                InterruptDuel("Game Master score profile needs a valid weighted band with five dice and a category for each turn.");
+                InterruptDuel("Null score profile needs a valid weighted band with five dice and a category for each turn.");
                 return;
             }
         }

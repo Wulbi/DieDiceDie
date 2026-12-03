@@ -98,7 +98,7 @@ namespace DieDiceDie
 
             string status = game.Phase switch
             {
-                GameManager.ProgressPhase.OpponentTurn => "Game Master’s turn",
+                GameManager.ProgressPhase.OpponentTurn => "Null’s turn",
                 GameManager.ProgressPhase.RoundResult => game.Outcome switch
                 {
                     GameManager.DuelOutcome.Win => game.RunCleared ? "Run cleared" : "You win the round",
@@ -110,10 +110,10 @@ namespace DieDiceDie
                 _ => "Your turn"
             };
 
-            string totals = $"You {game.TotalPoint}   /   Game Master {game.OpponentTotal}";
+            string totals = $"You {game.TotalPoint}   /   Null {game.OpponentTotal}";
             string detail = string.IsNullOrEmpty(game.OpponentLastPlay)
                 ? game.OpponentProfileSummary
-                : $"GM: {game.OpponentLastPlay}";
+                : $"Null: {game.OpponentLastPlay}";
             duelStatus.gameObject.SetActive(!game.TutorialActive);
             duelStatus.transform.parent.GetComponent<UnityEngine.UI.Image>().enabled = !game.TutorialActive;
             if (game.TutorialActive)
