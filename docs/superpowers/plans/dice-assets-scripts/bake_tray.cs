@@ -30,11 +30,11 @@ var mats = new Material[3]; for (int i = 0; i < 3; i++) mats[i] = AssetDatabase.
 go.AddComponent<MeshRenderer>().sharedMaterials = mats;
 var cols = new GameObject("Colliders"); cols.transform.SetParent(go.transform, false);
 var boxes = new object[][]{
-  new object[]{"Floor",  new Vector3(0,-0.1f,0),      new Vector3(12.5f,0.2f,8.5f)},
-  new object[]{"Wall_N", new Vector3(0,0.59f,4.125f), new Vector3(12.5f,1.22f,0.25f)},
-  new object[]{"Wall_S", new Vector3(0,0.59f,-4.125f),new Vector3(12.5f,1.22f,0.25f)},
-  new object[]{"Wall_E", new Vector3(6.125f,0.59f,0), new Vector3(0.25f,1.22f,8f)},
-  new object[]{"Wall_W", new Vector3(-6.125f,0.59f,0),new Vector3(0.25f,1.22f,8f)},
+  new object[]{"Floor",  new Vector3(0,-0.1f,0),      new Vector3(10.5f,0.2f,10.5f)},
+  new object[]{"Wall_N", new Vector3(0,0.59f,5.125f), new Vector3(10.5f,1.22f,0.25f)},
+  new object[]{"Wall_S", new Vector3(0,0.59f,-5.125f),new Vector3(10.5f,1.22f,0.25f)},
+  new object[]{"Wall_E", new Vector3(5.125f,0.59f,0), new Vector3(0.25f,1.22f,10f)},
+  new object[]{"Wall_W", new Vector3(-5.125f,0.59f,0),new Vector3(0.25f,1.22f,10f)},
 };
 foreach (var b in boxes) {
   var c = new GameObject((string)b[0]); c.transform.SetParent(cols.transform, false);
