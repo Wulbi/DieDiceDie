@@ -286,10 +286,7 @@ public class GameManager : MonoBehaviour
             _originalTemplateData[i] = templateDice[i]?.ToData();
 
         if (diceTray != null)
-        {
             diceTray.PrewarmDice(templateDice);
-            CreateGameMasterPlaceholder();
-        }
 
         UIManager.Instance.PushPanel(UIPanelType.LOGO_PANEL);
     }
@@ -629,17 +626,6 @@ public class GameManager : MonoBehaviour
             ui.ClosePanel(UIPanelType.OPPONENT_SCORE_PANEL);
         if (ui.IsPanelOpen(UIPanelType.YACHT_PANEL))
             ui.ClosePanel(UIPanelType.YACHT_PANEL);
-    }
-
-    void CreateGameMasterPlaceholder()
-    {
-        var marker = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        marker.name = "Game Master (Placeholder)";
-        marker.GetComponent<Collider>().enabled = false;
-        marker.transform.SetParent(diceTray.transform, false);
-        marker.transform.localPosition = new Vector3(1.1f, 0.9f, 3.25f);
-        marker.transform.localRotation = Quaternion.Euler(14f, 35f, 0f);
-        marker.transform.localScale = Vector3.one * 0.7f;
     }
 
     void ClearAllDiceAndTopValues()
