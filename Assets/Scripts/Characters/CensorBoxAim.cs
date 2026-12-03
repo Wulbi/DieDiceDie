@@ -34,26 +34,37 @@ namespace DieDiceDie.Characters
         Quaternion gripToHand = Quaternion.identity;
         bool calibrated;
 
+        /// <summary>Head-local direction that points along the body's forward in the rest pose.</summary>
+        public Vector3 HeadLocalForward { get { return headLocalForward; } }
+        /// <summary>Head-local direction that points along the body's up in the rest pose.</summary>
+        public Vector3 HeadLocalUp { get { return headLocalUp; } }
+        /// <summary>Hand rotation relative to the Grip (IK target rotation = grip.rotation * GripToHand).</summary>
+        public Quaternion GripToHand { get { return gripToHand; } }
+
         void Awake()
         {
             Calibrate();
         }
 
         /// <summary>
-        /// Reads the rest pose (the scene is saved in the avatar's T-pose): which head-local axes
-        /// point along the body's forward/up, and how the hand must turn so that, at the Grip,
-        /// its fingers point up the box's back and its palm faces the box.
+        /// Reads the avatar's rest pose (Avatar.humanDescription.skeleton, i.e. the T-pose the Avatar was built
+        /// from), not the current bone pose, so the result does not depend on the pose the scene was saved in:
+        /// which head-local axes point along the body's forward/up, and how the hand must turn so that, at the
+        /// Grip, its fingers point up the box's back and its palm faces the box. Transforms missing from the
+        /// skeleton fall back to their current local values.
         /// </summary>
-        void Calibrate()
+        public void Calibrate()
         {
             if (animator == null || box == null) return;
             head = animator.GetBoneTransform(HumanBodyBones.Head);
             grip = box.Find("Grip");
             if (head == null) return;
 
-            Quaternion invHead = Quaternion.Inverse(head.rotation);
-            headLocalForward = invHead * transform.forward;
-            headLocalUp = invHead * transform.up;
+            var rest = RestBones(animator);
+            Transform body = animator.transform;
+            Quaternion invHead = Quaternion.Inverse(RestRotation(head, body, rest));
+            headLocalForward = invHead * body.forward;
+            headLocalUp = invHead * body.up;
 
             var hand = animator.GetBoneTransform(HumanBodyBones.RightHand);
             var middle = animator.GetBoneTransform(HumanBodyBones.RightMiddleProximal);
@@ -61,16 +72,69 @@ namespace DieDiceDie.Characters
             var little = animator.GetBoneTransform(HumanBodyBones.RightLittleProximal);
             if (hand != null && middle != null && index != null && little != null)
             {
-                Vector3 fingers = (middle.position - hand.position).normalized;
-                Vector3 side = Vector3.ProjectOnPlane(index.position - little.position, fingers).normalized;
+                Vector3 handPos = RestPosition(hand, body, rest);
+                Vector3 fingers = (RestPosition(middle, body, rest) - handPos).normalized;
+                Vector3 side = Vector3.ProjectOnPlane(
+                    RestPosition(index, body, rest) - RestPosition(little, body, rest), fingers).normalized;
                 // Right hand in T-pose: fingers +X, index side +Z  =>  palm normal -Y (down).
                 Vector3 palm = Vector3.Cross(fingers, side);
                 Quaternion anatomical = Quaternion.LookRotation(fingers, palm);
                 // In box space: fingers along +Y, palm toward -Z (the hand sits behind the box).
                 Quaternion wanted = Quaternion.LookRotation(Vector3.up, Vector3.back);
-                gripToHand = wanted * Quaternion.Inverse(anatomical) * hand.rotation;
+                gripToHand = wanted * Quaternion.Inverse(anatomical) * RestRotation(hand, body, rest);
             }
             calibrated = true;
+        }
+
+        static System.Collections.Generic.Dictionary<string, SkeletonBone> RestBones(Animator a)
+        {
+            var d = new System.Collections.Generic.Dictionary<string, SkeletonBone>();
+            if (a.avatar == null) return d;
+            foreach (var b in a.avatar.humanDescription.skeleton) d[b.name] = b;
+            return d;
+        }
+
+        // Bones from the body root (exclusive) down to t, root-most first; empty if t is not under body.
+        static System.Collections.Generic.List<Transform> Chain(Transform t, Transform body)
+        {
+            var chain = new System.Collections.Generic.List<Transform>();
+            for (var c = t; c != body; c = c.parent)
+            {
+                if (c == null) { chain.Clear(); return chain; }
+                chain.Add(c);
+            }
+            chain.Reverse();
+            return chain;
+        }
+
+        static Quaternion RestRotation(Transform t, Transform body,
+            System.Collections.Generic.Dictionary<string, SkeletonBone> rest)
+        {
+            var chain = Chain(t, body);
+            if (chain.Count == 0) return t.rotation;
+            Quaternion r = body.rotation;
+            foreach (var c in chain)
+            {
+                SkeletonBone b;
+                r = r * (rest.TryGetValue(c.name, out b) ? b.rotation : c.localRotation);
+            }
+            return r;
+        }
+
+        static Vector3 RestPosition(Transform t, Transform body,
+            System.Collections.Generic.Dictionary<string, SkeletonBone> rest)
+        {
+            var chain = Chain(t, body);
+            if (chain.Count == 0) return t.position;
+            Matrix4x4 m = body.localToWorldMatrix;
+            foreach (var c in chain)
+            {
+                SkeletonBone b;
+                m = m * (rest.TryGetValue(c.name, out b)
+                    ? Matrix4x4.TRS(b.position, b.rotation, b.scale)
+                    : Matrix4x4.TRS(c.localPosition, c.localRotation, c.localScale));
+            }
+            return m.MultiplyPoint3x4(Vector3.zero);
         }
 
         void LateUpdate()
@@ -90,10 +154,13 @@ namespace DieDiceDie.Characters
             if (ikHint != null) ikHint.position = grip.position + transform.rotation * (hintOffsetMeters * s);
         }
 
-        Vector3 HeadForward { get { return head.rotation * headLocalForward; } }
-        Vector3 HeadUp { get { return head.rotation * headLocalUp; } }
+        /// <summary>Current face forward (head rotation applied to the calibrated axis).</summary>
+        public Vector3 HeadForward { get { return head.rotation * headLocalForward; } }
+        /// <summary>Current face up.</summary>
+        public Vector3 HeadUp { get { return head.rotation * headLocalUp; } }
 
-        Vector3 FaceOrigin
+        /// <summary>Head bone + faceOffsetMeters: where the box is aimed from and FacePoints are centred.</summary>
+        public Vector3 FaceOrigin
         {
             get
             {

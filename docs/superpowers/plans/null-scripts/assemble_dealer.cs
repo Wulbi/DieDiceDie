@@ -201,10 +201,30 @@ var grip = box.transform.Find("Grip");
 target.SetPositionAndRotation(grip.position, grip.rotation);
 hint.position = grip.position + dealer.transform.rotation * (aim.hintOffsetMeters * 28f);
 
+string headInfo = "head=" + head.position.ToString("F2") + " pres=" + (pres != null);
 UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
 UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene);
 AssetDatabase.SaveAssets();
-return log.ToString() + "scene saved; head=" + head.position.ToString("F2") + " pres=" + (pres != null);
+
+// Bone transform overrides on the Model instance: after VrmToonConverter.ConvertAll (assigning sharedMaterials on the
+// SkinnedMeshRenderers) the saved instance carries value-identical m_LocalPosition/m_LocalRotation overrides on ~15
+// bones (they only show up once the scene is saved and reloaded). Revert them so the scene holds exactly the prefab's
+// rest pose. CensorBoxAim calibrates from Avatar.humanDescription anyway, so this is hygiene, not a dependency.
+// (Do not use PrefabUtility.SetPropertyModifications for this: it dropped the m_Controller/material overrides.)
+scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(ScenePath, UnityEditor.SceneManagement.OpenSceneMode.Single);
+var savedModel = GameObject.Find("Dealer_Null").transform.Find("Model").gameObject;
+int reverted = 0;
+foreach (var ov in PrefabUtility.GetObjectOverrides(savedModel, false)) {
+  var ot = ov.instanceObject as Transform;
+  if (ot == null || ot == savedModel.transform) continue;   // keep the instance root's placement
+  ov.Revert(InteractionMode.AutomatedAction); reverted++;
+}
+log.Append("reverted bone overrides=" + reverted + "; ");
+if (reverted > 0) {
+  UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
+  UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene);
+}
+return log.ToString() + "scene saved; " + headInfo;
 }
 
 static Transform FindDeep(Transform t, string name) {

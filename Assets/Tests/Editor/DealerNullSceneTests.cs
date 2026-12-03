@@ -171,4 +171,67 @@ public class DealerNullSceneTests
         Assert.That(clip.name, Is.EqualTo("Null_RightArm_HoldBox"));
         Assert.That(clip.humanMotion, "clip is built from Humanoid muscle curves");
     }
+
+    [Test]
+    public void SceneModelHasNoBoneTransformOverrides()
+    {
+        var d = Dealer();
+        Assert.That(d, Is.Not.Null);
+        var model = d.transform.Find("Model").gameObject;
+        var bones = new System.Collections.Generic.List<string>();
+        foreach (var m in PrefabUtility.GetPropertyModifications(model))
+        {
+            var t = m.target as Transform;
+            if (t == null || t.parent == null) continue; // the instance root's placement is expected
+            if (m.propertyPath.StartsWith("m_Local") && !bones.Contains(t.name)) bones.Add(t.name);
+        }
+        Assert.That(bones, Is.Empty, "bone overrides on Model: " + string.Join(", ", bones));
+    }
+
+    [Test]
+    public void CalibrationIgnoresCurrentBonePose()
+    {
+        var src = AssetDatabase.LoadAssetAtPath<GameObject>(StandInPrefab);
+        var root = new GameObject("CalibrationDealer");
+        try
+        {
+            root.transform.SetPositionAndRotation(new Vector3(10.1f, -22.01f, 21f), Quaternion.Euler(0f, 180f, 0f));
+            root.transform.localScale = Vector3.one * 28f;
+            var model = (GameObject)Object.Instantiate(src, root.transform, false);
+            var box = new GameObject("CensorBox");
+            box.transform.SetParent(root.transform, false);
+            new GameObject("Grip").transform.SetParent(box.transform, false);
+            var aim = root.AddComponent<CensorBoxAim>();
+            aim.animator = model.GetComponent<Animator>();
+            aim.box = box.transform;
+
+            aim.Calibrate();
+            Vector3 f0 = aim.HeadLocalForward, u0 = aim.HeadLocalUp;
+            Quaternion g0 = aim.GripToHand;
+            // Seed-san's head rest rotation is ~identity in body space.
+            Assert.That(Vector3.Angle(f0, Vector3.forward), Is.LessThan(5f));
+
+            HumanBodyBones[] disturbed =
+            {
+                HumanBodyBones.Hips, HumanBodyBones.Spine, HumanBodyBones.Chest, HumanBodyBones.Neck,
+                HumanBodyBones.Head, HumanBodyBones.RightShoulder, HumanBodyBones.RightUpperArm,
+                HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand, HumanBodyBones.RightIndexProximal,
+                HumanBodyBones.RightMiddleProximal, HumanBodyBones.RightLittleProximal,
+            };
+            foreach (var b in disturbed)
+            {
+                var t = aim.animator.GetBoneTransform(b);
+                if (t != null) t.localRotation *= Quaternion.Euler(25f, -40f, 15f);
+            }
+            aim.Calibrate();
+
+            Assert.That(Vector3.Angle(aim.HeadLocalForward, f0), Is.LessThan(0.01f), "head forward moved");
+            Assert.That(Vector3.Angle(aim.HeadLocalUp, u0), Is.LessThan(0.01f), "head up moved");
+            Assert.That(Quaternion.Angle(aim.GripToHand, g0), Is.LessThan(0.01f), "gripToHand moved");
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
 }
