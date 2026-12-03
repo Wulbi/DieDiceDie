@@ -19,6 +19,7 @@ int baked = 0;
 foreach (var shopName in Targets) {
   var shopT = srcGo.transform.Find(shopName);
   if (shopT == null) { sb.AppendLine("MISSING SOURCE " + shopName); continue; }
+  { string[] pre; if (ColliderExclude.TryGetValue(shopName, out pre)) foreach (var en in pre) if (shopT.Find(en) == null) { srcGo.SetActive(false); return sb + "FAIL " + shopName + ": exclude part not found: " + en + " (nothing written for this shop)"; } }
   var go = new GameObject(shopName);
   foreach (Transform part in shopT) BakePart(part, go.transform, shopName + "_" + part.name);
   // root BoxCollider = union of every renderer except the excluded parts, in root-local space

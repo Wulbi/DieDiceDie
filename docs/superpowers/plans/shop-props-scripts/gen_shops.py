@@ -15,10 +15,10 @@ L = []
 a = L.append
 
 
-def shop_header(name):
+def shop_header(name, x=0.0):
     a(f'del "{name}"')
     a(f'@"{ROOT}"')
-    a(f'  group "{name}" @0,0,0')
+    a(f'  group "{name}" @{x},0,0')
 
 
 def gacha():
@@ -63,7 +63,7 @@ def gacha():
 
 
 def sharpener():
-    shop_header("Shop_PencilSharpener")
+    shop_header("Shop_PencilSharpener", 0.4)
     t = "    "
     # ScoreSheet: pivot = sheet floor-centre, thin box (stays a flat box: thinner than the rounding threshold)
     a(t + 'group "ScoreSheet" @-0.02,0.001,-0.03 rot=0,8,0')
