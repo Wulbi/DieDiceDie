@@ -6,7 +6,7 @@ foreach (var n in names) {
   if (AssetDatabase.LoadAssetAtPath<GameObject>(path) == null) { sb.AppendLine("MISSING " + n); continue; }
   var root = PrefabUtility.LoadPrefabContents(path);
   var fails = new System.Collections.Generic.List<string>();
-  try { CheckCommon(root, n, fails); if (n == "Shop_DiceGacha") CheckGacha(root, fails); if (n == "Shop_PencilSharpener") CheckSharpener(root, fails); }
+  try { CheckCommon(root, n, fails); if (n == "Shop_DiceGacha") CheckGacha(root, fails); if (n == "Shop_PencilSharpener") CheckSharpener(root, fails); if (n == "Shop_StickerPrinter") CheckPrinter(root, fails); }
   catch (System.Exception e) { fails.Add("exception " + e.Message); }
   PrefabUtility.UnloadPrefabContents(root);
   sb.AppendLine(fails.Count == 0 ? "PASS " + n : "FAIL " + n + ": " + string.Join("; ", fails.ToArray()));
@@ -165,3 +165,41 @@ static void CheckSharpener(GameObject go, System.Collections.Generic.List<string
   Bounds pd; BoundsIn(root, Filters(pencil, null), out pd);
   pencil.localPosition = p0;
   if (pd.min.y <= bb.min.y + 0.02f) f.Add("descent clearance " + (pd.min.y - bb.min.y).ToString("F4"));
+}
+
+static void CheckPrinter(GameObject go, System.Collections.Generic.List<string> f) {
+  var root = go.transform;
+  foreach (var part in new string[] { "Body", "PaperStrip", "PaperStrip/Seg0", "PaperStrip/Seg0/Seg1", "PaperStrip/Seg0/Seg1/Seg2" }) if (root.Find(part) == null) f.Add("no child " + part);
+  if (f.Count > 0) return;
+  var strip = root.Find("PaperStrip");
+  var segs = new Transform[] { root.Find("PaperStrip/Seg0"), root.Find("PaperStrip/Seg0/Seg1"), root.Find("PaperStrip/Seg0/Seg1/Seg2") };
+  int stickers = 0;
+  foreach (var t in strip.GetComponentsInChildren<Transform>(true)) {
+    if (!t.name.StartsWith("Sticker_")) continue;
+    stickers++;
+    if (System.Array.IndexOf(segs, t.parent) < 0) f.Add(t.name + " parent " + (t.parent != null ? t.parent.name : "null") + " is not a Seg");
+  }
+  if (stickers != 3) f.Add("sticker count " + stickers);
+
+  var body = root.Find("Body"); Bounds bb; BoundsIn(root, Filters(body, null), out bb);
+  if (bb.size.x < 0.11f || bb.size.x > 0.13f) f.Add("Body x " + bb.size.x.ToString("F4"));
+  if (bb.size.z < 0.09f || bb.size.z > 0.11f) f.Add("Body z " + bb.size.z.ToString("F4"));
+  if (bb.size.y < 0.07f || bb.size.y > 0.09f) f.Add("Body y " + bb.size.y.ToString("F4"));
+  float sz = root.InverseTransformPoint(strip.position).z;
+  if (sz < bb.max.z - 0.002f) f.Add("PaperStrip z " + sz.ToString("F4") + " < Body max.z " + bb.max.z.ToString("F4"));
+
+  float total = 0f; bool anyW = false; Bounds wb = new Bounds();
+  for (int i = 0; i < 3; i++) {
+    var mf = segs[i].GetComponent<MeshFilter>();
+    if (mf == null) { f.Add(segs[i].name + " has no MeshFilter"); continue; }
+    var own = new System.Collections.Generic.List<MeshFilter> { mf };
+    Bounds lb; BoundsIn(segs[i], own, out lb);
+    if (lb.min.z < -0.002f || lb.min.z > 0.002f) f.Add(segs[i].name + " local min.z " + lb.min.z.ToString("F4"));
+    if (lb.size.z <= lb.size.x) f.Add(segs[i].name + " z " + lb.size.z.ToString("F4") + " <= x " + lb.size.x.ToString("F4"));
+    total += lb.size.z;
+    Bounds sb; BoundsIn(strip, own, out sb);
+    if (!anyW) { wb = sb; anyW = true; } else wb.Encapsulate(sb);
+    if (i == 2) { Bounds rb; BoundsIn(root, own, out rb); if (rb.min.y < -0.001f || rb.min.y > 0.004f) f.Add("Seg2 min.y " + rb.min.y.ToString("F4")); }
+  }
+  if (total < 0.15f || total > 0.21f) f.Add("strip length " + total.ToString("F4"));
+  if (wb.size.x < 0.045f || wb.size.x > 0.055f) f.Add("strip width " + wb.size.x.ToString("F4"));

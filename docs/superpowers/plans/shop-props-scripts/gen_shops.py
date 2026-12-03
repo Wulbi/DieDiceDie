@@ -93,11 +93,42 @@ def sharpener():
     a(t + '    superellipsoid "PS_TipLead" w=0.005 d=0.005 h=0.008 e1=1 e2=1 seg=10 rings=8 smooth=1 pivot=center mat=Tray_BlackLacquer @0,-0.0155,0')
 
 
+def printer():
+    shop_header("Shop_StickerPrinter", 0.8)
+    t = "    "
+    # Body: pivot = floor centre. Slot depth is 0.01 (UModelerX clamps horizontal sizes to >= 0.01), centred z 0.051 -> front face z 0.056.
+    a(t + 'group "Body" @0,0,0')
+    a(t + '  box "SP_BodyMain" w=0.12 d=0.10 h=0.08 mat=Tray_BlackLacquer')
+    a(t + '  box "SP_BodyBand" w=0.122 d=0.102 h=0.008 mat=Tray_Gold @0,0.035,0')
+    a(t + '  box "SP_Screen" w=0.06 d=0.03 h=0.004 mat=Casino_FeltGreen @0,0.08,0')
+    a(t + '  box "SP_Slot" w=0.07 d=0.01 h=0.012 mat=Casino_ChipRed @0,0.044,0.051')
+    # PaperStrip: pivot = slot exit. Chain Seg0 (flat out of the slot) -> Seg1 (folds down 50 deg) -> Seg2 (flat on the table).
+    # Seg2 pivot y = 0.05 - 0.065*sin(50deg) = 0.0002 -> touches the table. Seg0 is 0.055 long so that z length > x width (0.05).
+    a(t + 'group "PaperStrip" @0,0.05,0.056')
+    a(t + '  group "Seg0" @0,0,0')
+    a(t + '    box "SP_Seg0" w=0.05 d=0.055 h=0.0015 mat=Casino_Paper @0,0,0.0275')
+    a(t + '    group "Sticker_Circle" @0,0.0015,0.028')
+    a(t + '      cylinder "SP_StickerCircle" r=0.012 h=0.001 disksegments=24 smooth=1 mat=Tray_Gold')
+    a(t + '    group "Seg1" @0,0,0.055 rot=50,0,0')
+    a(t + '      box "SP_Seg1" w=0.05 d=0.065 h=0.0015 mat=Casino_Paper @0,0,0.0325')
+    # Star: three thin boxes crossed at 60 deg (six-point star), authored at the smallest allowed width (0.01).
+    a(t + '      group "Sticker_Star" @0,0.0015,0.032')
+    for ang in (0, 60, 120):
+        a(t + f'        box "SP_StickerStar{ang}" w=0.026 d=0.01 h=0.001 mat=Shop_Eraser rot=0,{ang},0')
+    a(t + '      group "Seg2" @0,0,0.065 rot=-50,0,0')
+    a(t + '        box "SP_Seg2" w=0.05 d=0.075 h=0.0015 mat=Casino_Paper @0,0,0.0375')
+    # torn serrated end: five 45-degree diamonds centred on the end edge
+    for i, x in enumerate((-0.02, -0.01, 0.0, 0.01, 0.02)):
+        a(t + f'        box "SP_Tooth{i}" w=0.01 d=0.01 h=0.0015 mat=Casino_Paper rot=0,45,0 @{x},0,0.075')
+    a(t + '        group "Sticker_Square" @0,0.0015,0.035')
+    a(t + '          box "SP_StickerSquare" w=0.02 d=0.02 h=0.001 mat=Casino_FeltGreen')
+
+
 def root():
     a(f'group "{ROOT}" @0,0,20')
 
 
-BLOCKS = {"root": root, "gacha": gacha, "sharpener": sharpener}
+BLOCKS = {"root": root, "gacha": gacha, "sharpener": sharpener, "printer": printer}
 
 if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "all"

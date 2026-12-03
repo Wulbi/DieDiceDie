@@ -50,7 +50,7 @@ sb.AppendLine("baked=" + baked + " verts=" + TotalVerts);
 return sb.ToString();
 }
 
-static readonly string[] Targets = { "Shop_DiceGacha", "Shop_PencilSharpener" };
+static readonly string[] Targets = { "Shop_DiceGacha", "Shop_PencilSharpener", "Shop_StickerPrinter" };
 static readonly System.Collections.Generic.Dictionary<string, string[]> ColliderExclude = new System.Collections.Generic.Dictionary<string, string[]> {
   { "Shop_PencilSharpener", new string[] { "ScoreSheet" } },
   { "Shop_StickerPrinter", new string[] { "PaperStrip" } },
