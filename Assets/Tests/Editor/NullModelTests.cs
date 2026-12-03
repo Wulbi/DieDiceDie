@@ -168,6 +168,97 @@ public class NullModelTests
         });
     }
 
+    const string MotionsPath = "Assets/Art/Characters/Null/Animations/Null_Motions.fbx";
+    const string ControllerPath = "Assets/Art/Characters/Null/Null.controller";
+    static readonly string[] MotionClips = { "Null_Idle", "Null_Bow", "Null_Talking_A", "Null_Talking_B", "Null_Thinking" };
+
+    static System.Collections.Generic.Dictionary<string, AnimationClip> MotionClipsByName()
+    {
+        var clips = new System.Collections.Generic.Dictionary<string, AnimationClip>();
+        foreach (var o in AssetDatabase.LoadAllAssetsAtPath(MotionsPath))
+        {
+            var clip = o as AnimationClip;
+            if (clip != null && !clip.name.StartsWith("__preview__")) clips[clip.name] = clip;
+        }
+        return clips;
+    }
+
+    [Test]
+    public void NullMotions_ImportAsHumanoidClips()
+    {
+        var importer = AssetImporter.GetAtPath(MotionsPath) as ModelImporter;
+        Assert.That(importer, Is.Not.Null, "missing motions: " + MotionsPath);
+        Assert.That(importer.animationType, Is.EqualTo(ModelImporterAnimationType.Human));
+        Assert.That(importer.sourceAvatar, Is.EqualTo(Prefab().GetComponent<Animator>().avatar), "sourceAvatar");
+        var clips = MotionClipsByName();
+        Assert.That(clips.Keys, Is.EquivalentTo(MotionClips));
+        foreach (var kv in clips)
+        {
+            Assert.That(kv.Value.length, Is.GreaterThan(0.5f), kv.Key + " length");
+            Assert.That(kv.Value.isHumanMotion, kv.Key + " is not a Humanoid clip");
+        }
+    }
+
+    // The presets carry horizontal root motion (the idle steps 0.27 m sideways). Baked into the pose it would walk
+    // the dealer along and into the table, so it stays root motion and the Animator (applyRootMotion off) drops it.
+    [Test]
+    public void NullMotions_LoopAndStayInPlace()
+    {
+        var clips = MotionClipsByName();
+        foreach (var name in MotionClips)
+        {
+            Assert.That(clips.ContainsKey(name), "missing clip " + name);
+            var s = AnimationUtility.GetAnimationClipSettings(clips[name]);
+            Assert.That(s.loopBlendOrientation, name + " root rotation not baked into pose");
+            Assert.That(s.loopBlendPositionY, name + " root height not baked into pose");
+            Assert.That(s.loopBlendPositionXZ, Is.False, name + " horizontal root motion is baked into pose");
+        }
+        foreach (var name in new[] { "Null_Idle", "Null_Talking_A", "Null_Talking_B" })
+            Assert.That(AnimationUtility.GetAnimationClipSettings(clips[name]).loopTime, name + " does not loop");
+        WithDealerModel(model =>
+            Assert.That(model.GetComponent<Animator>().applyRootMotion, Is.False, "dealer Animator applies root motion"));
+    }
+
+    [Test]
+    public void NullController_HasDialogueStates()
+    {
+        var ctrl = AssetDatabase.LoadAssetAtPath<UnityEditor.Animations.AnimatorController>(ControllerPath);
+        Assert.That(ctrl, Is.Not.Null, ControllerPath);
+        var sm = ctrl.layers[0].stateMachine;
+        Assert.That(sm.defaultState, Is.Not.Null, "no default state");
+        Assert.That(sm.defaultState.name, Is.EqualTo("Idle"));
+        var states = new System.Collections.Generic.Dictionary<string, UnityEditor.Animations.AnimatorState>();
+        foreach (var cs in sm.states) states[cs.state.name] = cs.state;
+        var clips = MotionClipsByName();
+        var expected = new[,]
+        {
+            { "Idle", "Null_Idle" }, { "Talking_A", "Null_Talking_A" }, { "Talking_B", "Null_Talking_B" },
+            { "Bow", "Null_Bow" }, { "Thinking", "Null_Thinking" },
+        };
+        for (int i = 0; i < expected.GetLength(0); i++)
+        {
+            Assert.That(states.ContainsKey(expected[i, 0]), "missing state " + expected[i, 0]);
+            Assert.That(clips.ContainsKey(expected[i, 1]), "missing clip " + expected[i, 1]);
+            Assert.That(states[expected[i, 0]].motion, Is.EqualTo(clips[expected[i, 1]]), expected[i, 0] + " motion");
+        }
+
+        var types = new System.Collections.Generic.Dictionary<string, AnimatorControllerParameterType>();
+        foreach (var p in ctrl.parameters) types[p.name] = p.type;
+        foreach (var trigger in new[] { "Talk", "Bow", "Think" })
+        {
+            Assert.That(types.ContainsKey(trigger), "missing parameter " + trigger);
+            Assert.That(types[trigger], Is.EqualTo(AnimatorControllerParameterType.Trigger), trigger);
+        }
+        Assert.That(types.ContainsKey("TalkVariant"), "missing parameter TalkVariant");
+        Assert.That(types["TalkVariant"], Is.EqualTo(AnimatorControllerParameterType.Int));
+
+        // The arm that holds the box stays on its own override layer.
+        Assert.That(ctrl.layers.Length, Is.GreaterThanOrEqualTo(2), "layers");
+        Assert.That(ctrl.layers[1].avatarMask, Is.Not.Null, "RightArm mask");
+        Assert.That(ctrl.layers[1].avatarMask.GetHumanoidBodyPartActive(AvatarMaskBodyPart.RightArm), "mask right arm");
+        Assert.That(ctrl.layers[1].stateMachine.defaultState.name, Is.EqualTo("HoldBox"));
+    }
+
     static float Luma(Color c)
     {
         return 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
