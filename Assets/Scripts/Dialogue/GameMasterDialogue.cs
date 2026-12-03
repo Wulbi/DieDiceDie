@@ -216,7 +216,8 @@ namespace DieDiceDie.Dialogue
                     _koreanFont = CasinoTheme.Font;
             }
             var font = CasinoTheme.Font;
-            _speaker.font = _line.font = _advanceLabel.font = font;
+            _line.font = _advanceLabel.font = font;
+            _speaker.font = CasinoTheme.TitleFont;
             _languageLabel.font = korean || _koreanFont == null ? TMP_Settings.defaultFontAsset : _koreanFont;
             _languageLabel.text = korean ? "EN" : _koreanFont == null ? "KO" : "한국어";
             bool translated = korean && _koreanFont != null;
@@ -259,7 +260,8 @@ namespace DieDiceDie.Dialogue
             bool korean = Language == "ko";
             float scale = Mathf.Clamp(Mathf.Min(Screen.width / 1920f, Screen.height / 1080f), 0.8f, 1.5f);
             _tutorialViewSize = new Vector2Int(Screen.width, Screen.height);
-            _speaker.font = _line.font = _advanceLabel.font = _languageLabel.font = CasinoTheme.Font;
+            _line.font = _advanceLabel.font = _languageLabel.font = CasinoTheme.Font;
+            _speaker.font = CasinoTheme.TitleFont;
             _speaker.text = korean ? "튜토리얼" : "TUTORIAL";
             _speaker.fontSizeMin = 24f * scale;
             _speaker.fontSizeMax = 30f * scale;
@@ -313,7 +315,7 @@ namespace DieDiceDie.Dialogue
         {
             var rect = MakeRect(objectName, parent, min, max);
             var label = rect.gameObject.AddComponent<TextMeshProUGUI>();
-            label.font = CasinoTheme.Font;
+            label.font = CasinoTheme.FontFor(objectName);
             label.fontSizeMin = 15f;
             label.fontSizeMax = size;
             label.enableAutoSizing = true;

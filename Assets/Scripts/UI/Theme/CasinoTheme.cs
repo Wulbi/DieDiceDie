@@ -10,6 +10,15 @@ namespace DieDiceDie.UI
     {
         const string StylePreference = "DieDiceDie.UI.Style";
         static TMP_FontAsset font;
+        static TMP_FontAsset titleFont;
+        static TMP_FontAsset koreanFont;
+
+        // Labels drawn in the title face (Grenze Gotisch); everything else uses the body face (EB Garamond).
+        static readonly System.Collections.Generic.HashSet<string> TitleLabels = new()
+        {
+            "Game Title", "Settings Title", "Sound Heading", "ShopHeading", "StickerHeading",
+            "Player Heading", "Heading", "Speaker"
+        };
         static Sprite panelSprite;
         static Sprite buttonSprite;
         static Sprite paperSprite;
@@ -50,29 +59,37 @@ namespace DieDiceDie.UI
         public static Sprite ButtonSprite => buttonSprite != null ? buttonSprite : buttonSprite = Resources.Load<Sprite>("UI/Art/button");
         public static Sprite PaperSprite => paperSprite != null ? paperSprite : paperSprite = Resources.Load<Sprite>("UI/Art/paper");
 
-        public static TMP_FontAsset Font
+        /// <summary>Body face: EB Garamond Medium, Korean falls back to Noto Sans KR.</summary>
+        public static TMP_FontAsset Font => font != null ? font : font = CreateFont("Fonts/EBGaramond-Medium", "Casino EB Garamond");
+
+        /// <summary>Title face: Grenze Gotisch Bold, Korean falls back to Noto Sans KR.</summary>
+        public static TMP_FontAsset TitleFont => titleFont != null ? titleFont : titleFont = CreateFont("Fonts/GrenzeGotisch-Bold", "Casino Grenze Gotisch");
+
+        public static bool IsTitleLabel(string labelName) => TitleLabels.Contains(labelName);
+
+        public static TMP_FontAsset FontFor(string labelName) => IsTitleLabel(labelName) ? TitleFont : Font;
+
+        static TMP_FontAsset KoreanFont => koreanFont != null ? koreanFont : koreanFont = CreateFont("Dialogue/NotoSansKR-Regular", "Casino Noto Sans KR", false);
+
+        static TMP_FontAsset CreateFont(string resourcePath, string assetName, bool withKoreanFallback = true)
         {
-            get
-            {
-                if (font != null)
-                    return font;
+            var source = Resources.Load<Font>(resourcePath);
+            if (source == null)
+                return withKoreanFallback ? (KoreanFont != null ? KoreanFont : TMP_Settings.defaultFontAsset) : null;
 
-                var source = Resources.Load<Font>("Dialogue/NotoSansKR-Regular");
-                if (source == null)
-                    return TMP_Settings.defaultFontAsset;
-
-                font = TMP_FontAsset.CreateFontAsset(source);
-                font.name = "Casino Noto Sans KR";
-                font.hideFlags = HideFlags.DontSave;
-                return font;
-            }
+            var asset = TMP_FontAsset.CreateFontAsset(source);
+            asset.name = assetName;
+            asset.hideFlags = HideFlags.DontSave;
+            if (withKoreanFallback && KoreanFont != null)
+                asset.fallbackFontAssetTable = new System.Collections.Generic.List<TMP_FontAsset> { KoreanFont };
+            return asset;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
             Current = CasinoStyle.Contract;
-            font = null;
+            font = titleFont = koreanFont = null;
             panelSprite = buttonSprite = paperSprite = null;
             Changed = null;
         }
@@ -125,8 +142,9 @@ namespace DieDiceDie.UI
                 if (IsInStickerZone(label.transform, root))
                     continue;
 
-                if (Font != null)
-                    label.font = Font;
+                var themed = FontFor(label.name);
+                if (themed != null)
+                    label.font = themed;
                 label.raycastTarget = false;
 
                 // Score values keep their committed/preview/empty semantic colors.

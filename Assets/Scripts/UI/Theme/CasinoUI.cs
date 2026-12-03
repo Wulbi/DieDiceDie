@@ -31,7 +31,7 @@ namespace DieDiceDie.UI
         {
             var rect = Rect(name, parent, min, max);
             var label = rect.gameObject.AddComponent<TextMeshProUGUI>();
-            label.font = CasinoTheme.Font;
+            label.font = CasinoTheme.FontFor(name);
             label.text = text;
             label.fontSize = size;
             label.fontSizeMin = Mathf.Min(14f, size);

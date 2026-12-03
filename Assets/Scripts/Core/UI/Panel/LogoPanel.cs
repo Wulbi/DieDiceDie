@@ -56,10 +56,8 @@ public class LogoPanel : BasePanel
 
         menuRoot = CasinoUI.Rect("Title Menu", transform, Vector2.zero, Vector2.one);
         title = CasinoUI.Label("Game Title", menuRoot, new Vector2(0.23f, 0.48f), new Vector2(0.77f, 0.93f),
-            "DIE\nDICE\nDIE", 112f, CasinoTheme.Gold, TextAlignmentOptions.Center);
-        title.fontStyle = FontStyles.Bold;
-        title.lineSpacing = -12f;
-        title.characterSpacing = 8f;
+            "Die\nDice\nDie", 128f, CasinoTheme.Gold, TextAlignmentOptions.Center);
+        title.lineSpacing = -28f;
 
         CasinoUI.Button("Start Game", menuRoot, new Vector2(0.36f, 0.335f), new Vector2(0.64f, 0.435f),
             "PLAY", () => GameManager.Instance?.StartGame());

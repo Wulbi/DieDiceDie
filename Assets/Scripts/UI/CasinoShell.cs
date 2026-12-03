@@ -326,7 +326,7 @@ namespace DieDiceDie.UI
             border.effectDistance = new Vector2(2f, -2f);
             foreach (var label in card.GetComponentsInChildren<TMP_Text>(true))
             {
-                label.font = CasinoTheme.Font;
+                label.font = CasinoTheme.FontFor(label.name);
                 label.color = label.name == "Settings Title" || label.name == "Sound Heading"
                     ? carnivalGold : new Color(0.99f, 0.95f, 0.84f);
             }

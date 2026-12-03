@@ -409,7 +409,9 @@ namespace DieDiceDie.Dice
             if (!IsValidFaceIndex(index) || faceSlots[index].label == null)
                 return;
 
-            faceSlots[index].label.text = faceValues[index].ToString();
+            int value = faceValues[index];
+            // 6 and 9 read the same upside down, so they carry an underline like casino dice.
+            faceSlots[index].label.text = value is 6 or 9 ? $"<u>{value}</u>" : value.ToString();
         }
 
         void RefreshAllLabels()
