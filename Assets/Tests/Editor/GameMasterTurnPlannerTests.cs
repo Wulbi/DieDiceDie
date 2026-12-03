@@ -73,8 +73,10 @@ public class GameMasterTurnPlannerTests
     [TestCase(YachtPointEnum.FULLHOUSE, new[] { 3, 3, 3, 3, 6 }, new[] { T, T, T, F, T })]
     [TestCase(YachtPointEnum.FULLHOUSE, new[] { 2, 2, 5, 5, 5 }, new[] { T, T, T, T, T })]
     [TestCase(YachtPointEnum.SSTRAIGHT, new[] { 1, 2, 2, 4, 6 }, new[] { T, T, F, T, F })]
-    [TestCase(YachtPointEnum.SSTRAIGHT, new[] { 3, 4, 5, 6, 1 }, new[] { T, T, T, T, F })]
+    [TestCase(YachtPointEnum.SSTRAIGHT, new[] { 3, 4, 6, 6, 1 }, new[] { T, T, T, F, F })]
     [TestCase(YachtPointEnum.LSTRAIGHT, new[] { 1, 2, 3, 4, 5 }, new[] { T, T, T, T, T })]
+    [TestCase(YachtPointEnum.FULLHOUSE, new[] { 5, 5, 5, 5, 5 }, new[] { T, T, T, T, T })]
+    [TestCase(YachtPointEnum.SSTRAIGHT, new[] { 1, 2, 3, 4, 5 }, new[] { T, T, T, T, T })]
     [TestCase(YachtPointEnum.LSTRAIGHT, new[] { 6, 6, 2, 4, 1 }, new[] { T, F, T, T, F })]
     public void ChooseKeep_KeepsDiceTowardCategory(YachtPointEnum category, int[] values, bool[] expected)
     {

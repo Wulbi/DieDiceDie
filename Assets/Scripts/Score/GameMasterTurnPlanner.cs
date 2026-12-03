@@ -88,6 +88,15 @@ namespace DieDiceDie.Score
         public static bool[] ChooseKeep(YachtPointEnum category, IReadOnlyList<int> values)
         {
             var keep = new bool[values.Count];
+            // A pattern category the hand already makes cannot improve: keep everything.
+            if (category is YachtPointEnum.FULLHOUSE or YachtPointEnum.SSTRAIGHT
+                    or YachtPointEnum.LSTRAIGHT or YachtPointEnum.YACHT
+                && YachtScoreRules.TryCalculate(category, values, out int made) && made > 0)
+            {
+                Array.Fill(keep, true);
+                return keep;
+            }
+
             switch (category)
             {
                 case YachtPointEnum.ONES:
