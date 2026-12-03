@@ -10,6 +10,7 @@ namespace DieDiceDie.Characters.Editor
         public Color BaseColor;
         public Color ShadeColor;
         public bool AlphaClip;
+        public bool DoubleSided;
         public float Cutoff;
     }
 
@@ -40,6 +41,7 @@ namespace DieDiceDie.Characters.Editor
                 v.ShadeColor = src.GetColor("_ShadeColor");
                 int mode = src.GetInt("_AlphaMode");
                 v.AlphaClip = mode == 1 || mode == 2;
+                v.DoubleSided = src.HasProperty("_DoubleSided") && src.GetInt("_DoubleSided") != 0;
                 if (mode == 1 && src.HasProperty("_Cutoff")) v.Cutoff = src.GetFloat("_Cutoff");
                 return v;
             }
@@ -60,6 +62,8 @@ namespace DieDiceDie.Characters.Editor
             else if (src.HasProperty("_Surface") && src.GetFloat("_Surface") > 0.5f) // URP Lit transparent
                 cutoutOrBlend = true;
             v.AlphaClip = cutoutOrBlend;
+            // URP Lit has _Cull (0 = Off); Standard has no cull property (single-sided)
+            v.DoubleSided = src.HasProperty("_Cull") && Mathf.RoundToInt(src.GetFloat("_Cull")) == 0;
             if (cutoutOrBlend && src.HasProperty("_Cutoff")) v.Cutoff = src.GetFloat("_Cutoff");
             return v;
         }
@@ -75,6 +79,7 @@ namespace DieDiceDie.Characters.Editor
             EnsureFolder(outFolder);
 
             var converted = new Dictionary<Material, Material>();
+            var usedPaths = new HashSet<string>();
             int count = 0;
             foreach (var r in modelRoot.GetComponentsInChildren<Renderer>(true))
             {
@@ -87,7 +92,7 @@ namespace DieDiceDie.Characters.Editor
                     if (src.shader == shader) continue; // already toon (e.g. re-run on a converted instance)
                     if (!converted.TryGetValue(src, out var dst))
                     {
-                        dst = CreateToon(src, shader, outFolder);
+                        dst = CreateToon(src, shader, outFolder, usedPaths);
                         converted[src] = dst;
                     }
                     mats[i] = dst;
@@ -100,11 +105,25 @@ namespace DieDiceDie.Characters.Editor
             return count;
         }
 
-        static Material CreateToon(Material src, Shader shader, string outFolder)
+        static Material CreateToon(Material src, Shader shader, string outFolder, HashSet<string> usedPaths)
         {
             var v = Map(src);
-            string path = outFolder.TrimEnd('/') + "/" + SanitizeName(src.name) + ".mat";
-            var dst = AssetDatabase.LoadAssetAtPath<Material>(path);
+            string baseName = SanitizeName(src.name);
+            string dir = outFolder.TrimEnd('/');
+            string path = null;
+            Material dst = null;
+            for (int n = 1; ; n++)
+            {
+                string candidate = dir + "/" + (n == 1 ? baseName : baseName + "_" + n) + ".mat";
+                if (usedPaths.Contains(candidate)) continue;
+                var existing = AssetDatabase.LoadAssetAtPath<Material>(candidate);
+                // never reuse the source itself or any sub-asset of an imported model
+                if (existing != null && (existing == src || !AssetDatabase.IsMainAsset(existing))) continue;
+                path = candidate;
+                dst = existing;
+                break;
+            }
+            usedPaths.Add(path);
             if (dst == null)
             {
                 dst = new Material(shader);
@@ -115,6 +134,7 @@ namespace DieDiceDie.Characters.Editor
             dst.SetTexture("_BaseMap", v.BaseMap);
             dst.SetColor("_BaseColor", v.BaseColor);
             dst.SetColor("_ShadeColor", v.ShadeColor);
+            dst.SetFloat("_Cull", v.DoubleSided ? 0f : 2f);
             dst.SetFloat("_OutlineWidth", OutlineWidthPx);
             dst.SetColor("_OutlineColor", new Color(v.BaseColor.r * OutlineTint.r, v.BaseColor.g * OutlineTint.g,
                 v.BaseColor.b * OutlineTint.b, 1f));

@@ -10,6 +10,8 @@ Shader "DieDiceDie/Toon"
         [MainTexture] _BaseMap ("Base Map", 2D) = "white" {}
         [MainColor] _BaseColor ("Base Color", Color) = (1,1,1,1)
 
+        [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
+
         [Header(Alpha Clip)]
         _Cutoff ("Alpha Cutoff", Range(0, 1)) = 0.5
 
@@ -68,7 +70,7 @@ Shader "DieDiceDie/Toon"
         {
             Name "ForwardLit"
             Tags { "LightMode" = "UniversalForward" }
-            Cull Back
+            Cull [_Cull]
 
             HLSLPROGRAM
             #pragma vertex vert
@@ -134,7 +136,7 @@ Shader "DieDiceDie/Toon"
                 return col;
             }
 
-            half4 frag(Varyings i) : SV_Target
+            half4 frag(Varyings i, FRONT_FACE_TYPE facing : FRONT_FACE_SEMANTIC) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(i);
                 half4 baseSample = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv) * _BaseColor;
@@ -143,6 +145,7 @@ Shader "DieDiceDie/Toon"
                     clip(baseSample.a - _Cutoff);
                 #endif
                 half3 n = normalize(i.normalWS);
+                n = IS_FRONT_VFACE(facing, n, -n);
                 half3 v = GetWorldSpaceNormalizeViewDir(i.positionWS);
 
                 InputData inputData = (InputData)0;
@@ -258,7 +261,7 @@ Shader "DieDiceDie/Toon"
             ZWrite On
             ZTest LEqual
             ColorMask 0
-            Cull Back
+            Cull [_Cull]
 
             HLSLPROGRAM
             #pragma vertex vert
@@ -311,7 +314,7 @@ Shader "DieDiceDie/Toon"
             Tags { "LightMode" = "DepthOnly" }
             ZWrite On
             ColorMask R
-            Cull Back
+            Cull [_Cull]
 
             HLSLPROGRAM
             #pragma vertex vert
@@ -336,7 +339,7 @@ Shader "DieDiceDie/Toon"
             Name "DepthNormals"
             Tags { "LightMode" = "DepthNormals" }
             ZWrite On
-            Cull Back
+            Cull [_Cull]
 
             HLSLPROGRAM
             #pragma vertex vert
