@@ -111,6 +111,7 @@ public class GameManager : MonoBehaviour
         && diceTray.GetFixedDice().Count < _topValues.Count;
     public IReadOnlyList<int> TopValues => _topValues;
     public int RerollsRemaining => _rerollsRemaining;
+    public int MaxRerollsPerTurn => _maxRerollsPerTurn;
     public int CurrentTurn => _currentTurn;
     public int TotalPoint => GetTotalPoint();
     public int TotalGamePoint => _totalGamePoint;

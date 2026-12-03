@@ -205,7 +205,7 @@ namespace DieDiceDie
                 return;
             if (rerollIcons == null)
                 BuildDuelStatus();
-            rerollIcons.SetCount(GameManager.Instance.RerollsRemaining);
+            rerollIcons.SetCount(GameManager.Instance.RerollsRemaining, GameManager.Instance.MaxRerollsPerTurn);
         }
     }
 }

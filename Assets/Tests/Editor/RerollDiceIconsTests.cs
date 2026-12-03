@@ -1,21 +1,66 @@
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.UI;
 using DieDiceDie.UI;
 
 namespace DieDiceDie.Tests
 {
     public class RerollDiceIconsTests
     {
-        [Test]
-        public void SetCount_ShowsOneIconPerRemainingReroll()
+        RerollDiceIcons icons;
+        GameObject root;
+
+        [SetUp]
+        public void SetUp()
         {
-            var root = new GameObject("root", typeof(RectTransform));
-            var icons = RerollDiceIcons.Create((RectTransform)root.transform);
-            icons.SetCount(3); Assert.AreEqual(3, icons.VisibleCount);
-            icons.SetCount(0); Assert.AreEqual(0, icons.VisibleCount);
-            icons.SetCount(5); Assert.AreEqual(5, icons.VisibleCount);
-            icons.SetCount(-1); Assert.AreEqual(0, icons.VisibleCount);
-            Object.DestroyImmediate(root);
+            root = new GameObject("root", typeof(RectTransform));
+            icons = RerollDiceIcons.Create((RectTransform)root.transform);
+        }
+
+        [TearDown]
+        public void TearDown() => Object.DestroyImmediate(root);
+
+        [Test]
+        public void SetCount_KeepsSpentRerollsVisibleButInactive()
+        {
+            icons.SetCount(3, 3); Assert.AreEqual(3, icons.VisibleCount); Assert.AreEqual(3, icons.ActiveCount);
+            icons.SetCount(1, 3); Assert.AreEqual(3, icons.VisibleCount); Assert.AreEqual(1, icons.ActiveCount);
+            icons.SetCount(0, 3); Assert.AreEqual(3, icons.VisibleCount); Assert.AreEqual(0, icons.ActiveCount);
+        }
+
+        [Test]
+        public void SetCount_ShowsAllAsActiveWhenTokensExceedMax()
+        {
+            icons.SetCount(5, 3);
+            Assert.AreEqual(5, icons.VisibleCount);
+            Assert.AreEqual(5, icons.ActiveCount);
+            icons.SetCount(2, 3);
+            Assert.AreEqual(3, icons.VisibleCount);
+            Assert.AreEqual(2, icons.ActiveCount);
+        }
+
+        [Test]
+        public void SetCount_ClampsNegativeValues()
+        {
+            icons.SetCount(-1, -1);
+            Assert.AreEqual(0, icons.VisibleCount);
+            Assert.AreEqual(0, icons.ActiveCount);
+        }
+
+        [Test]
+        public void SpentIcons_AreGreyAndFaded()
+        {
+            icons.SetCount(1, 3);
+            var images = icons.GetComponentsInChildren<Image>();
+            Assert.AreEqual(3, images.Length);
+            Assert.AreEqual(1f, images[0].color.a, 0.001f);
+            for (int i = 1; i < 3; i++)
+            {
+                var c = images[i].color;
+                Assert.Less(c.a, 0.6f, "spent icon should be faded");
+                Assert.AreEqual(c.r, c.g, 0.02f, "spent icon should be grey");
+                Assert.AreEqual(c.g, c.b, 0.02f, "spent icon should be grey");
+            }
         }
     }
 }

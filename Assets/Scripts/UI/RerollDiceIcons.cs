@@ -4,10 +4,11 @@ using UnityEngine.UI;
 
 namespace DieDiceDie.UI
 {
-    /// <summary>A row of small die icons, one per remaining reroll.</summary>
+    /// <summary>A row of small die icons: one per reroll this turn. Spent rerolls stay as greyed-out dice.</summary>
     public sealed class RerollDiceIcons : MonoBehaviour
     {
         const float IconSize = 44f;
+        static readonly Color SpentColor = new Color(0.45f, 0.45f, 0.45f, 0.35f);
         static Sprite dieSprite;
 
         readonly List<Image> icons = new List<Image>();
@@ -23,6 +24,8 @@ namespace DieDiceDie.UI
                 return count;
             }
         }
+
+        public int ActiveCount { get; private set; }
 
         public static RerollDiceIcons Create(RectTransform parent)
         {
@@ -41,13 +44,20 @@ namespace DieDiceDie.UI
             return row.GetComponent<RerollDiceIcons>();
         }
 
-        public void SetCount(int remaining)
+        /// <summary>Shows max(remaining, max) dice; the first <paramref name="remaining"/> are lit, the rest greyed out.
+        /// Reroll tokens can push remaining above max, in which case every die is lit.</summary>
+        public void SetCount(int remaining, int max)
         {
             remaining = Mathf.Max(0, remaining);
-            while (icons.Count < remaining)
+            int total = Mathf.Max(remaining, max);
+            while (icons.Count < total)
                 icons.Add(CreateIcon());
             for (int i = 0; i < icons.Count; i++)
-                icons[i].gameObject.SetActive(i < remaining);
+            {
+                icons[i].gameObject.SetActive(i < total);
+                icons[i].color = i < remaining ? CasinoTheme.Text : SpentColor;
+            }
+            ActiveCount = remaining;
         }
 
         Image CreateIcon()
