@@ -175,6 +175,9 @@ namespace DieDiceDie
                 heading.text = "Your Scorecard";
                 heading.alignment = TextAlignmentOptions.Center;
                 heading.raycastTarget = false;
+                heading.enableAutoSizing = true;
+                heading.fontSizeMin = 14f;
+                heading.fontSizeMax = 34f;
                 var rect = heading.rectTransform;
                 rect.anchorMin = new Vector2(0.06f, 0.86f);
                 rect.anchorMax = new Vector2(0.94f, 0.97f);

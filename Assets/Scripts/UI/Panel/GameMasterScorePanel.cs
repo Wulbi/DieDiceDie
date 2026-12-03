@@ -29,12 +29,20 @@ namespace DieDiceDie
 
         void Awake()
         {
+            var rect = (RectTransform)transform;
+            rect.anchorMin = new Vector2(0.78f, 0f);
+            rect.anchorMax = new Vector2(1f, 1f);
+            rect.offsetMin = new Vector2(0f, 80f);
+            rect.offsetMax = new Vector2(-16f, -16f);
+
             var background = gameObject.AddComponent<UnityEngine.UI.Image>();
             background.color = PalePaper;
             background.raycastTarget = false;
-            AddLabel("Heading", "Null", 34f, 0.06f, 0.86f, 0.94f, 0.97f, TextAlignmentOptions.Left);
-            profileText = AddLabel("Profile", string.Empty, 22f, 0.06f, 0.73f, 0.94f, 0.87f, TextAlignmentOptions.Left);
-            totalText = AddLabel("Total", string.Empty, 29f, 0.06f, 0.04f, 0.94f, 0.14f, TextAlignmentOptions.Right);
+            AddLabel("Heading", "Null", 34f, 0.06f, 0.90f, 0.94f, 0.97f, TextAlignmentOptions.Left);
+            profileText = AddLabel("Last Play", string.Empty, 18f, 0.06f, 0.16f, 0.94f, 0.23f, TextAlignmentOptions.Left);
+            profileText.textWrappingMode = TextWrappingModes.Normal;
+            profileText.overflowMode = TextOverflowModes.Ellipsis;
+            totalText = AddLabel("Total", string.Empty, 40f, 0.06f, 0.04f, 0.94f, 0.14f, TextAlignmentOptions.Right);
         }
 
         void OnEnable()
@@ -57,7 +65,9 @@ namespace DieDiceDie
             if (game == null)
                 return;
 
-            profileText.text = game.OpponentProfileSummary;
+            profileText.text = string.IsNullOrEmpty(game.OpponentLastPlay)
+                ? game.OpponentProfileSummary
+                : $"Null: {game.OpponentLastPlay}";
             totalText.text = $"Total   {game.OpponentTotal}";
             int count = game.OpponentCategories.Count;
             if (rows.Count != count)
@@ -86,11 +96,11 @@ namespace DieDiceDie
 
             for (int i = 0; i < count; i++)
             {
-                float top = Mathf.Lerp(0.72f, 0.16f, (float)i / count);
-                float bottom = Mathf.Lerp(0.72f, 0.16f, (float)(i + 1) / count);
+                float top = Mathf.Lerp(0.84f, 0.24f, (float)i / count);
+                float bottom = Mathf.Lerp(0.84f, 0.24f, (float)(i + 1) / count);
                 rows.Add((
-                    AddLabel($"Category {i + 1}", string.Empty, 26f, 0.06f, bottom, 0.72f, top, TextAlignmentOptions.Left),
-                    AddLabel($"Score {i + 1}", string.Empty, 28f, 0.74f, bottom, 0.94f, top, TextAlignmentOptions.Right)));
+                    AddLabel($"Category {i + 1}", string.Empty, 26f, 0.06f, bottom, 0.66f, top, TextAlignmentOptions.Left),
+                    AddLabel($"Score {i + 1}", string.Empty, 28f, 0.68f, bottom, 0.94f, top, TextAlignmentOptions.Right)));
             }
         }
 
