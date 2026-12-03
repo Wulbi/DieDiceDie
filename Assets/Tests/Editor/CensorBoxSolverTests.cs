@@ -112,6 +112,30 @@ public class CensorBoxSolverTests
         }
     }
 
+    static void AssertSweep(Vector3 horizontal, float vertSign)
+    {
+        var angles = new[] { 20f, 14f, 10f, 5f, 0.5f };
+        Quaternion? prev = null;
+        foreach (var a in angles)
+        {
+            Vector3 dir = Quaternion.AngleAxis(a, Vector3.Cross(Vector3.up * vertSign, horizontal)) * (Vector3.up * vertSign);
+            var cam = Head + dir * 2f;
+            var pose = Solve(cam);
+            AssertFiniteRotation(pose.Rotation);
+            Assert.That(Covers(cam), Is.True, "angle " + a);
+            if (prev.HasValue)
+            {
+                float ang = Vector3.Angle(prev.Value * Vector3.up, pose.Rotation * Vector3.up);
+                Assert.That(ang, Is.LessThan(30f), "roll jump before angle " + a);
+            }
+            prev = pose.Rotation;
+        }
+    }
+
+    [Test] public void SweepAboveFront_RollIsContinuous() { AssertSweep(Vector3.forward, 1f); }
+    [Test] public void SweepBelowFront_RollIsContinuous() { AssertSweep(Vector3.forward, -1f); }
+    [Test] public void SweepAboveBack_RollIsContinuous() { AssertSweep(Vector3.back, 1f); }
+
     [Test]
     public void Scale28_DistancesScale()
     {

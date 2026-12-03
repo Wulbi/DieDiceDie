@@ -56,7 +56,11 @@ namespace DieDiceDie.Characters
                 float w = Mathf.SmoothStep(0f, 1f, angleFromVertical / VerticalBlendDeg);
                 if (w < 1f)
                 {
-                    Vector3 fallback = -Mathf.Sign(dotUp == 0f ? 1f : dotUp) * fwd;
+                    // Limit of the normal-case roll: above the head it tends to -h, below to +h,
+                    // where h is the horizontal direction from head toward the camera.
+                    Vector3 h = Vector3.ProjectOnPlane(toCam, up);
+                    h = h.sqrMagnitude < 1e-8f ? fwd : h.normalized;
+                    Vector3 fallback = Mathf.Sign(dotUp == 0f ? 1f : dotUp) * h;
                     Vector3 blended = up * w + fallback * (1f - w);
                     up = blended.sqrMagnitude < 1e-8f ? fallback : blended;
                 }
