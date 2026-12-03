@@ -10,7 +10,6 @@ var cam = GameObject.Find("Main Camera");
 Vector3 trayOld = tray.transform.position;                       // (-1.1,0,0)
 var tableR = tableSrc.GetComponentsInChildren<Renderer>(true);
 Bounds tb = tableR[0].bounds; foreach (var r in tableR) tb.Encapsulate(r.bounds);
-Vector3 offset = trayOld - tb.center; offset.y = 0f;             // table centre -> tray centre (horizontal)
 
 // 1. root
 var area = new GameObject("PlayArea");
@@ -25,7 +24,7 @@ var kids = new System.Collections.Generic.List<Transform>();
 foreach (Transform c in table.transform) kids.Add(c);
 foreach (var c in kids) if (c.GetComponentsInChildren<Renderer>(true).Length == 0) UnityEngine.Object.DestroyImmediate(c.gameObject);
 
-// 3. place table so tray centre sits at table centre; keep world y/rotation/scale
+// 3. place table so its bounds centre sits on the PlayArea origin (= tray centre); keep world y/rotation/scale
 Vector3 p = tableSrc.position;
 // table bounds centre goes to the tray centre (= PlayArea origin); bounds centre-to-pivot offset is kept
 table.transform.position = new Vector3(area.transform.position.x + (p.x - tb.center.x), p.y, area.transform.position.z + (p.z - tb.center.z));

@@ -24,6 +24,10 @@ for (int t = 0; t < idx.Length / 3; t++)
     if (frame) { removed++; continue; }
     kept.Add(idx[t * 3]); kept.Add(idx[t * 3 + 1]); kept.Add(idx[t * 3 + 2]);
 }
+if (removed != 48) return "unexpected removed triangle count: " + removed + " (expected 48) — source mesh changed?";
+var area = GameObject.Find("PlayArea");
+var tableT = area == null ? null : area.transform.Find("PlayTable");
+if (tableT == null) return "PlayArea/PlayTable not found — run build_play_area.cs first";
 copy.SetTriangles(kept, 2);
 copy.RecalculateBounds();
 var existing = AssetDatabase.LoadAssetAtPath<Mesh>(dst);
@@ -31,9 +35,10 @@ Mesh result;
 if (existing == null) { AssetDatabase.CreateAsset(copy, dst); result = copy; }
 else { EditorUtility.CopySerialized(copy, existing); EditorUtility.SetDirty(existing); result = existing; UnityEngine.Object.DestroyImmediate(copy); }
 AssetDatabase.SaveAssets();
-var table = GameObject.Find("PlayArea").transform.Find("PlayTable").GetComponent<MeshFilter>();
+var table = tableT.GetComponent<MeshFilter>();
 table.sharedMesh = result;
 EditorUtility.SetDirty(table);
-UnityEngine.SceneManagement.SceneManager.GetActiveScene();
-UnityEditor.SceneManagement.EditorSceneManager.SaveOpenScenes();
+var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
+UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene);
 return "removed=" + removed + " sub2 " + (idx.Length / 3) + "->" + (kept.Count / 3) + " subs=" + result.subMeshCount + " bounds=" + result.bounds + " PlayTable=" + table.sharedMesh.name;
