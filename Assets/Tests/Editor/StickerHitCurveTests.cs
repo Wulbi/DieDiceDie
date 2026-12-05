@@ -103,8 +103,6 @@ public class StickerHitCurveTests
         Directory.CreateDirectory(Path.GetDirectoryName(path));
         var sw = new StringWriter();
         StickerHitCurve.WriteThesisCsv(sw, Trials, Seed);
-        File.WriteAllText(path, sw.ToString().Replace("
-", "
-"), new System.Text.UTF8Encoding(false));
+        File.WriteAllText(path, sw.ToString(), new System.Text.UTF8Encoding(false));
     }
 }
