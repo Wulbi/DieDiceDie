@@ -74,6 +74,9 @@ namespace DieDiceDie.Stickers
 
         internal int RejectionCount(StickerId id) => _rejections.TryGetValue(id, out int n) ? n : 0;
 
+        /// <summary>Starts the pity counter at a given value (Monte Carlo curves). Clamped to 0 or more.</summary>
+        internal void SetPity(int pity) => PityCount = Math.Max(0, pity);
+
         internal void SetStripForTest(StickerPrint print)
         {
             _current = print;
