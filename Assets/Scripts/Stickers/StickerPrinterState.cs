@@ -62,8 +62,10 @@ namespace DieDiceDie.Stickers
         public int FreeReprintsLeft => _freeLeft;
         public int PaidReprintsThisVisit { get; private set; }
 
+        /// <summary>Cost of the next reprint (0 while free reprints remain). Only meaningful while VisitOpen.</summary>
         public int NextReprintCost => _freeLeft > 0 ? 0 : _t.reprintBaseCost + _t.reprintCostStep * PaidReprintsThisVisit;
 
+        /// <summary>Raised once per print when resolved. Subscribers must not throw: TryReprint raises it before mutating state, so an exception would leave the reprint half-applied.</summary>
         public event Action<StickerPrintOutcome> PrintResolved;
 
         public bool CanReprint(int credits) => CanReprintNow() && NextReprintCost <= credits;

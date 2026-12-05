@@ -250,8 +250,12 @@ public class StickerPrinterStateTests
         Assert.AreEqual(0, events[0].VisitPrintIndex);
         Assert.AreEqual(1, events[1].VisitPrintIndex);
         Assert.IsFalse(events[1].Paid);
+        var pickedId = s.Strip[1];
         s.TryPick(1, out _);
         Assert.AreEqual(3, events.Count);
+        Assert.AreEqual(p.TierOf(pickedId), events[2].PickedTier);
+        Assert.AreEqual(StickerTier.Off, events[0].PickedTier);
+        Assert.AreEqual(StickerTier.Off, events[1].PickedTier);
         Assert.AreEqual(1, events[2].PickedIndex);
         Assert.AreEqual(2, events[2].VisitPrintIndex);
         Assert.IsTrue(events[2].Paid);
@@ -269,5 +273,70 @@ public class StickerPrinterStateTests
         Assert.AreEqual(-1, events[1].PickedIndex);
         s.EndVisit();
         Assert.AreEqual(2, events.Count);
+    }
+
+    [Test]
+    public void RejectionsReachDraw_ReplayMatches()
+    {
+        var p = StickerTestProfiles.PencilTwoSlots();
+        var r = new Random(4);
+        var s = NewState();
+        var prints = new List<StickerPrint>();
+        s.PrintResolved += e => prints.Add(e.Print);
+        s.BeginVisit(0);
+        s.EnsureFirstPrint(p, r);
+        var firstShown = new List<StickerId>(s.Strip);
+        s.TryReprint(p, 100, r, out _);
+        s.EndVisit(); // resolves the second print
+        Assert.AreEqual(2, prints.Count);
+
+        var replay = new Random(4);
+        var first = StickerOfferDrawer.Draw(p, 0, new Dictionary<StickerId, int>(), Default, replay);
+        CollectionAssert.AreEqual(firstShown, new List<StickerId>(first.Shown));
+        var rej = new Dictionary<StickerId, int>();
+        foreach (var id in firstShown) rej[id] = 1;
+        var second = StickerOfferDrawer.Draw(p, 1, rej, Default, replay);
+        CollectionAssert.AreEqual(new List<StickerId>(second.Shown), new List<StickerId>(prints[1].Shown));
+        CollectionAssert.AreEqual(second.FinalProbs, prints[1].FinalProbs);
+
+        // Next visit: no rejections, pity carried over.
+        s.BeginVisit(0);
+        s.EnsureFirstPrint(p, r);
+        var next = StickerOfferDrawer.Draw(p, 1, new Dictionary<StickerId, int>(), Default, replay);
+        CollectionAssert.AreEqual(new List<StickerId>(next.Shown), new List<StickerId>(s.Strip));
+    }
+
+    [Test]
+    public void BeginVisit_WhileOpenUnpicked_ResolvesOnceAndClearsRejections()
+    {
+        var p = StickerTestProfiles.PencilTwoSlots();
+        var r = new Random(14);
+        var s = NewState();
+        var events = new List<StickerPrintOutcome>();
+        s.PrintResolved += e => events.Add(e);
+        s.BeginVisit(0);
+        s.EnsureFirstPrint(p, r);
+        s.TryReprint(p, 100, r, out _);
+        events.Clear();
+        s.BeginVisit(0);
+        Assert.AreEqual(1, events.Count);
+        Assert.AreEqual(-1, events[0].PickedIndex);
+        Assert.IsTrue(s.VisitOpen);
+        Assert.IsFalse(s.HasStrip);
+        foreach (var id in StickerCatalog.All) Assert.AreEqual(0, s.RejectionCount(id));
+    }
+
+    [Test]
+    public void ResetRun_WithOpenUnpickedStrip_ResolvesOnceAndClearsPity()
+    {
+        var p = StickerTestProfiles.PencilTwoSlots();
+        var s = StateWithPity2(p, new Random(15));
+        var events = new List<StickerPrintOutcome>();
+        s.PrintResolved += e => events.Add(e);
+        s.ResetRun();
+        Assert.AreEqual(1, events.Count);
+        Assert.AreEqual(-1, events[0].PickedIndex);
+        Assert.AreEqual(0, s.PityCount);
+        Assert.IsFalse(s.VisitOpen);
     }
 }
