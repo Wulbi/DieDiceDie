@@ -3,7 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using DieDiceDie;
-using DieDiceDie.Charms;
+using DieDiceDie.Stickers;
 using DieDiceDie.Dice;
 using DieDiceDie.Dialogue;
 using DieDiceDie.Growth;
@@ -74,7 +74,7 @@ public class GameManager : MonoBehaviour
     [FormerlySerializedAs("dice")]
     [SerializeField] Die[] templateDice;
     [SerializeField] DiceTray diceTray;
-    [SerializeField] CategoryCharmManager categoryCharms;
+    [SerializeField] StickerBoard categoryCharms;
     [SerializeField] GameMasterScoreProfile gameMasterScoreProfile;
     [SerializeField, Min(1)] int duelsPerRun = RunProgress.DefaultDuelCount;
     [SerializeField] int startingRerolls = 3;
@@ -108,7 +108,7 @@ public class GameManager : MonoBehaviour
     public Die[] TemplateDice => templateDice;
     public int TemplateDieCount => templateDice != null ? templateDice.Length : 0;
     public DiceTray Tray => diceTray;
-    public CategoryCharmManager CategoryCharms => categoryCharms;
+    public StickerBoard CategoryCharms => categoryCharms;
     public RunGrowthState Growth { get; } = new();
     RunProgress _run;
     public int CurrentDuel { get; private set; }
@@ -162,7 +162,7 @@ public class GameManager : MonoBehaviour
             diceTray = FindAnyObjectByType<DiceTray>();
 
         if (categoryCharms == null)
-            categoryCharms = FindAnyObjectByType<CategoryCharmManager>();
+            categoryCharms = FindAnyObjectByType<StickerBoard>();
 
         _scoreEvaluator = new YachtScoreEvaluator(GetCategoryModifiers);
         _run = new RunProgress(duelsPerRun);
