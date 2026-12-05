@@ -68,5 +68,6 @@ public class StickerCatalogTests
         Assert.AreEqual("Ones ×4", StickerText.Describe(StickerId.Mult(YachtPointEnum.ONES), t));
         Assert.AreEqual("Fives ×1.6", StickerText.Describe(StickerId.Mult(YachtPointEnum.FIVES), t));
         Assert.AreEqual("크레딧 획득 +25%", StickerText.Describe(StickerId.Common(StickerEffect.CreditGain), t));
+        Assert.AreEqual("상점 무료 다시 뽑기 +1", StickerText.Describe(StickerId.Common(StickerEffect.ShopFreeReprint), t));
     }
 }

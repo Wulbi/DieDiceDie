@@ -249,7 +249,7 @@ public class GameManager : MonoBehaviour
     /// <summary>Opens the sticker printer for this shop visit; the first open prints the strip, later opens show the same strip.</summary>
     public bool TryOpenStickerPrinter()
     {
-        if (!_stickerPrinter.VisitOpen)
+        if (!CanUseShop || !_stickerPrinter.VisitOpen)
             return false;
 
         if (_stickerPrinter.EnsureFirstPrint(CurrentStickerProfile(), _stickerRandom))

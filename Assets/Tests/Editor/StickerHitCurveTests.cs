@@ -94,4 +94,17 @@ public class StickerHitCurveTests
         Assert.That(ks.Count, Is.EqualTo(45));
         foreach (var kv in ks) Assert.That(kv.Value.Count, Is.EqualTo(10), kv.Key);
     }
+
+    [Test, Explicit("Regenerates docs/thesis/data/sticker_hit_curves.csv (20000 trials, seed 12345).")]
+    public void RegenerateThesisCsv()
+    {
+        string root = Directory.GetParent(UnityEngine.Application.dataPath).FullName;
+        string path = Path.Combine(root, "docs", "thesis", "data", "sticker_hit_curves.csv");
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
+        var sw = new StringWriter();
+        StickerHitCurve.WriteThesisCsv(sw, Trials, Seed);
+        File.WriteAllText(path, sw.ToString().Replace("
+", "
+"), new System.Text.UTF8Encoding(false));
+    }
 }

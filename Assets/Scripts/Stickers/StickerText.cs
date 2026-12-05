@@ -14,7 +14,7 @@ namespace DieDiceDie.Stickers
                 case StickerEffect.CategoryMult:
                     return YachtScoreRules.GetDisplayName(id.Category) + " ×" + t.MultiplierFor(id.Category).ToString("0.##", inv);
                 case StickerEffect.ShopFreeReprint:
-                    return "상점 무료 다시 뽑기 +" + t.freeReprintsPerVisit.ToString(inv);
+                    return "상점 무료 다시 뽑기 +1";
                 case StickerEffect.CreditGain:
                     return "크레딧 획득 +" + t.creditGainPercent.ToString(inv) + "%";
                 case StickerEffect.DiceReroll:
