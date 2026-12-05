@@ -29,6 +29,9 @@ namespace DieDiceDie.Stickers
         public int strengthPerSlot = 1;
         public int strengthPerPencilSlot = 2;
 
+        /// <summary>Independent copy (all fields are value types).</summary>
+        public StickerTuning Clone() => (StickerTuning)MemberwiseClone();
+
         public double MultiplierFor(YachtPointEnum c)
         {
             int n = StickerCatalog.NumberFace(c);

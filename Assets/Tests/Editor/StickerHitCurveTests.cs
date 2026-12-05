@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using DieDiceDie.Stickers;
 using NUnit.Framework;
@@ -63,5 +64,34 @@ public class StickerHitCurveTests
         StickerHitCurve.WriteCsv(sw, new[] { ("card", "all", 2, new[] { 0.5, 0.25 }) });
         Assert.That(sw.ToString(), Is.EqualTo(
             "scorecard,condition,start_pity,k,hit_rate\ncard,all,2,1,0.5000\ncard,all,2,2,0.2500\n"));
+    }
+
+    [Test]
+    public void FirstPrint_SharesRandomStreamsAcrossConditions()
+    {
+        double none = Curve(StickerModules.None, 0)[0];
+        Assert.That(Curve(StickerModules.Pity, 0)[0], Is.EqualTo(none));
+        Assert.That(Curve(StickerModules.Reject, 0)[0], Is.EqualTo(none));
+        Assert.That(Curve(StickerModules.All, 0)[0], Is.EqualTo(Curve(StickerModules.Strategy, 0)[0]));
+    }
+
+    [Test]
+    public void WriteThesisCsv_Smoke_HasAllKeysAndRows()
+    {
+        var sw = new StringWriter();
+        StickerHitCurve.WriteThesisCsv(sw, 10, Seed);
+        var lines = sw.ToString().Split(new[] { '\n' }, System.StringSplitOptions.RemoveEmptyEntries);
+        Assert.That(lines.Length, Is.EqualTo(451));
+        Assert.That(lines[0], Is.EqualTo(StickerHitCurve.CsvHeader));
+        var ks = new Dictionary<string, HashSet<int>>();
+        for (int i = 1; i < lines.Length; i++)
+        {
+            var f = lines[i].Split(',');
+            string key = f[0] + "|" + f[1] + "|" + f[2];
+            if (!ks.ContainsKey(key)) ks[key] = new HashSet<int>();
+            ks[key].Add(int.Parse(f[3]));
+        }
+        Assert.That(ks.Count, Is.EqualTo(45));
+        foreach (var kv in ks) Assert.That(kv.Value.Count, Is.EqualTo(10), kv.Key);
     }
 }

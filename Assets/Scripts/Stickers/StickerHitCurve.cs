@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using GameLogic.Enum;
-using UnityEngine;
 
 namespace DieDiceDie.Stickers
 {
@@ -23,10 +22,11 @@ namespace DieDiceDie.Stickers
             if (maxPrints < 1) throw new ArgumentOutOfRangeException(nameof(maxPrints));
             if (trials < 1) throw new ArgumentOutOfRangeException(nameof(trials));
 
-            var rng = new System.Random(seed);
             var firstHitAt = new int[maxPrints + 1]; // index = 1-based print of first hit
             for (int trial = 0; trial < trials; trial++)
             {
+                // Per-trial stream from (seed, trial): trial n starts identically in every condition.
+                var rng = new System.Random(unchecked(seed * (int)0x9E3779B1 + trial * 0x5851F42D));
                 var state = new StickerPrinterState(t);
                 state.SetPity(startPity);
                 state.BeginVisit(0);
@@ -106,12 +106,10 @@ namespace DieDiceDie.Stickers
                     var profile = StrategyProfile.Evaluate(current, original, tuning);
                     foreach (int pity in StartPities)
                         rows.Add((card.label, tuning.ConditionName, pity,
-                            Compute(profile, pity, Copy(tuning), 10, trials, seed)));
+                            Compute(profile, pity, tuning.Clone(), 10, trials, seed)));
                 }
             }
             WriteCsv(w, rows);
         }
-
-        static StickerTuning Copy(StickerTuning t) => JsonUtility.FromJson<StickerTuning>(JsonUtility.ToJson(t));
     }
 }
