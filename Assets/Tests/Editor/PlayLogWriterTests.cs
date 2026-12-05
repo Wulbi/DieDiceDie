@@ -143,6 +143,54 @@ namespace DieDiceDie.Tests
             finally { File.Delete(file); }
         }
 
+        static StickerPrintLogEntry StickerEntry(bool paid, string picked, string tier) =>
+            new StickerPrintLogEntry(42, "uniform", 2, 1, paid, 6, 1, "FOURKIND:2;ONES:1",
+                new[] { "FOURKIND.flat", "ONES.mult", "common.credit_gain" },
+                new[] { 0.5, 0.3, 0.2 }, new[] { 0.6, 0.25, 0.15 },
+                0.5, 0.6, 0.3, 0.25, new[] { "pity", "guarantee" }, picked, tier);
+
+        [Test]
+        public void WriteStickerPrint_WritesHeaderAndRow()
+        {
+            var stickers = new StringWriter();
+            using var writer = new PlayLogWriter(new StringWriter(), new StringWriter(),
+                new StringWriter(), new StringWriter(), stickers);
+            writer.WriteStickerPrint(StickerEntry(true, "", ""));
+            string[] lines = Lines(stickers);
+            Assert.AreEqual("run_seed,condition,duel,visit_print_index,cost_type,cost,pity_before,strategy_scores,shown,base_probs,final_probs,top_prob_base,top_prob_final,strategy_prob_base,strategy_prob_final,modules,picked,picked_tier", lines[0]);
+            string[] cols = lines[1].Split(',');
+            Assert.AreEqual(18, cols.Length);
+            Assert.AreEqual("credit", cols[4]);
+            Assert.AreEqual("6", cols[5]);
+            Assert.AreEqual("FOURKIND.flat;ONES.mult;common.credit_gain", cols[8]);
+            Assert.AreEqual("0.5000;0.3000;0.2000", cols[9]);
+            Assert.AreEqual("0.5000", cols[11]);
+            Assert.AreEqual("pity;guarantee", cols[15]);
+            Assert.AreEqual("", cols[16]);
+            Assert.AreEqual("", cols[17]);
+        }
+
+        [Test]
+        public void WriteStickerPrint_FreePickedRow()
+        {
+            var stickers = new StringWriter();
+            using var writer = new PlayLogWriter(new StringWriter(), new StringWriter(),
+                new StringWriter(), new StringWriter(), stickers);
+            writer.WriteStickerPrint(StickerEntry(false, "ONES.mult", "weaker"));
+            string[] cols = Lines(stickers)[1].Split(',');
+            Assert.AreEqual("free", cols[4]);
+            Assert.AreEqual("ONES.mult", cols[16]);
+            Assert.AreEqual("weaker", cols[17]);
+        }
+
+        [Test]
+        public void NoStickerWriter_IgnoresStickerRows()
+        {
+            using var writer = Create();
+            Assert.DoesNotThrow(() => writer.WriteStickerPrint(StickerEntry(false, "", "")));
+            Assert.IsTrue(writer.Enabled);
+        }
+
         [Test]
         public void WriteAfterDispose_IsNoOp()
         {
