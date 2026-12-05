@@ -19,25 +19,28 @@ namespace DieDiceDie.Stickers
                 * RejectMultiplier(rejections, t);
         }
 
+        // float tuning fields go through decimal so 0.6f is exactly 0.6 (no float widening noise).
+        static double D(float v) => (double)(decimal)v;
+
         static double StrategyMultiplier(StickerId id, StrategyProfile profile, StickerTuning t)
         {
             if ((t.modules & StickerModules.Strategy) == 0 || !profile.HasStrategy || id.IsCommon) return 1.0;
             int s = profile.Strength(id.Category);
             if (s <= 0) return 1.0;
-            return 1.0 + t.strategyAlpha * s / profile.MaxStrength;
+            return 1.0 + D(t.strategyAlpha) * s / profile.MaxStrength;
         }
 
         static double PityMultiplier(StickerId id, StrategyProfile profile, int pity, StickerTuning t)
         {
             if ((t.modules & StickerModules.Pity) == 0 || !profile.HasStrategy
                 || profile.TierOf(id) != StickerTier.Top) return 1.0;
-            return Math.Min(1.0 + t.pityStep * pity, t.pityMax);
+            return Math.Min(1.0 + D(t.pityStep) * pity, D(t.pityMax));
         }
 
         static double RejectMultiplier(int rejections, StickerTuning t)
         {
             if ((t.modules & StickerModules.Reject) == 0 || rejections <= 0) return 1.0;
-            return Math.Max(Math.Pow(t.rejectFactor, rejections), t.rejectFloor);
+            return Math.Max(Math.Pow(D(t.rejectFactor), rejections), D(t.rejectFloor));
         }
 
         public static StickerPrint Draw(StrategyProfile profile, int pity,
@@ -75,7 +78,7 @@ namespace DieDiceDie.Stickers
                 if (tier == StickerTier.Top || tier == StickerTier.Weaker) { strategyBase += baseP; strategyFinal += pf; }
             }
 
-            bool guarantee = t.pityGuaranteeAfter > 0 && profile.HasStrategy && pity >= t.pityGuaranteeAfter;
+            bool guarantee = (t.modules & StickerModules.Pity) != 0 && t.pityGuaranteeAfter > 0 && profile.HasStrategy && pity >= t.pityGuaranteeAfter;
 
             var poolIdx = new List<int>(n);
             for (int i = 0; i < n; i++) poolIdx.Add(i);
@@ -105,6 +108,7 @@ namespace DieDiceDie.Stickers
             var modules = new List<string>(3);
             if (strategyChanged) modules.Add("strategy");
             if (pityChanged) modules.Add("pity");
+            if (guarantee) modules.Add("guarantee");
             if (rejectChanged) modules.Add("reject");
 
             return new StickerPrint(shown, baseProbs, finalProbs, topBase, topFinal,

@@ -16,9 +16,8 @@ public class StickerOfferDrawerTests
         Assert.AreEqual(15.0, StickerOfferDrawer.WeightOf(StickerId.Mult(YachtPointEnum.SIXES), p, 1, 0, Default), 1e-9);
         Assert.AreEqual(10.0, StickerOfferDrawer.WeightOf(StickerId.Flat(YachtPointEnum.CHOICE), p, 1, 0, Default), 1e-9);
         Assert.AreEqual(10.0, StickerOfferDrawer.WeightOf(StickerId.Common(StickerEffect.CreditGain), p, 1, 0, Default), 1e-9);
-        // rejectFactor is a float field (0.6f), so the reject results differ from 6 by ~2e-7
-        Assert.AreEqual(6.0, StickerOfferDrawer.WeightOf(StickerId.Flat(YachtPointEnum.CHOICE), p, 1, 1, Default), 1e-5);
-        Assert.AreEqual(2.0, StickerOfferDrawer.WeightOf(StickerId.Flat(YachtPointEnum.CHOICE), p, 1, 5, Default), 1e-5);
+        Assert.AreEqual(6.0, StickerOfferDrawer.WeightOf(StickerId.Flat(YachtPointEnum.CHOICE), p, 1, 1, Default), 1e-9);
+        Assert.AreEqual(2.0, StickerOfferDrawer.WeightOf(StickerId.Flat(YachtPointEnum.CHOICE), p, 1, 5, Default), 1e-9);
     }
 
     [Test]
@@ -85,12 +84,16 @@ public class StickerOfferDrawerTests
         var p = StickerTestProfiles.PencilTwoSlots();
         var t = new StickerTuning { pityGuaranteeAfter = 2 };
         var rng = new Random(99);
+        bool nonTopLater = false;
         for (int i = 0; i < 1000; i++)
         {
             var print = StickerOfferDrawer.Draw(p, 2, null, t, rng);
             Assert.AreEqual(StickerTier.Top, p.TierOf(print.Shown[0]));
             Assert.AreEqual(3, new HashSet<StickerId>(print.Shown).Count);
+            CollectionAssert.Contains(new List<string>(print.Modules), "guarantee");
+            if (p.TierOf(print.Shown[1]) != StickerTier.Top || p.TierOf(print.Shown[2]) != StickerTier.Top) nonTopLater = true;
         }
+        Assert.IsTrue(nonTopLater, "cards 2 and 3 should come from the full pool");
     }
 
     [Test]
@@ -121,5 +124,38 @@ public class StickerOfferDrawerTests
             Assert.AreEqual(w / total, print.FinalProbs[i], 1e-9);
         }
         Assert.Greater(print.TopProbFinal, print.TopProbBase);
+    }
+
+    [Test]
+    public void Guarantee_RequiresPityModule()
+    {
+        var p = StickerTestProfiles.PencilTwoSlots();
+        var t = new StickerTuning { modules = StickerModules.Strategy, pityGuaranteeAfter = 2 };
+        var rng = new Random(99);
+        bool nonTopFirst = false;
+        for (int i = 0; i < 200; i++)
+        {
+            var print = StickerOfferDrawer.Draw(p, 2, null, t, rng);
+            CollectionAssert.DoesNotContain(new List<string>(print.Modules), "guarantee");
+            if (p.TierOf(print.Shown[0]) != StickerTier.Top) nonTopFirst = true;
+        }
+        Assert.IsTrue(nonTopFirst, "without Pity the first card is not forced Top");
+    }
+
+    [Test]
+    public void Draw_WeightedFirstCard_MatchesTopProbFinal()
+    {
+        var p = StickerTestProfiles.PencilTwoSlots();
+        var rng = new Random(2024);
+        const int n = 28000;
+        int top = 0;
+        double reported = 0;
+        for (int i = 0; i < n; i++)
+        {
+            var print = StickerOfferDrawer.Draw(p, 1, null, Default, rng);
+            reported = print.TopProbFinal;
+            if (p.TierOf(print.Shown[0]) == StickerTier.Top) top++;
+        }
+        Assert.AreEqual(reported, (double)top / n, 0.01);
     }
 }
