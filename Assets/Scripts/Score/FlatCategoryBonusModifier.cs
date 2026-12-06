@@ -24,7 +24,7 @@ namespace DieDiceDie.Score
 
         public void Apply(YachtPointEnum category, ref ScoreEvaluation evaluation)
         {
-            if (!evaluation.IsValid)
+            if (!evaluation.IsValid || evaluation.BaseScore <= 0)
                 return;
 
             evaluation.CategoryScore += _bonus;

@@ -26,6 +26,16 @@ namespace DieDiceDie.Growth
             Changed?.Invoke();
         }
 
+        public bool TrySpendCredits(int amount)
+        {
+            if (amount < 0 || amount > Credits)
+                return false;
+
+            Credits -= amount;
+            Changed?.Invoke();
+            return true;
+        }
+
         public bool TryBuyScorePerk()
         {
             if (!CanBuyScorePerk)

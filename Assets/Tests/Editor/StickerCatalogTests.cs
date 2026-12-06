@@ -1,0 +1,73 @@
+using System.Collections.Generic;
+using DieDiceDie.Stickers;
+using GameLogic.Enum;
+using NUnit.Framework;
+
+public class StickerCatalogTests
+{
+    [Test]
+    public void Catalog_Has28UniqueStickers()
+    {
+        Assert.AreEqual(28, StickerCatalog.All.Count);
+        var keys = new HashSet<string>();
+        int common = 0;
+        foreach (var id in StickerCatalog.All)
+        {
+            Assert.IsTrue(keys.Add(id.Key), "duplicate key " + id.Key);
+            if (id.IsCommon) common++;
+        }
+        Assert.AreEqual(4, common);
+        Assert.AreEqual("ONES.flat", StickerCatalog.All[0].Key);
+        Assert.AreEqual("ONES.mult", StickerCatalog.All[1].Key);
+        Assert.AreEqual("common.free_reprint", StickerCatalog.All[24].Key);
+        Assert.AreEqual("common.all_flat", StickerCatalog.All[27].Key);
+    }
+
+    [Test]
+    public void NumberMultipliers_MatchSpec()
+    {
+        var t = new StickerTuning();
+        Assert.AreEqual(4.0, t.MultiplierFor(YachtPointEnum.ONES), 1e-9);
+        Assert.AreEqual(2.5, t.MultiplierFor(YachtPointEnum.TWOS), 1e-9);
+        Assert.AreEqual(2.0, t.MultiplierFor(YachtPointEnum.THREES), 1e-9);
+        Assert.AreEqual(1.75, t.MultiplierFor(YachtPointEnum.FOURS), 1e-9);
+        Assert.AreEqual(1.6, t.MultiplierFor(YachtPointEnum.FIVES), 1e-9);
+        Assert.AreEqual(1.5, t.MultiplierFor(YachtPointEnum.SIXES), 1e-9);
+    }
+
+    [Test]
+    public void SpecialMultiplier_Is1Point5()
+    {
+        var t = new StickerTuning();
+        foreach (var c in new[]
+                 {
+                     YachtPointEnum.CHOICE, YachtPointEnum.FOURKIND, YachtPointEnum.FULLHOUSE,
+                     YachtPointEnum.SSTRAIGHT, YachtPointEnum.LSTRAIGHT, YachtPointEnum.YACHT
+                 })
+            Assert.AreEqual(1.5, t.MultiplierFor(c), 1e-9, c.ToString());
+    }
+
+    [Test]
+    public void ConditionNames()
+    {
+        var t = new StickerTuning();
+        t.modules = StickerModules.None; Assert.AreEqual("none", t.ConditionName);
+        t.modules = StickerModules.Strategy; Assert.AreEqual("strategy", t.ConditionName);
+        t.modules = StickerModules.Pity; Assert.AreEqual("pity", t.ConditionName);
+        t.modules = StickerModules.Reject; Assert.AreEqual("reject", t.ConditionName);
+        t.modules = StickerModules.All; Assert.AreEqual("all", t.ConditionName);
+        t.modules = StickerModules.Strategy | StickerModules.Pity;
+        Assert.AreEqual("strategy+pity", t.ConditionName);
+    }
+
+    [Test]
+    public void Describe_Examples()
+    {
+        var t = new StickerTuning();
+        Assert.AreEqual("4 of a Kind +5", StickerText.Describe(StickerId.Flat(YachtPointEnum.FOURKIND), t));
+        Assert.AreEqual("Ones ×4", StickerText.Describe(StickerId.Mult(YachtPointEnum.ONES), t));
+        Assert.AreEqual("Fives ×1.6", StickerText.Describe(StickerId.Mult(YachtPointEnum.FIVES), t));
+        Assert.AreEqual("크레딧 획득 +25%", StickerText.Describe(StickerId.Common(StickerEffect.CreditGain), t));
+        Assert.AreEqual("상점 무료 다시 뽑기 +1", StickerText.Describe(StickerId.Common(StickerEffect.ShopFreeReprint), t));
+    }
+}

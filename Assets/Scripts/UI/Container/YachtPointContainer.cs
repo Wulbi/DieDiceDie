@@ -30,8 +30,8 @@ namespace DieDiceDie
                 GameManager.Instance.TopValuesChanged += RefreshDisplay;
                 GameManager.Instance.CategoryScoresChanged += RefreshDisplay;
 
-                if (GameManager.Instance.CategoryCharms != null)
-                    GameManager.Instance.CategoryCharms.ModifiersChanged += RefreshDisplay;
+                if (GameManager.Instance.Stickers != null)
+                    GameManager.Instance.Stickers.ModifiersChanged += RefreshDisplay;
             }
 
             if (pointButton != null)
@@ -51,8 +51,8 @@ namespace DieDiceDie
             GameManager.Instance.TopValuesChanged -= RefreshDisplay;
             GameManager.Instance.CategoryScoresChanged -= RefreshDisplay;
 
-            if (GameManager.Instance.CategoryCharms != null)
-                GameManager.Instance.CategoryCharms.ModifiersChanged -= RefreshDisplay;
+            if (GameManager.Instance.Stickers != null)
+                GameManager.Instance.Stickers.ModifiersChanged -= RefreshDisplay;
         }
 
         void CommitScore()

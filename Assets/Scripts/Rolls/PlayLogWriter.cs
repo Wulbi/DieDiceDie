@@ -15,9 +15,11 @@ namespace DieDiceDie.Rolls
         const string DuelsHeader = "run_seed,condition,duel,attempt,band,target_score,player_total,opponent_total,outcome";
         const string RunsHeader = "run_seed,condition,reached_duel,cleared,total_game_point,end_reason";
 
+        const string StickersHeader = "run_seed,condition,duel,visit_print_index,cost_type,cost,pity_before,strategy_scores,shown,base_probs,final_probs,top_prob_base,top_prob_final,strategy_prob_base,strategy_prob_final,modules,picked,picked_tier";
+
         static readonly char[] QuoteTriggers = { ',', '"', '\n', '\r' };
 
-        TextWriter _rolls, _turns, _duels, _runs;
+        TextWriter _rolls, _turns, _duels, _runs, _stickers;
         bool _warned;
         bool _disposed;
 
@@ -32,6 +34,7 @@ namespace DieDiceDie.Rolls
                 _turns = OpenFile(directory, "turns.csv");
                 _duels = OpenFile(directory, "duels.csv");
                 _runs = OpenFile(directory, "runs.csv");
+                _stickers = OpenFile(directory, "stickers.csv");
                 Enabled = true;
                 WriteHeaders();
             }
@@ -42,12 +45,14 @@ namespace DieDiceDie.Rolls
             }
         }
 
-        public PlayLogWriter(TextWriter rolls, TextWriter turns, TextWriter duels, TextWriter runs)
+        public PlayLogWriter(TextWriter rolls, TextWriter turns, TextWriter duels, TextWriter runs,
+            TextWriter stickers = null)
         {
             _rolls = rolls;
             _turns = turns;
             _duels = duels;
             _runs = runs;
+            _stickers = stickers;
             Enabled = true;
             try { WriteHeaders(); }
             catch (Exception e) { Fail(e); }
@@ -62,6 +67,7 @@ namespace DieDiceDie.Rolls
             WriteLine(_turns, TurnsHeader);
             WriteLine(_duels, DuelsHeader);
             WriteLine(_runs, RunsHeader);
+            if (_stickers != null) WriteLine(_stickers, StickersHeader);
         }
 
         /// <summary>
@@ -134,6 +140,22 @@ namespace DieDiceDie.Rolls
             catch (Exception ex) { Fail(ex); }
         }
 
+        public void WriteStickerPrint(StickerPrintLogEntry e)
+        {
+            if (!Enabled || _stickers == null) return;
+            try
+            {
+                WriteLine(_stickers, string.Join(",", Num(e.RunSeed), Text(e.Condition), Num(e.Duel),
+                    Num(e.VisitPrintIndex), e.Paid ? "credit" : "free", Num(e.Cost), Num(e.PityBefore),
+                    Text(e.StrategyScores), Text(JoinStrings(e.ShownKeys)),
+                    Text(JoinProbs(e.BaseProbs)), Text(JoinProbs(e.FinalProbs)),
+                    Prob(e.TopProbBase), Prob(e.TopProbFinal),
+                    Prob(e.StrategyProbBase), Prob(e.StrategyProbFinal),
+                    Text(JoinStrings(e.Modules)), Text(e.PickedKey), Text(e.PickedTier)));
+            }
+            catch (Exception ex) { Fail(ex); }
+        }
+
         public void Dispose()
         {
             if (_disposed) return;
@@ -144,12 +166,12 @@ namespace DieDiceDie.Rolls
 
         void CloseAll()
         {
-            foreach (TextWriter w in new[] { _rolls, _turns, _duels, _runs })
+            foreach (TextWriter w in new[] { _rolls, _turns, _duels, _runs, _stickers })
             {
                 try { w?.Dispose(); }
                 catch { /* closing must not throw */ }
             }
-            _rolls = _turns = _duels = _runs = null;
+            _rolls = _turns = _duels = _runs = _stickers = null;
         }
 
         void Fail(Exception e)
@@ -177,12 +199,16 @@ namespace DieDiceDie.Rolls
             return string.Join(";", parts);
         }
 
+        static string JoinStrings(string[] values) =>
+            values == null ? string.Empty : string.Join(";", values);
+
+        static string Prob(double value) => value.ToString("0.0000", CultureInfo.InvariantCulture);
+
         static string JoinProbs(double[] values)
         {
             if (values == null) return string.Empty;
             var parts = new string[values.Length];
-            for (int i = 0; i < values.Length; i++)
-                parts[i] = values[i].ToString("0.0000", CultureInfo.InvariantCulture);
+            for (int i = 0; i < values.Length; i++) parts[i] = Prob(values[i]);
             return string.Join(";", parts);
         }
 

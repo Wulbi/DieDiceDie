@@ -3,7 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using DieDiceDie;
-using DieDiceDie.Charms;
+using DieDiceDie.Stickers;
 using DieDiceDie.Dice;
 using DieDiceDie.Dialogue;
 using DieDiceDie.Growth;
@@ -33,6 +33,8 @@ public class GameManager : MonoBehaviour
     System.Random _opponentRollRandom;
     System.Random _playerRollRandom;
     System.Random _shopRandom;
+    System.Random _stickerRandom;
+    StickerPrinterState _stickerPrinter;
     readonly List<YachtPointEnum> _pencilOffers = new();
     readonly RollResolver _rollResolver = RollResolver.Uniform();
     readonly List<Die> _rollingDice = new();
@@ -74,11 +76,11 @@ public class GameManager : MonoBehaviour
     [FormerlySerializedAs("dice")]
     [SerializeField] Die[] templateDice;
     [SerializeField] DiceTray diceTray;
-    [SerializeField] CategoryCharmManager categoryCharms;
+    [SerializeField, FormerlySerializedAs("categoryCharms")] StickerBoard stickerBoard;
+    [SerializeField] StickerTuning stickerTuning = new();
     [SerializeField] GameMasterScoreProfile gameMasterScoreProfile;
     [SerializeField, Min(1)] int duelsPerRun = RunProgress.DefaultDuelCount;
     [SerializeField] int startingRerolls = 3;
-    [SerializeField] int diceShopRerollBonus = 1;
     [SerializeField] CategoryOfferWeight[] pencilOfferWeights = CategoryOfferDrawer.CreateDefaultWeights();
     [SerializeField] int startingTurn = 1;
     [SerializeField] int turnsPerLoop = 6;
@@ -103,12 +105,19 @@ public class GameManager : MonoBehaviour
     int _currentTurn;
     int _totalGamePoint;
     bool _pencilReplacementUsedThisShop;
-    bool _diceShopRerollUpgradeUsedThisShop;
 
     public Die[] TemplateDice => templateDice;
     public int TemplateDieCount => templateDice != null ? templateDice.Length : 0;
     public DiceTray Tray => diceTray;
-    public CategoryCharmManager CategoryCharms => categoryCharms;
+    public StickerBoard Stickers => stickerBoard;
+    public StickerTuning StickerTuning => stickerTuning;
+    /// <summary>The sticker strip printed this shop visit (empty until the printer is opened).</summary>
+    public IReadOnlyList<StickerId> StickerStrip => _stickerPrinter.Strip;
+    public bool StickerPicked => _stickerPrinter.Picked;
+    /// <summary>Cost of the next sticker reprint; 0 while free reprints remain.</summary>
+    public int NextStickerReprintCost => _stickerPrinter.NextReprintCost;
+    public bool CanReprintStickers => CanUseShop && _stickerPrinter.CanReprint(Growth.Credits);
+    public event Action StickerPrinterChanged;
     public RunGrowthState Growth { get; } = new();
     RunProgress _run;
     public int CurrentDuel { get; private set; }
@@ -127,7 +136,6 @@ public class GameManager : MonoBehaviour
     bool CanUseShop => HasStarted && !IsUiPaused
         && Phase == ProgressPhase.Shop && !GameMasterDialogue.IsBlocking;
     public bool CanUsePencilReplacement => CanUseShop && !_pencilReplacementUsedThisShop;
-    public bool CanPurchaseRerollUpgrade => CanUseShop && !_diceShopRerollUpgradeUsedThisShop;
     public bool CanUseRerollToken => CanUsePlayerControls && !_tutorial.Active && _rerollsRemaining == 0
         && Growth.RerollTokenCount > 0 && _topValues.Count > 0 && diceTray != null
         && diceTray.GetFixedDice().Count < _topValues.Count;
@@ -161,8 +169,11 @@ public class GameManager : MonoBehaviour
         if (diceTray == null)
             diceTray = FindAnyObjectByType<DiceTray>();
 
-        if (categoryCharms == null)
-            categoryCharms = FindAnyObjectByType<CategoryCharmManager>();
+        if (stickerBoard == null)
+            stickerBoard = FindAnyObjectByType<StickerBoard>();
+        stickerBoard?.Configure(stickerTuning);
+        _stickerPrinter = new StickerPrinterState(stickerTuning);
+        _stickerPrinter.PrintResolved += WriteStickerPrintLog;
 
         _scoreEvaluator = new YachtScoreEvaluator(GetCategoryModifiers);
         _run = new RunProgress(duelsPerRun);
@@ -171,6 +182,8 @@ public class GameManager : MonoBehaviour
 
     void ResetGameProgress()
     {
+        // Before the seed and duel change, so a still-open visit logs its last print under the old run.
+        _stickerPrinter.ResetRun();
         Phase = ProgressPhase.Playing;
         _totalGamePoint = 0;
         _run.Reset();
@@ -183,10 +196,11 @@ public class GameManager : MonoBehaviour
         _opponentRollRandom = new System.Random(runRandom.Next());
         _playerRollRandom = new System.Random(runRandom.Next());
         _shopRandom = new System.Random(runRandom.Next());
+        _stickerRandom = new System.Random(runRandom.Next());
+        stickerBoard?.Reset();
         _pencilOffers.Clear();
-        _maxRerollsPerTurn = startingRerolls;
+        _maxRerollsPerTurn = ComputeMaxRerolls();
         _pencilReplacementUsedThisShop = false;
-        _diceShopRerollUpgradeUsedThisShop = false;
         InitializeYachtPointTypes();
         ResetTurnState();
     }
@@ -225,18 +239,67 @@ public class GameManager : MonoBehaviour
         return true;
     }
 
-    public bool TryPurchaseRerollUpgrade()
+    int ComputeMaxRerolls() =>
+        startingRerolls + (stickerBoard != null ? stickerBoard.Count(StickerEffect.DiceReroll) : 0);
+
+    StrategyProfile CurrentStickerProfile() =>
+        StrategyProfile.Evaluate(_activeYachtPointTypes,
+            (IReadOnlyList<YachtPointEnum>)yachtPointTypes ?? Array.Empty<YachtPointEnum>(), stickerTuning);
+
+    /// <summary>Opens the sticker printer for this shop visit; the first open prints the strip, later opens show the same strip.</summary>
+    public bool TryOpenStickerPrinter()
     {
-        if (!CanUseShop)
+        if (!CanUseShop || !_stickerPrinter.VisitOpen)
             return false;
 
-        if (_diceShopRerollUpgradeUsedThisShop)
-            return false;
-
-        _maxRerollsPerTurn += diceShopRerollBonus;
-        RefillRerolls();
-        _diceShopRerollUpgradeUsedThisShop = true;
+        if (_stickerPrinter.EnsureFirstPrint(CurrentStickerProfile(), _stickerRandom))
+            StickerPrinterChanged?.Invoke();
         return true;
+    }
+
+    public bool TryReprintStickers()
+    {
+        if (!CanUseShop
+            || !_stickerPrinter.TryReprint(CurrentStickerProfile(), Growth.Credits, _stickerRandom, out int cost))
+            return false;
+
+        if (cost > 0 && !Growth.TrySpendCredits(cost))
+            Debug.LogError($"GameManager: sticker reprint cost {cost} could not be spent from {Growth.Credits} credits.", this);
+        StickerPrinterChanged?.Invoke();
+        return true;
+    }
+
+    public bool TryPickSticker(int index)
+    {
+        if (!CanUseShop || !_stickerPrinter.TryPick(index, out StickerId id))
+            return false;
+
+        stickerBoard?.Apply(id);
+        _maxRerollsPerTurn = ComputeMaxRerolls();
+        RefillRerolls();
+        StickerPrinterChanged?.Invoke();
+        return true;
+    }
+
+    /// <summary>Must not throw: StickerPrinterState raises PrintResolved mid-update.</summary>
+    void WriteStickerPrintLog(StickerPrintOutcome outcome)
+    {
+        try
+        {
+            StickerPrint print = outcome.Print;
+            bool picked = outcome.PickedIndex >= 0 && outcome.PickedIndex < print.Shown.Count;
+            _playLog?.WriteStickerPrint(new StickerPrintLogEntry(RunSeed, stickerTuning.ConditionName, CurrentDuel,
+                outcome.VisitPrintIndex, outcome.Paid, outcome.Cost, outcome.PityBefore, print.Profile.Describe(),
+                print.Shown.Select(id => id.Key).ToArray(), print.BaseProbs, print.FinalProbs,
+                print.TopProbBase, print.TopProbFinal, print.StrategyProbBase, print.StrategyProbFinal,
+                print.Modules?.ToArray() ?? Array.Empty<string>(),
+                picked ? print.Shown[outcome.PickedIndex].Key : string.Empty,
+                picked ? outcome.PickedTier.ToString().ToLowerInvariant() : string.Empty));
+        }
+        catch (Exception e)
+        {
+            Debug.LogException(e, this);
+        }
     }
 
     public Die GetTemplateDie(int dieIndex)
@@ -364,7 +427,7 @@ public class GameManager : MonoBehaviour
 
     IReadOnlyList<ICategoryScoreModifier> GetCategoryModifiers()
     {
-        return categoryCharms != null ? categoryCharms.Modifiers : Array.Empty<ICategoryScoreModifier>();
+        return stickerBoard != null ? stickerBoard.Modifiers : Array.Empty<ICategoryScoreModifier>();
     }
 
     public ScoreResult EvaluateCategoryScore(YachtPointEnum category)
@@ -566,7 +629,9 @@ public class GameManager : MonoBehaviour
         if (outcome == DuelOutcome.Win)
         {
             _totalGamePoint += TotalPoint;
-            Growth.AwardCredits(TotalPoint);
+            int creditPercent = stickerTuning.creditGainPercent
+                * (stickerBoard != null ? stickerBoard.Count(StickerEffect.CreditGain) : 0);
+            Growth.AwardCredits(StickerEffects.ScaleCredits(TotalPoint, creditPercent));
             TotalGamePointChanged?.Invoke();
             _run.RecordWin();
         }
@@ -605,7 +670,7 @@ public class GameManager : MonoBehaviour
                 _pencilOffers.Clear();
                 _pencilOffers.AddRange(CategoryOfferDrawer.Draw(pencilOfferWeights, _activeYachtPointTypes,
                     CategoryOfferDrawer.DefaultOfferCount, _shopRandom));
-                _diceShopRerollUpgradeUsedThisShop = false;
+                _stickerPrinter.BeginVisit(stickerBoard != null ? stickerBoard.Count(StickerEffect.ShopFreeReprint) : 0);
                 UIManager.Instance?.PushPanel(UIPanelType.SHOP_PANEL);
                 DuelChanged?.Invoke();
                 break;
@@ -645,6 +710,8 @@ public class GameManager : MonoBehaviour
         if (!CanUseShop)
             return;
 
+        _stickerPrinter.EndVisit();
+        StickerPrinterChanged?.Invoke();
         UIManager.Instance?.CloseAllShopPanels();
         BeginRound();
     }
@@ -778,6 +845,9 @@ public class GameManager : MonoBehaviour
                     || (Outcome == DuelOutcome.Win && RunCleared));
             WriteRunLog(runAlreadyEnded ? _runEndReason : PlayLogOutcome.Quit);
         }
+
+        // Quitting in the shop leaves the visit open; end it so its last print is logged.
+        _stickerPrinter?.EndVisit();
 
         _playLog?.Dispose();
         _playLog = null;

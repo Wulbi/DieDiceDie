@@ -37,7 +37,7 @@ namespace DieDiceDie
             base.OnEnter(datas);
             gameObject.SetActive(true);
             ShowButtonSelection();
-            RefreshRerollButton();
+            HideRerollButton();
             if (transform.Find("NextRound") == null)
             {
                 DieDiceDie.UI.CasinoUI.Label("ShopHeading", transform, new Vector2(0.20f, 0.77f),
@@ -60,14 +60,13 @@ namespace DieDiceDie
 
         void Awake()
         {
-            EnsureButtonRaycasts(rerollButton);
+            HideRerollButton();
             EnsureButtonRaycasts(diceButton);
         }
 
         void OnEnable()
         {
             BindButtons();
-            RefreshRerollButton();
         }
 
         void OnDisable()
@@ -77,12 +76,6 @@ namespace DieDiceDie
 
         void BindButtons()
         {
-            if (rerollButton != null)
-            {
-                rerollButton.onClick.RemoveListener(OnRerollButtonClicked);
-                rerollButton.onClick.AddListener(OnRerollButtonClicked);
-            }
-
             if (diceButton != null)
             {
                 diceButton.onClick.RemoveListener(OnDiceButtonClicked);
@@ -92,19 +85,8 @@ namespace DieDiceDie
 
         void UnbindButtons()
         {
-            if (rerollButton != null)
-                rerollButton.onClick.RemoveListener(OnRerollButtonClicked);
-
             if (diceButton != null)
                 diceButton.onClick.RemoveListener(OnDiceButtonClicked);
-        }
-
-        void OnRerollButtonClicked()
-        {
-            if (GameManager.Instance == null || !GameManager.Instance.TryPurchaseRerollUpgrade())
-                return;
-
-            ShopPanel.CloseAfterSubShopSelection();
         }
 
         void OnDiceButtonClicked()
@@ -129,12 +111,11 @@ namespace DieDiceDie
                 dicePanel.SetActive(false);
         }
 
-        void RefreshRerollButton()
+        // The reroll +1 upgrade moved to the DiceReroll sticker; the scene button stays but is hidden.
+        void HideRerollButton()
         {
-            if (rerollButton == null || GameManager.Instance == null)
-                return;
-
-            rerollButton.interactable = GameManager.Instance.CanPurchaseRerollUpgrade;
+            if (rerollButton != null)
+                rerollButton.gameObject.SetActive(false);
         }
 
         void RefreshDicePanelView()

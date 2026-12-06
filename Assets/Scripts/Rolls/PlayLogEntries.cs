@@ -85,6 +85,57 @@ namespace DieDiceDie.Rolls
         public string EndReason { get; }
     }
 
+    /// <summary>One stickers.csv row: a single sticker print. Primitives only, no dependency on Stickers types.</summary>
+    public readonly struct StickerPrintLogEntry
+    {
+        public StickerPrintLogEntry(int runSeed, string condition, int duel, int visitPrintIndex, bool paid,
+            int cost, int pityBefore, string strategyScores, string[] shownKeys, double[] baseProbs,
+            double[] finalProbs, double topProbBase, double topProbFinal, double strategyProbBase,
+            double strategyProbFinal, string[] modules, string pickedKey, string pickedTier)
+        {
+            RunSeed = runSeed;
+            Condition = condition;
+            Duel = duel;
+            VisitPrintIndex = visitPrintIndex;
+            Paid = paid;
+            Cost = cost;
+            PityBefore = pityBefore;
+            StrategyScores = strategyScores;
+            ShownKeys = shownKeys;
+            BaseProbs = baseProbs;
+            FinalProbs = finalProbs;
+            TopProbBase = topProbBase;
+            TopProbFinal = topProbFinal;
+            StrategyProbBase = strategyProbBase;
+            StrategyProbFinal = strategyProbFinal;
+            Modules = modules;
+            PickedKey = pickedKey;
+            PickedTier = pickedTier;
+        }
+
+        public int RunSeed { get; }
+        public string Condition { get; }
+        public int Duel { get; }
+        public int VisitPrintIndex { get; }
+        public bool Paid { get; }
+        public int Cost { get; }
+        public int PityBefore { get; }
+        /// <summary>"none" or "CAT:n;...".</summary>
+        public string StrategyScores { get; }
+        public string[] ShownKeys { get; }
+        public double[] BaseProbs { get; }
+        public double[] FinalProbs { get; }
+        public double TopProbBase { get; }
+        public double TopProbFinal { get; }
+        public double StrategyProbBase { get; }
+        public double StrategyProbFinal { get; }
+        public string[] Modules { get; }
+        /// <summary>Empty when the player picked nothing.</summary>
+        public string PickedKey { get; }
+        /// <summary>top, weaker, off, common, or empty.</summary>
+        public string PickedTier { get; }
+    }
+
     /// <summary>Outcome and end-reason values written to duels.csv and runs.csv.</summary>
     public static class PlayLogOutcome
     {
