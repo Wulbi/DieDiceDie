@@ -106,7 +106,7 @@ namespace DieDiceDie
             if (statusText == null || GameManager.Instance == null)
                 return;
 
-            if (!GameManager.Instance.CanUsePencilReplacement)
+            if (!GameManager.Instance.CanUseShopAction(DieDiceDie.Shop.ShopAction.SpecialPencil))
             {
                 statusText.text = "Replacement used for this shop visit.";
                 _selectedSlotIndex = -1;
@@ -130,7 +130,7 @@ namespace DieDiceDie
                 return;
 
             IReadOnlyList<YachtPointEnum> types = GameManager.Instance.YachtPointTypes;
-            bool canReplace = GameManager.Instance.CanUsePencilReplacement;
+            bool canReplace = GameManager.Instance.CanUseShopAction(DieDiceDie.Shop.ShopAction.SpecialPencil);
 
             for (int i = 0; i < types.Count; i++)
             {
@@ -154,7 +154,7 @@ namespace DieDiceDie
             if (GameManager.Instance == null || candidateListRoot == null)
                 return;
 
-            if (!GameManager.Instance.CanUsePencilReplacement || _selectedSlotIndex < 0)
+            if (!GameManager.Instance.CanUseShopAction(DieDiceDie.Shop.ShopAction.SpecialPencil) || _selectedSlotIndex < 0)
                 return;
 
             IReadOnlyList<YachtPointEnum> offers = GameManager.Instance.PencilOffers;
@@ -173,7 +173,7 @@ namespace DieDiceDie
 
         void SelectSlot(int slotIndex)
         {
-            if (GameManager.Instance == null || !GameManager.Instance.CanUsePencilReplacement)
+            if (GameManager.Instance == null || !GameManager.Instance.CanUseShopAction(DieDiceDie.Shop.ShopAction.SpecialPencil))
                 return;
 
             _selectedSlotIndex = slotIndex;

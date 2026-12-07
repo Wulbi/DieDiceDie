@@ -8,6 +8,7 @@ using DieDiceDie.Dice;
 using DieDiceDie.Dialogue;
 using DieDiceDie.Growth;
 using DieDiceDie.Rolls;
+using DieDiceDie.Shop;
 using DieDiceDie.Score;
 using DieDiceDie.Tutorial;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -104,7 +105,7 @@ public class GameManager : MonoBehaviour
     int _maxRerollsPerTurn;
     int _currentTurn;
     int _totalGamePoint;
-    bool _pencilReplacementUsedThisShop;
+    readonly ShopVisitState _shopVisit = new();
 
     public Die[] TemplateDice => templateDice;
     public int TemplateDieCount => templateDice != null ? templateDice.Length : 0;
@@ -135,7 +136,8 @@ public class GameManager : MonoBehaviour
     public IReadOnlyList<YachtPointEnum> PencilOffers => _pencilOffers;
     bool CanUseShop => HasStarted && !IsUiPaused
         && Phase == ProgressPhase.Shop && !GameMasterDialogue.IsBlocking;
-    public bool CanUsePencilReplacement => CanUseShop && !_pencilReplacementUsedThisShop;
+    public ShopVisitState ShopVisit => _shopVisit;
+    public bool CanUseShopAction(ShopAction a) => CanUseShop && !_shopVisit.IsUsed(a);
     public bool CanUseRerollToken => CanUsePlayerControls && !_tutorial.Active && _rerollsRemaining == 0
         && Growth.RerollTokenCount > 0 && _topValues.Count > 0 && diceTray != null
         && diceTray.GetFixedDice().Count < _topValues.Count;
@@ -200,7 +202,7 @@ public class GameManager : MonoBehaviour
         stickerBoard?.Reset();
         _pencilOffers.Clear();
         _maxRerollsPerTurn = ComputeMaxRerolls();
-        _pencilReplacementUsedThisShop = false;
+        _shopVisit.Reset();
         InitializeYachtPointTypes();
         ResetTurnState();
     }
@@ -221,7 +223,7 @@ public class GameManager : MonoBehaviour
         if (!CanUseShop)
             return false;
 
-        if (_pencilReplacementUsedThisShop)
+        if (_shopVisit.IsUsed(ShopAction.SpecialPencil))
             return false;
 
         if (slotIndex < 0 || slotIndex >= _activeYachtPointTypes.Count)
@@ -234,7 +236,7 @@ public class GameManager : MonoBehaviour
             return false;
 
         _activeYachtPointTypes[slotIndex] = newType;
-        _pencilReplacementUsedThisShop = true;
+        _shopVisit.TryUse(ShopAction.SpecialPencil);
         YachtPointTypesChanged?.Invoke();
         return true;
     }
@@ -666,7 +668,7 @@ public class GameManager : MonoBehaviour
                 }
 
                 Phase = ProgressPhase.Shop;
-                _pencilReplacementUsedThisShop = false;
+                _shopVisit.Reset();
                 _pencilOffers.Clear();
                 _pencilOffers.AddRange(CategoryOfferDrawer.Draw(pencilOfferWeights, _activeYachtPointTypes,
                     CategoryOfferDrawer.DefaultOfferCount, _shopRandom));
