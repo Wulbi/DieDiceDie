@@ -14,6 +14,8 @@ namespace DieDiceDie.Shop
     /// click focuses it (<see cref="ShopStage.Focus"/>). While focused, presses, drags and releases go to that machine;
     /// right click, Esc or the hub's "뒤로" button return to the overview. Nothing is accepted outside the shop phase,
     /// while the UI is paused (settings) or while Game Master dialogue blocks; a spent machine cannot be focused.
+    /// A spot light shines on the hovered machine (and stays on it while it is focused); it fades out, moves and
+    /// fades back in when the target changes, and is off when nothing is hovered.
     /// </summary>
     // Before CasinoShell, so an Esc that goes back is seen while the game is not yet paused (see LateUpdate).
     [DefaultExecutionOrder(-50)]
@@ -25,12 +27,19 @@ namespace DieDiceDie.Shop
         [Tooltip("Camera to raycast from; Camera.main when empty.")]
         [SerializeField] Camera raycastCamera;
         [SerializeField] LayerMask raycastMask = Physics.DefaultRaycastLayers;
+        [Tooltip("Spot light aimed at the hovered machine; its intensity in the scene is the full brightness.")]
+        [SerializeField] Light hoverSpot;
+        [SerializeField] float hoverSpotHeight = 20f;
+        [SerializeField] float hoverSpotFadeSeconds = 0.2f;
 
         ShopMachine[] _machines = Array.Empty<ShopMachine>();
         ShopMachine _hovered;
         ShopMachine _focused;
         ShopMachine _pressed;
         int _backByEscapeFrame = -1;
+        float _spotFullIntensity;
+        float _spotLevel;
+        ShopMachine _spotMachine;
 
         /// <summary>The machine the camera is on, or null in the overview.</summary>
         public ShopMachine Focused => _focused;
@@ -47,9 +56,19 @@ namespace DieDiceDie.Shop
                 stage = GetComponent<ShopStage>();
             if (stage != null)
                 _machines = stage.GetComponentsInChildren<ShopMachine>(true);
+            if (hoverSpot != null)
+            {
+                _spotFullIntensity = hoverSpot.intensity;
+                hoverSpot.enabled = false;
+            }
         }
 
-        void OnDisable() => EndInteraction();
+        void OnDisable()
+        {
+            EndInteraction();
+            SetSpotLevel(0f);
+            _spotMachine = null;
+        }
 
         void Update()
         {
@@ -118,7 +137,9 @@ namespace DieDiceDie.Shop
                 CasinoShell.Instance.CloseSettings();
 
             var game = GameManager.Instance;
-            if (game == null || game.Phase != GameManager.ProgressPhase.Shop)
+            bool inShop = game != null && game.Phase == GameManager.ProgressPhase.Shop;
+            UpdateHoverSpot(inShop);
+            if (!inShop)
                 return;
 
             Camera cam = RaycastCamera;
@@ -127,6 +148,49 @@ namespace DieDiceDie.Shop
                 if (machine != null && machine.isActiveAndEnabled)
                     machine.RefreshLook(machine == _hovered, Time.unscaledTime, cam);
             }
+        }
+
+        // Fade toward the wanted machine: out, move, back in. Unscaled time, like the camera blend.
+        void UpdateHoverSpot(bool inShop)
+        {
+            if (hoverSpot == null)
+                return;
+
+            if (!inShop)
+            {
+                SetSpotLevel(0f);
+                _spotMachine = null;
+                return;
+            }
+
+            ShopMachine wanted = _focused != null ? _focused : _hovered;
+            float step = hoverSpotFadeSeconds > 0f ? Time.unscaledDeltaTime / hoverSpotFadeSeconds : 1f;
+            if (wanted != _spotMachine)
+            {
+                SetSpotLevel(Mathf.MoveTowards(_spotLevel, 0f, step));
+                if (_spotLevel > 0f)
+                    return;
+                _spotMachine = wanted;
+            }
+
+            if (_spotMachine != null && _spotMachine.TryGetBounds(out Bounds bounds))
+            {
+                hoverSpot.transform.SetPositionAndRotation(bounds.center + Vector3.up * hoverSpotHeight,
+                    Quaternion.LookRotation(Vector3.down, Vector3.forward));
+            }
+
+            SetSpotLevel(Mathf.MoveTowards(_spotLevel, _spotMachine != null ? 1f : 0f, step));
+        }
+
+        void SetSpotLevel(float level)
+        {
+            _spotLevel = level;
+            if (hoverSpot == null)
+                return;
+
+            float eased = level * level * (3f - 2f * level);
+            hoverSpot.intensity = _spotFullIntensity * eased;
+            hoverSpot.enabled = level > 0f;
         }
 
         /// <summary>Returns from a focused machine to the overview of all three.</summary>

@@ -68,7 +68,7 @@ namespace DieDiceDie
             return shopInteraction;
         }
 
-        // "뒤로" shows only while a machine is focused; it takes the left half of the "다음 라운드" slot.
+        // "뒤로" shows only while a machine is focused; it takes the left half of the "다음 라운드" row.
         void LayoutBackButton()
         {
             ShopInteraction interaction = FindShopInteraction();
@@ -86,16 +86,18 @@ namespace DieDiceDie
                 if (focused && label != null)
                     label.color = DieDiceDie.UI.CasinoTheme.Text;
             }
-            SetAnchors(back, 0.38f, 0.1f, 0.495f, 0.58f);
+            SetAnchors(back, 0.08f, 0.1f, 0.49f, 0.58f);
             SetAnchors(continueButton != null ? continueButton.transform : transform.Find("NextRound"),
-                focused ? 0.505f : 0.38f, 0.1f, 0.62f, 0.58f);
+                focused ? 0.51f : 0.2f, 0.1f, focused ? 0.92f : 0.8f, 0.58f);
         }
 
         // The shop machines on the table are the shop now: the hub shrinks to a strip along the bottom edge with the
-        // credit offers and "다음 라운드", and the 2D sub-shop buttons are hidden (their route is removed later).
+        // credits and "다음 라운드"; the 2D sub-shop buttons are hidden (their route is removed later). The Score
+        // Sticker and Reroll Token cards are hidden too (user direction 2026-12-07; their purchase logic stays), so
+        // the strip is a centered card instead of the full width.
         void LayoutAsBottomStrip()
         {
-            SetAnchors(transform, 0f, 0f, 1f, BottomStripTop);
+            SetAnchors(transform, 0.3f, 0f, 0.7f, BottomStripTop);
             foreach ((string buttonName, _) in ShopLinks)
             {
                 Transform button = transform.Find(buttonName);
@@ -103,9 +105,14 @@ namespace DieDiceDie
                     button.gameObject.SetActive(false);
             }
 
-            SetAnchors(transform.Find("Score Charm"), 0.015f, 0.08f, 0.33f, 0.92f);
-            SetAnchors(transform.Find("Reroll Token"), 0.67f, 0.08f, 0.985f, 0.92f);
-            SetAnchors(transform.Find("Run Credits"), 0.36f, 0.64f, 0.64f, 0.92f);
+            foreach (string card in new[] { "Score Charm", "Reroll Token" })
+            {
+                Transform offer = transform.Find(card);
+                if (offer != null)
+                    offer.gameObject.SetActive(false);
+            }
+
+            SetAnchors(transform.Find("Run Credits"), 0.05f, 0.64f, 0.95f, 0.92f);
             backShown = null;
             LayoutBackButton();
         }

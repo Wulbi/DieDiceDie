@@ -223,7 +223,8 @@ namespace DieDiceDie.Shop
             _scaled = hovered;
         }
 
-        bool TryGetBounds(out Bounds bounds)
+        /// <summary>World bounds of the machine's visible parts (not the spent label).</summary>
+        internal bool TryGetBounds(out Bounds bounds)
         {
             bounds = default;
             bool any = false;
