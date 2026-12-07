@@ -4,6 +4,7 @@ using DieDiceDie.Dice;
 using DieDiceDie.UI;
 using TMPro;
 using UnityEngine;
+using static DieDiceDie.Shop.ShopKit;
 
 namespace DieDiceDie.Shop
 {
@@ -491,15 +492,7 @@ namespace DieDiceDie.Shop
             get
             {
                 if (_output == null)
-                {
-                    Transform parent = transform.parent != null ? transform.parent : transform;
-                    _output = new GameObject("GachaOutput").transform;
-                    _output.SetParent(parent, false);
-                    // In the anchor's frame: the same frame as the machine at rest.
-                    _output.localPosition = transform.parent != null ? transform.localPosition : Vector3.zero;
-                    _output.localRotation = transform.parent != null ? transform.localRotation : Quaternion.identity;
-                    _output.localScale = Vector3.one;
-                }
+                    _output = CreateOutput(transform, "GachaOutput");
 
                 return _output;
             }
@@ -677,13 +670,6 @@ namespace DieDiceDie.Shop
                 float dieY = die != null ? die.localPosition.y : aboveDie;
                 label.SetPositionAndRotation(label.parent.TransformPoint(Vector3.up * (dieY + aboveDie)) + lift, facing);
             }
-        }
-
-        static void SetLayer(Transform t, int layer)
-        {
-            t.gameObject.layer = layer;
-            foreach (Transform child in t)
-                SetLayer(child, layer);
         }
 
         static int IndexOf(List<OfferView> views, Collider collider)
@@ -1034,29 +1020,6 @@ namespace DieDiceDie.Shop
             ClearTable();
             if (_interaction != null && _interaction.Focused == this)
                 _interaction.Back();
-        }
-
-        static IEnumerator Tween(float seconds, System.Action<float> step)
-        {
-            for (float elapsed = 0f; elapsed < seconds; elapsed += Time.unscaledDeltaTime)
-            {
-                step(Mathf.Clamp01(elapsed / seconds));
-                yield return null;
-            }
-
-            step(1f);
-        }
-
-        static IEnumerator WaitUnscaled(float seconds)
-        {
-            for (float elapsed = 0f; elapsed < seconds; elapsed += Time.unscaledDeltaTime)
-                yield return null;
-        }
-
-        static float Smooth(float t)
-        {
-            t = Mathf.Clamp01(t);
-            return t * t * (3f - 2f * t);
         }
 
         // ---- Capsule mesh ----

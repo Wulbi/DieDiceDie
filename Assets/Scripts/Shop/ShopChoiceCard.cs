@@ -83,14 +83,17 @@ namespace DieDiceDie.Shop
 
         /// <summary>
         /// Shows the card centred on <paramref name="worldCenter"/>, <paramref name="worldWidth"/> wide, facing
-        /// <paramref name="viewCamera"/>. Replaces any buttons shown before.
+        /// <paramref name="viewCamera"/>. Replaces any buttons shown before. With more than one
+        /// <paramref name="columns"/> the buttons fill a grid, row by row.
         /// </summary>
         public void Show(string title, IReadOnlyList<Option> options, Vector3 worldCenter, float worldWidth,
-            Camera viewCamera)
+            Camera viewCamera, int columns = 1)
         {
             int count = options?.Count ?? 0;
-            float height = Padding * 2f + TitleHeight + count * ButtonHeight + Math.Max(0, count - 1) * ButtonGap
-                + (count > 0 ? ButtonGap : 0f);
+            columns = Math.Max(1, columns);
+            int rows = (count + columns - 1) / columns;
+            float height = Padding * 2f + TitleHeight + rows * ButtonHeight + Math.Max(0, rows - 1) * ButtonGap
+                + (rows > 0 ? ButtonGap : 0f);
             _rect.sizeDelta = new Vector2(CanvasWidth, height);
             _camera = viewCamera;
             _canvas.worldCamera = viewCamera;
@@ -105,8 +108,11 @@ namespace DieDiceDie.Shop
                 Button button = CasinoUI.Button("Option" + i, _buttons, Vector2.zero, Vector2.one, option.Label,
                     option.OnClick != null ? new UnityEngine.Events.UnityAction(option.OnClick) : null);
                 button.interactable = option.Interactable;
-                float top = Padding + TitleHeight + ButtonGap + i * (ButtonHeight + ButtonGap);
-                Place((RectTransform)button.transform, top, ButtonHeight, height);
+                float top = Padding + TitleHeight + ButtonGap + i / columns * (ButtonHeight + ButtonGap);
+                if (columns == 1)
+                    Place((RectTransform)button.transform, top, ButtonHeight, height);
+                else
+                    PlaceCell((RectTransform)button.transform, top, ButtonHeight, height, i % columns, columns);
             }
 
             transform.position = worldCenter;
@@ -139,6 +145,19 @@ namespace DieDiceDie.Shop
             rect.anchorMax = new Vector2(1f, 1f - top / cardHeight);
             rect.offsetMin = new Vector2(Padding, 0f);
             rect.offsetMax = new Vector2(-Padding, 0f);
+        }
+
+        // One column of a top-anchored strip split into equal columns with a gap between them.
+        static void PlaceCell(RectTransform rect, float top, float stripHeight, float cardHeight, int column,
+            int columns)
+        {
+            float inner = CanvasWidth - 2f * Padding;
+            float width = (inner - (columns - 1) * ButtonGap) / columns;
+            float left = Padding + column * (width + ButtonGap);
+            rect.anchorMin = new Vector2(left / CanvasWidth, 1f - (top + stripHeight) / cardHeight);
+            rect.anchorMax = new Vector2((left + width) / CanvasWidth, 1f - top / cardHeight);
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
         }
 
         void ClearButtons()
