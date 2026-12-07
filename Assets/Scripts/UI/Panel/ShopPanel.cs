@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using DieDiceDie.Growth;
+using DieDiceDie.Shop;
 using TMPro;
 using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
@@ -23,6 +24,7 @@ namespace DieDiceDie
         readonly List<(SimpleButton button, Action handler)> _shopButtonHandlers = new();
         GrowthShopView growthView;
         RunGrowthState growthState;
+        ShopVisitState visitState;
 
         public override UIPanelType TypeOfPanel => UIPanelType.SHOP_PANEL;
         public override UIPanelStyleType TypeOfPanelStyle => UIPanelStyleType.PANEL;
@@ -47,6 +49,7 @@ namespace DieDiceDie
         {
             BindShopButtons();
             BindGrowthOffers();
+            BindVisitState();
 
             if (continueButton != null)
                 continueButton.OnClick += ContinueToNextLoop;
@@ -55,6 +58,12 @@ namespace DieDiceDie
         void OnDisable()
         {
             UnbindShopButtons();
+            if (visitState != null)
+            {
+                visitState.Changed -= RefreshShopButtons;
+                visitState = null;
+            }
+
             if (growthState != null)
             {
                 growthState.Changed -= RefreshGrowthOffers;
@@ -86,6 +95,36 @@ namespace DieDiceDie
         }
 
         void RefreshGrowthOffers() => growthView.Refresh(growthState);
+
+        void BindVisitState()
+        {
+            var game = GameManager.Instance;
+            if (game == null)
+                return;
+
+            visitState = game.ShopVisit;
+            visitState.Changed += RefreshShopButtons;
+            RefreshShopButtons();
+        }
+
+        // Greys out a sub-shop once every action it offers has been used this visit.
+        void RefreshShopButtons()
+        {
+            if (visitState == null)
+                return;
+
+            SetShopButtonInteractable("DiceShopButton", !visitState.IsUsed(ShopAction.Gacha));
+            SetShopButtonInteractable("PencilShopButton", !visitState.IsUsed(ShopAction.NumberPencil)
+                || !visitState.IsUsed(ShopAction.SpecialPencil) || !visitState.IsUsed(ShopAction.FacePencil));
+        }
+
+        void SetShopButtonInteractable(string buttonName, bool interactable)
+        {
+            // Through SimpleButton: its OnEnable re-applies its own flag to the Button.
+            Transform buttonTransform = transform.Find(buttonName);
+            if (buttonTransform != null && buttonTransform.TryGetComponent(out SimpleButton button))
+                button.SetInteractable(interactable);
+        }
 
         void BindShopButtons()
         {
@@ -142,10 +181,14 @@ namespace DieDiceDie
             GameManager.Instance.StartNextLoop();
         }
 
-        public static void CloseAfterSubShopSelection()
+        /// <summary>Closes a dice or pencil sub-shop and shows the shop hub again; never starts the next round.</summary>
+        public static void ReturnFromSubShop(UIPanelType subPanel)
         {
-            if (GameManager.Instance != null)
-                GameManager.Instance.StartNextLoop();
+            UIManager.Instance.ClosePanel(subPanel);
+            var game = GameManager.Instance;
+            if (game != null && game.Phase == GameManager.ProgressPhase.Shop
+                && !UIManager.Instance.IsPanelOpen(UIPanelType.SHOP_PANEL))
+                UIManager.Instance.PushPanel(UIPanelType.SHOP_PANEL);
         }
 
         static bool WasContinuePressedThisFrame()

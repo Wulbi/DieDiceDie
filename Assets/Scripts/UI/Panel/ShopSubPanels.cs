@@ -1,33 +1,31 @@
-using System;
 using System.Collections.Generic;
 using DieDiceDie.Dice;
+using DieDiceDie.Shop;
+using DieDiceDie.UI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace DieDiceDie
 {
+    /// <summary>
+    /// Interim 2D dice gacha (stage 2 replaces it with the 3D machine): roll, pick one of three dice,
+    /// then add it or replace one of the player's dice. Returns to the shop hub after taking a die.
+    /// </summary>
     public class DiceShopPanel : BasePanel
     {
-        const float DiceButtonWidth = 180f;
-        const float DiceButtonHeight = 40f;
-        const float DiceRowSpacing = 8f;
-
+        // Legacy prefab UI (old face editor and reroll upgrade). The face pencil now lives in the pencil shop.
         [SerializeField] GameObject buttonPanel;
         [SerializeField] GameObject dicePanel;
-        [SerializeField] Button rerollButton;
-        [SerializeField] Button diceButton;
 
-        TMP_Text _diceStatusText;
-        RectTransform _dieListRoot;
-        RectTransform _faceListRoot;
-        RectTransform _valueListRoot;
-        bool _diceUiBuilt;
-        int _selectedDieIndex = -1;
-        int _selectedFaceIndex = -1;
-        readonly List<GameObject> _dieButtons = new();
-        readonly List<GameObject> _faceButtons = new();
-        readonly List<GameObject> _valueButtons = new();
+        TMP_Text _status;
+        TMP_Text _myDice;
+        RectTransform _content;
+        bool _built;
+        int _selectedOffer = -1;
+        bool _choosingReplace;
+        GameManager _game;
+        ShopVisitState _visit;
 
         public override UIPanelType TypeOfPanel => UIPanelType.DICE_SHOP_PANEL;
         public override UIPanelStyleType TypeOfPanelStyle => UIPanelStyleType.WINDOW;
@@ -36,356 +34,206 @@ namespace DieDiceDie
         {
             base.OnEnter(datas);
             gameObject.SetActive(true);
-            ShowButtonSelection();
-            HideRerollButton();
-            if (transform.Find("NextRound") == null)
-            {
-                DieDiceDie.UI.CasinoUI.Label("ShopHeading", transform, new Vector2(0.20f, 0.77f),
-                    new Vector2(0.80f, 0.89f), "주사위 상점", 42f,
-                    DieDiceDie.UI.CasinoTheme.Ink, TextAlignmentOptions.Center);
-                DieDiceDie.UI.CasinoUI.Button("NextRound", transform, new Vector2(0.36f, 0.10f),
-                    new Vector2(0.64f, 0.21f), "다음 라운드", OnClose);
-            }
+            HideLegacyUi();
+            Build();
+            _selectedOffer = -1;
+            _choosingReplace = false;
+            Subscribe();
+            Refresh();
         }
 
         public override void OnExit()
         {
+            Unsubscribe();
             gameObject.SetActive(false);
         }
 
         public override void OnClose()
         {
-            ShopPanel.CloseAfterSubShopSelection();
-        }
-
-        void Awake()
-        {
-            HideRerollButton();
-            EnsureButtonRaycasts(diceButton);
-        }
-
-        void OnEnable()
-        {
-            BindButtons();
+            ShopPanel.ReturnFromSubShop(TypeOfPanel);
         }
 
         void OnDisable()
         {
-            UnbindButtons();
+            Unsubscribe();
         }
 
-        void BindButtons()
+        void Subscribe()
         {
-            if (diceButton != null)
+            Unsubscribe();
+            _game = GameManager.Instance;
+            if (_game == null)
+                return;
+
+            _visit = _game.ShopVisit;
+            _game.GachaOffersChanged += Refresh;
+            _game.PlayerDiceChanged += Refresh;
+            _visit.Changed += Refresh;
+        }
+
+        void Unsubscribe()
+        {
+            if (_game != null)
             {
-                diceButton.onClick.RemoveListener(OnDiceButtonClicked);
-                diceButton.onClick.AddListener(OnDiceButtonClicked);
+                _game.GachaOffersChanged -= Refresh;
+                _game.PlayerDiceChanged -= Refresh;
             }
+
+            if (_visit != null)
+                _visit.Changed -= Refresh;
+            _game = null;
+            _visit = null;
         }
 
-        void UnbindButtons()
-        {
-            if (diceButton != null)
-                diceButton.onClick.RemoveListener(OnDiceButtonClicked);
-        }
-
-        void OnDiceButtonClicked()
+        void HideLegacyUi()
         {
             if (buttonPanel != null)
                 buttonPanel.SetActive(false);
-
-            if (dicePanel != null)
-                dicePanel.SetActive(true);
-
-            _selectedDieIndex = -1;
-            _selectedFaceIndex = -1;
-            RefreshDicePanelView();
-        }
-
-        void ShowButtonSelection()
-        {
-            if (buttonPanel != null)
-                buttonPanel.SetActive(true);
-
             if (dicePanel != null)
                 dicePanel.SetActive(false);
         }
 
-        // The reroll +1 upgrade moved to the DiceReroll sticker; the scene button stays but is hidden.
-        void HideRerollButton()
+        void Build()
         {
-            if (rerollButton != null)
-                rerollButton.gameObject.SetActive(false);
-        }
-
-        void RefreshDicePanelView()
-        {
-            EnsureDicePanelUi();
-            RefreshDiceStatus();
-            RebuildDieButtons();
-            RebuildFaceButtons();
-            RebuildValueButtons();
-            DieDiceDie.UI.CasinoTheme.Apply(transform);
-        }
-
-        void EnsureDicePanelUi()
-        {
-            if (_diceUiBuilt || dicePanel == null)
+            if (_built)
                 return;
 
-            var panelRect = dicePanel.transform as RectTransform;
-            if (panelRect == null)
-                return;
-
-            _diceStatusText = CreateDiceText(
-                "StatusText",
-                panelRect,
-                new Vector2(0f, 240f),
-                new Vector2(720f, 48f),
-                22,
-                Color.black);
-            _diceStatusText.alignment = TextAlignmentOptions.Center;
-
-            _dieListRoot = CreateDiceSectionRoot("DieListRoot", panelRect, new Vector2(-320f, -20f));
-            CreateDiceText("DieHeader", _dieListRoot, new Vector2(0f, 190f), new Vector2(DiceButtonWidth, 32f), 18, Color.black).text =
-                "Die";
-
-            _faceListRoot = CreateDiceSectionRoot("FaceListRoot", panelRect, new Vector2(0f, -20f));
-            CreateDiceText("FaceHeader", _faceListRoot, new Vector2(0f, 190f), new Vector2(DiceButtonWidth, 32f), 18, Color.black).text =
-                "Face";
-
-            _valueListRoot = CreateDiceSectionRoot("ValueListRoot", panelRect, new Vector2(320f, -20f));
-            CreateDiceText("ValueHeader", _valueListRoot, new Vector2(0f, 190f), new Vector2(DiceButtonWidth, 32f), 18, Color.black).text =
-                "Value";
-
-            _diceUiBuilt = true;
+            _built = true;
+            CasinoUI.Label("ShopHeading", transform, new Vector2(0.20f, 0.77f), new Vector2(0.80f, 0.89f),
+                "주사위 뽑기", 42f, CasinoTheme.Ink, TextAlignmentOptions.Center);
+            _status = CasinoUI.Label("GachaStatus", transform, new Vector2(0.10f, 0.70f), new Vector2(0.90f, 0.77f),
+                string.Empty, 30f, CasinoTheme.Ink, TextAlignmentOptions.Center);
+            _myDice = CasinoUI.Label("MyDice", transform, new Vector2(0.10f, 0.62f), new Vector2(0.90f, 0.69f),
+                string.Empty, 28f, CasinoTheme.Ink, TextAlignmentOptions.Center);
+            CasinoUI.Button("BackToShop", transform, new Vector2(0.36f, 0.10f), new Vector2(0.64f, 0.21f),
+                "돌아가기", OnClose);
         }
 
-        void RefreshDiceStatus()
+        void Refresh()
         {
-            if (_diceStatusText == null)
+            if (!_built || _game == null)
                 return;
 
-            if (GameManager.Instance == null || GameManager.Instance.TemplateDieCount == 0)
+            ResetContent();
+            int count = _game.TemplateDieCount;
+            _myDice.text = $"내 주사위 {count}/{ShopTuning.MaxPlayerDice}:  {DiceList(_game)}";
+
+            IReadOnlyList<DieKind> offers = _game.GachaOffers;
+            if (!_game.CanUseShopAction(ShopAction.Gacha))
             {
-                _diceStatusText.text = "No dice available. Assign template dice on GameManager.";
-                _selectedDieIndex = -1;
-                _selectedFaceIndex = -1;
+                _status.text = _visit != null && _visit.IsUsed(ShopAction.Gacha)
+                    ? "이번 방문의 뽑기를 사용했습니다."
+                    : "지금은 뽑을 수 없습니다.";
+            }
+            else if (offers.Count == 0)
+            {
+                _status.text = "뽑기를 눌러 주사위 3개를 뽑으세요.";
+                CasinoUI.Button("RollGacha", _content, new Vector2(0.38f, 0.50f), new Vector2(0.62f, 0.59f),
+                    "뽑기", Roll);
+            }
+            else
+            {
+                BuildOffers(offers, count);
+            }
+
+            CasinoTheme.Apply(transform);
+        }
+
+        void BuildOffers(IReadOnlyList<DieKind> offers, int count)
+        {
+            if (_selectedOffer >= offers.Count)
+                _selectedOffer = -1;
+
+            for (int i = 0; i < offers.Count; i++)
+            {
+                int index = i;
+                float left = 0.14f + i * 0.25f;
+                string label = i == _selectedOffer ? $"[{offers[i]}]" : offers[i].ToString();
+                CasinoUI.Button("Offer" + i, _content, new Vector2(left, 0.50f), new Vector2(left + 0.22f, 0.59f),
+                    label, () => SelectOffer(index));
+            }
+
+            if (_selectedOffer < 0)
+            {
+                _status.text = "가져갈 주사위를 하나 고르세요.";
                 return;
             }
 
-            if (_selectedDieIndex < 0)
+            DieKind kind = offers[_selectedOffer];
+            Button add = CasinoUI.Button("AddDie", _content, new Vector2(0.26f, 0.38f), new Vector2(0.48f, 0.47f),
+                count >= ShopTuning.MaxPlayerDice ? "추가 (가득 참)" : "추가", () => Take(-1));
+            add.interactable = _game.CanAddPlayerDie(kind);
+            Button replace = CasinoUI.Button("ReplaceDie", _content, new Vector2(0.52f, 0.38f),
+                new Vector2(0.74f, 0.47f), _choosingReplace ? "[교체]" : "교체", ChooseReplace);
+            replace.interactable = count > 0;
+
+            if (!_choosingReplace)
             {
-                _diceStatusText.text = "Select a die, then a face, then a value (1-6).";
+                _status.text = $"{kind}: 추가하거나 내 주사위 하나와 교체하세요.";
                 return;
             }
 
-            if (_selectedFaceIndex < 0)
+            _status.text = $"{kind}: 바꿀 내 주사위를 고르세요.";
+            for (int i = 0; i < count; i++)
             {
-                _diceStatusText.text = $"Die {_selectedDieIndex + 1}: select a face.";
-                return;
-            }
-
-            _diceStatusText.text = $"Die {_selectedDieIndex + 1}, Face {_selectedFaceIndex + 1}: pick a value.";
-        }
-
-        void RebuildDieButtons()
-        {
-            ClearDiceButtons(_dieButtons);
-
-            if (GameManager.Instance == null || _dieListRoot == null)
-                return;
-
-            int dieCount = GameManager.Instance.TemplateDieCount;
-            if (_selectedDieIndex >= dieCount)
-                _selectedDieIndex = -1;
-
-            for (int i = 0; i < dieCount; i++)
-            {
-                int dieIndex = i;
-                bool selected = dieIndex == _selectedDieIndex;
-                CreateDiceActionButton(
-                    _dieListRoot,
-                    $"DieButton_{i}",
-                    selected ? $"Die {i + 1} *" : $"Die {i + 1}",
-                    new Vector2(0f, 150f - i * (DiceButtonHeight + DiceRowSpacing)),
-                    true,
-                    () => SelectDie(dieIndex),
-                    _dieButtons);
+                int target = i;
+                Die die = _game.GetTemplateDie(i);
+                float left = 0.08f + i * 0.12f;
+                Button button = CasinoUI.Button("ReplaceTarget" + i, _content, new Vector2(left, 0.26f),
+                    new Vector2(left + 0.11f, 0.35f), $"{i + 1}: {DieLabel(die)}", () => Take(target));
+                button.interactable = _game.CanReplacePlayerDie(i, kind);
             }
         }
 
-        void RebuildFaceButtons()
+        void Roll()
         {
-            ClearDiceButtons(_faceButtons);
+            if (_game != null && _game.TryRollGacha())
+                Refresh();
+        }
 
-            if (GameManager.Instance == null || _faceListRoot == null || _selectedDieIndex < 0)
+        void SelectOffer(int index)
+        {
+            _selectedOffer = index;
+            _choosingReplace = false;
+            Refresh();
+        }
+
+        void ChooseReplace()
+        {
+            _choosingReplace = true;
+            Refresh();
+        }
+
+        void Take(int replaceIndex)
+        {
+            if (_game == null || _selectedOffer < 0)
                 return;
 
-            Die die = GameManager.Instance.GetTemplateDie(_selectedDieIndex);
-            if (die == null)
-                return;
+            if (_game.TryTakeGachaDie(_selectedOffer, replaceIndex))
+                ShopPanel.ReturnFromSubShop(TypeOfPanel);
+        }
 
-            int faceCount = die.FaceCount;
-            if (_selectedFaceIndex >= faceCount)
-                _selectedFaceIndex = -1;
-
-            for (int i = 0; i < faceCount; i++)
+        // Rebuilt on every refresh; the old one is renamed so lookups by name never hit it before it is destroyed.
+        void ResetContent()
+        {
+            if (_content != null)
             {
-                int faceIndex = i;
-                int faceValue = die.GetFaceValue(i);
-                bool selected = faceIndex == _selectedFaceIndex;
-                string label = selected
-                    ? $"Face {i + 1}: {faceValue} *"
-                    : $"Face {i + 1}: {faceValue}";
-
-                CreateDiceActionButton(
-                    _faceListRoot,
-                    $"FaceButton_{i}",
-                    label,
-                    new Vector2(0f, 150f - i * (DiceButtonHeight + DiceRowSpacing)),
-                    true,
-                    () => SelectFace(faceIndex),
-                    _faceButtons);
-            }
-        }
-
-        void RebuildValueButtons()
-        {
-            ClearDiceButtons(_valueButtons);
-
-            if (_valueListRoot == null)
-                return;
-
-            bool canApply = GameManager.Instance != null
-                && _selectedDieIndex >= 0
-                && _selectedFaceIndex >= 0;
-
-            for (int value = 1; value <= 6; value++)
-            {
-                int faceValue = value;
-                CreateDiceActionButton(
-                    _valueListRoot,
-                    $"ValueButton_{value}",
-                    value.ToString(),
-                    new Vector2(0f, 150f - (value - 1) * (DiceButtonHeight + DiceRowSpacing)),
-                    canApply,
-                    () => ApplyFaceValue(faceValue),
-                    _valueButtons);
-            }
-        }
-
-        void SelectDie(int dieIndex)
-        {
-            _selectedDieIndex = dieIndex;
-            _selectedFaceIndex = -1;
-            RefreshDicePanelView();
-        }
-
-        void SelectFace(int faceIndex)
-        {
-            _selectedFaceIndex = faceIndex;
-            RefreshDicePanelView();
-        }
-
-        void ApplyFaceValue(int value)
-        {
-            if (GameManager.Instance == null
-                || _selectedDieIndex < 0
-                || _selectedFaceIndex < 0)
-            {
-                return;
+                _content.name = "GachaContent (old)";
+                _content.gameObject.SetActive(false);
+                Destroy(_content.gameObject);
             }
 
-            if (!GameManager.Instance.TrySetTemplateDieFaceValue(_selectedDieIndex, _selectedFaceIndex, value))
-                return;
-
-            ShopPanel.CloseAfterSubShopSelection();
+            _content = CasinoUI.Rect("GachaContent", transform, Vector2.zero, Vector2.one);
         }
 
-        void CreateDiceActionButton(
-            RectTransform parent,
-            string objectName,
-            string label,
-            Vector2 anchoredPosition,
-            bool interactable,
-            Action onClick,
-            List<GameObject> pool)
+        internal static string DieLabel(Die die) => die != null ? "D" + die.FaceCount : "-";
+
+        internal static string DiceList(GameManager game)
         {
-            var buttonObject = new GameObject(objectName, typeof(RectTransform), typeof(Image), typeof(Button));
-            buttonObject.transform.SetParent(parent, false);
-
-            var rect = buttonObject.GetComponent<RectTransform>();
-            rect.sizeDelta = new Vector2(DiceButtonWidth, DiceButtonHeight);
-            rect.anchoredPosition = anchoredPosition;
-
-            var image = buttonObject.GetComponent<Image>();
-            image.color = new Color(1f, 1f, 1f, 0.92f);
-
-            var button = buttonObject.GetComponent<Button>();
-            button.interactable = interactable;
-            button.onClick.AddListener(() => onClick());
-
-            TMP_Text text = CreateDiceText("Label", rect, Vector2.zero, rect.sizeDelta, 18, Color.black);
-            text.text = label;
-            text.raycastTarget = false;
-
-            pool.Add(buttonObject);
-        }
-
-        static RectTransform CreateDiceSectionRoot(string name, RectTransform parent, Vector2 anchoredPosition)
-        {
-            var rootObject = new GameObject(name, typeof(RectTransform));
-            rootObject.transform.SetParent(parent, false);
-
-            var rect = rootObject.GetComponent<RectTransform>();
-            rect.sizeDelta = new Vector2(DiceButtonWidth, 420f);
-            rect.anchoredPosition = anchoredPosition;
-            return rect;
-        }
-
-        static TMP_Text CreateDiceText(
-            string name,
-            RectTransform parent,
-            Vector2 anchoredPosition,
-            Vector2 size,
-            int fontSize,
-            Color color)
-        {
-            var textObject = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
-            textObject.transform.SetParent(parent, false);
-
-            var rect = textObject.GetComponent<RectTransform>();
-            rect.sizeDelta = size;
-            rect.anchoredPosition = anchoredPosition;
-
-            var text = textObject.GetComponent<TextMeshProUGUI>();
-            text.fontSize = fontSize;
-            text.alignment = TextAlignmentOptions.Center;
-            text.color = color;
-            text.raycastTarget = false;
-            return text;
-        }
-
-        static void ClearDiceButtons(List<GameObject> buttons)
-        {
-            for (int i = buttons.Count - 1; i >= 0; i--)
-            {
-                GameObject button = buttons[i];
-                if (button != null)
-                    Destroy(button);
-            }
-
-            buttons.Clear();
-        }
-
-        static void EnsureButtonRaycasts(Button button)
-        {
-            if (button == null)
-                return;
-
-            foreach (TMP_Text label in button.GetComponentsInChildren<TMP_Text>(true))
-                label.raycastTarget = false;
+            var labels = new List<string>(game.TemplateDieCount);
+            for (int i = 0; i < game.TemplateDieCount; i++)
+                labels.Add(DieLabel(game.GetTemplateDie(i)));
+            return string.Join(" ", labels);
         }
     }
 }
