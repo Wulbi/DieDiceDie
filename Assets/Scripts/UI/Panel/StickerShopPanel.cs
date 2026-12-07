@@ -13,19 +13,6 @@ namespace DieDiceDie
     public class StickerShopPanel : BasePanel
     {
         const int SlotCount = 3;
-        const int LuckyStar = 0;
-        const int Rainbow = 1;
-        const int FourLeafClover = 2;
-        const int LittleDevil = 3;
-
-        // Quarters of the sticker atlas. The lower motifs have their clean dividing gap slightly left of center.
-        static readonly Rect[] ArtUv =
-        {
-            new Rect(0f, 0.5f, 0.5f, 0.5f),
-            new Rect(0.5f, 0.5f, 0.5f, 0.5f),
-            new Rect(0f, 0f, 0.475f, 0.5f),
-            new Rect(0.475f, 0f, 0.525f, 0.5f),
-        };
 
         readonly GameObject[] _slots = new GameObject[SlotCount];
         readonly RawImage[] _slotArt = new RawImage[SlotCount];
@@ -110,7 +97,7 @@ namespace DieDiceDie
                 new Vector2(0.90f, 0.95f), "STICKERS", 42f,
                 DieDiceDie.UI.CasinoTheme.Ink, TextAlignmentOptions.Center);
 
-            var atlas = Resources.Load<Texture2D>("UI/Art/stickers");
+            var atlas = StickerArt.Atlas;
             for (int i = 0; i < SlotCount; i++)
             {
                 int index = i;
@@ -171,7 +158,7 @@ namespace DieDiceDie
                     continue;
 
                 StickerId id = strip[i];
-                Rect uv = ArtUv[ArtIndex(id)];
+                Rect uv = StickerArt.Uv(id);
                 _slotArt[i].uvRect = uv;
                 _slotAspect[i].aspectRatio = uv.width / uv.height;
                 _slotText[i].text = StickerText.Describe(id, game.StickerTuning);
@@ -220,17 +207,6 @@ namespace DieDiceDie
             if (game != null)
                 game.TryReprintStickers();
             Refresh();
-        }
-
-        static int ArtIndex(StickerId id)
-        {
-            switch (id.Effect)
-            {
-                case StickerEffect.CategoryFlat: return LuckyStar;
-                case StickerEffect.CategoryMult: return Rainbow;
-                case StickerEffect.AllFlat: return LittleDevil;
-                default: return FourLeafClover;
-            }
         }
     }
 }

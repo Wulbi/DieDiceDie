@@ -35,6 +35,10 @@ namespace DieDiceDie.Shop
         const float TitleHeight = 70f;
         const float ButtonHeight = 64f;
         const float ButtonGap = 12f;
+        // ShowInView: on the right of the view, nearer the camera than what it frames.
+        const float ViewViewportX = 0.78f;
+        const float ViewViewportY = 0.6f;
+        const float ViewDepthShare = 0.7f;
 
         Canvas _canvas;
         RectTransform _rect;
@@ -122,6 +126,24 @@ namespace DieDiceDie.Shop
                 scale / Mathf.Max(parentScale.y, 1e-4f), scale / Mathf.Max(parentScale.z, 1e-4f));
             FaceCamera();
             gameObject.SetActive(true);
+        }
+
+        /// <summary>
+        /// Shows the card on the right of the view, between the camera and <paramref name="focus"/> (so no machine
+        /// hides it), <paramref name="viewShare"/> of the view's width wide: the same place and size on screen whatever
+        /// the camera is framing.
+        /// </summary>
+        public void ShowInView(string title, IReadOnlyList<Option> options, Camera viewCamera, Bounds focus,
+            float viewShare, int columns = 1)
+        {
+            if (viewCamera == null)
+                return;
+
+            Transform cam = viewCamera.transform;
+            float depth = Vector3.Dot(focus.center - cam.position, cam.forward) * ViewDepthShare;
+            float viewWidth = 2f * depth * Mathf.Tan(viewCamera.fieldOfView * 0.5f * Mathf.Deg2Rad) * viewCamera.aspect;
+            Vector3 center = viewCamera.ViewportToWorldPoint(new Vector3(ViewViewportX, ViewViewportY, depth));
+            Show(title, options, center, viewWidth * viewShare, viewCamera, columns);
         }
 
         public void Hide()

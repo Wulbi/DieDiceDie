@@ -5,7 +5,6 @@ using DieDiceDie.UI;
 using GameLogic.Enum;
 using TMPro;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using static DieDiceDie.Shop.ShopKit;
 
 namespace DieDiceDie.Shop
@@ -68,11 +67,7 @@ namespace DieDiceDie.Shop
         const float TagLift = 0.35f;
         // Machine units past the point of a lying pencil.
         const float TagBeyondTip = 0.02f;
-        // Choice card: placed on the right of the view, nearer the camera than the table so no machine hides it,
-        // sized as a share of the view's width.
-        const float CardViewportX = 0.78f;
-        const float CardViewportY = 0.6f;
-        const float CardDepthShare = 0.7f;
+        // Choice card width as a share of the view's width (ShopChoiceCard.ShowInView).
         const float CardViewShare = 0.17f;
         const float GridCardViewShare = 0.21f;
         static readonly Color UsedPencilColor = new(0.5f, 0.5f, 0.5f, 1f);
@@ -199,7 +194,7 @@ namespace DieDiceDie.Shop
 
             int under = -1;
             PencilKind? pencilUnder = null;
-            if (_focused && TryRaycastPointer(out RaycastHit hit))
+            if (_focused && RaycastPointer(ViewCamera, out RaycastHit hit))
             {
                 under = TargetAt(hit.collider);
                 pencilUnder = PencilAt(hit.collider);
@@ -447,13 +442,8 @@ namespace DieDiceDie.Shop
             if (_card == null)
                 _card = ShopChoiceCard.Create(Output, "PencilChoiceCard");
 
-            // Same place and size on screen whatever the camera is framing.
             int columns = PencilFlow.ChoiceColumns(options.Count);
-            float depth = Vector3.Dot(bounds.center - cam.transform.position, cam.transform.forward) * CardDepthShare;
-            float viewWidth = 2f * depth * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * cam.aspect;
-            float width = viewWidth * (columns > 1 ? GridCardViewShare : CardViewShare);
-            Vector3 center = cam.ViewportToWorldPoint(new Vector3(CardViewportX, CardViewportY, depth));
-            _card.Show(title, options, center, width, cam, columns);
+            _card.ShowInView(title, options, cam, bounds, columns > 1 ? GridCardViewShare : CardViewShare, columns);
         }
 
         /// <summary>Offers the picked value to the game; the pencil goes home if it is accepted.</summary>
@@ -916,16 +906,6 @@ namespace DieDiceDie.Shop
         {
             if (_stage != null && _interaction != null && _interaction.Focused == this && target != null)
                 _stage.Focus(target);
-        }
-
-        bool TryRaycastPointer(out RaycastHit hit)
-        {
-            hit = default;
-            Camera cam = ViewCamera;
-            if (cam == null || (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()))
-                return false;
-            Ray ray = cam.ScreenPointToRay(PointerScreenPosition());
-            return Physics.Raycast(ray, out hit, 200f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
         }
     }
 }

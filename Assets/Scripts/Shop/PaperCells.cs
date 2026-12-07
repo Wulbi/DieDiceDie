@@ -111,30 +111,8 @@ namespace DieDiceDie.Shop
         }
 
         TextMeshPro CreateText(Transform parent, Vector3 position, Quaternion rotation, Vector2 size, string text,
-            float maxFontSize)
-        {
-            var go = new GameObject("Text");
-            go.transform.SetParent(parent, false);
-            go.transform.SetLocalPositionAndRotation(position, rotation);
-            var label = go.AddComponent<TextMeshPro>();
-            label.font = CasinoTheme.Font;
-            label.text = text;
-            label.color = CasinoTheme.Ink;
-            label.fontStyle = FontStyles.Bold;
-            label.alignment = TextAlignmentOptions.Center;
-            label.textWrappingMode = TextWrappingModes.NoWrap;
-            label.enableAutoSizing = true;
-            label.fontSizeMin = 0.5f;
-            label.fontSizeMax = maxFontSize;
-            // World-unit text: the rect is in world units, so sizes do not depend on the machine's scale.
-            Vector3 parentScale = parent.lossyScale;
-            float scale = Mathf.Max(parentScale.x, 1e-4f);
-            go.transform.localScale = new Vector3(1f / scale, 1f / Mathf.Max(parentScale.y, 1e-4f),
-                1f / Mathf.Max(parentScale.z, 1e-4f));
-            label.rectTransform.sizeDelta = size * scale;
-            go.layer = gameObject.layer;
-            return label;
-        }
+            float maxFontSize) =>
+            ShopKit.CreateText(parent, position, rotation, size, text, maxFontSize, gameObject.layer);
 
         public bool TryGetId(Collider collider, out int id)
         {
