@@ -18,6 +18,7 @@
 - Task 6은 남은 두 가지만: Score Charm → `AllFlat` 스티커(사용자 결정 2026-12-04), 숫자 칸 7..20 스티커 풀 확장.
 - Task 8 `shops.csv`는 가챠·연필만 기록(스티커는 `stickers.csv`).
 - Task 15 프린터 컨트롤러는 위 `GameManager` 프린터 API만 부른다.
+- **사용자 지시(2026-12-07):** 상점 기계 셋은 Yacht 게임 테이블이 아니라 **별도의 상점 테이블** 위에 둔다(Task 11). 마우스를 올리면 하이라이트되어 고를 수 있다는 것이 보여야 한다(Task 12 호버 강조).
 - 기준선 테스트 수는 Task 0에서 다시 센다(sticker-offers 병합 후 231 + Explicit 1로 기록됨).
 
 ## Global Constraints
