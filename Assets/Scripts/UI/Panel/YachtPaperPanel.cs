@@ -76,7 +76,10 @@ namespace DieDiceDie
                     continue;
                 }
 
-                if (!panelCatalog.TryGetPanelPrefab(pointType, out GameObject prefab) || prefab == null)
+                bool found = panelCatalog.TryGetPanelPrefab(pointType, out GameObject prefab) && prefab != null;
+                if (!found && YachtScoreRules.IsNumberCategory(pointType))
+                    found = panelCatalog.TryGetPanelPrefab(YachtPointEnum.ONES, out prefab) && prefab != null;
+                if (!found)
                 {
                     Debug.LogWarning($"YachtPaperPanel: missing panel prefab for {pointType}.");
                     continue;

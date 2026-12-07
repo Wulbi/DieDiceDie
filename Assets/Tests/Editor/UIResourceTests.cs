@@ -25,7 +25,8 @@ public class UIResourceTests
         Assert.That(catalog, Is.Not.Null);
         foreach (GameLogic.Enum.YachtPointEnum category in Enum.GetValues(typeof(GameLogic.Enum.YachtPointEnum)))
         {
-            if (category == GameLogic.Enum.YachtPointEnum.NONE)
+            // NUM7..NUM20 have no own prefab; YachtPaperPanel falls back to the ONES prefab.
+            if (category == GameLogic.Enum.YachtPointEnum.NONE || category >= GameLogic.Enum.YachtPointEnum.NUM7)
                 continue;
             Assert.That(catalog.TryGetPanelPrefab(category, out _), Is.True, category.ToString());
         }

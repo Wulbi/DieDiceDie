@@ -97,18 +97,15 @@ namespace DieDiceDie.Score
                 return keep;
             }
 
+            if (YachtScoreRules.TryGetNumberFace(category, out int face))
+            {
+                for (int i = 0; i < values.Count; i++)
+                    keep[i] = values[i] == face;
+                return keep;
+            }
+
             switch (category)
             {
-                case YachtPointEnum.ONES:
-                case YachtPointEnum.TWOS:
-                case YachtPointEnum.THREES:
-                case YachtPointEnum.FOURS:
-                case YachtPointEnum.FIVES:
-                case YachtPointEnum.SIXES:
-                    int face = category - YachtPointEnum.ONES + 1;
-                    for (int i = 0; i < values.Count; i++)
-                        keep[i] = values[i] == face;
-                    break;
                 case YachtPointEnum.CHOICE:
                     for (int i = 0; i < values.Count; i++)
                         keep[i] = values[i] >= 4;

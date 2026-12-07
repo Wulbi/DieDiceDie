@@ -8,6 +8,36 @@ namespace DieDiceDie
         public const int SmallStraightScore = 15;
         public const int LargeStraightScore = 30;
         public const int YachtScore = 50;
+        public const int MaxNumberFace = 20;
+
+        public static bool TryGetNumberFace(YachtPointEnum c, out int face)
+        {
+            if (c >= YachtPointEnum.ONES && c <= YachtPointEnum.SIXES)
+            {
+                face = (int)c + 1;
+                return true;
+            }
+
+            if (c >= YachtPointEnum.NUM7 && c <= YachtPointEnum.NUM20)
+            {
+                face = (int)c - (int)YachtPointEnum.NUM7 + 7;
+                return true;
+            }
+
+            face = 0;
+            return false;
+        }
+
+        public static bool IsNumberCategory(YachtPointEnum c) => TryGetNumberFace(c, out _);
+
+        public static YachtPointEnum NumberCategory(int face)
+        {
+            if (face >= 1 && face <= 6)
+                return (YachtPointEnum)(face - 1);
+            if (face >= 7 && face <= MaxNumberFace)
+                return (YachtPointEnum)((int)YachtPointEnum.NUM7 + face - 7);
+            return YachtPointEnum.NONE;
+        }
 
         public static readonly YachtPointEnum[] ContainerCategories =
         {
@@ -35,7 +65,7 @@ namespace DieDiceDie
                 YachtPointEnum.SSTRAIGHT => "Small Straight",
                 YachtPointEnum.LSTRAIGHT => "Large Straight",
                 YachtPointEnum.YACHT => "Yacht",
-                _ => string.Empty,
+                _ => TryGetNumberFace(pointType, out int face) ? $"{face}s" : string.Empty,
             };
         }
 
@@ -58,26 +88,14 @@ namespace DieDiceDie
             if (RequiresFullHand(pointType) && dice.Count < 5)
                 return false;
 
+            if (TryGetNumberFace(pointType, out int numberFace))
+            {
+                score = SumFace(dice, numberFace);
+                return true;
+            }
+
             switch (pointType)
             {
-                case YachtPointEnum.ONES:
-                    score = SumFace(dice, 1);
-                    return true;
-                case YachtPointEnum.TWOS:
-                    score = SumFace(dice, 2);
-                    return true;
-                case YachtPointEnum.THREES:
-                    score = SumFace(dice, 3);
-                    return true;
-                case YachtPointEnum.FOURS:
-                    score = SumFace(dice, 4);
-                    return true;
-                case YachtPointEnum.FIVES:
-                    score = SumFace(dice, 5);
-                    return true;
-                case YachtPointEnum.SIXES:
-                    score = SumFace(dice, 6);
-                    return true;
                 case YachtPointEnum.CHOICE:
                     score = SumAll(dice);
                     return true;

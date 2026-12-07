@@ -57,10 +57,46 @@ public class YachtScoreRulesTests
         foreach (YachtPointEnum category in System.Enum.GetValues(typeof(YachtPointEnum)))
         {
             if (category is YachtPointEnum.NONE or YachtPointEnum.SSTRAIGHT or YachtPointEnum.LSTRAIGHT
-                || (category < YachtPointEnum.CHOICE && category != YachtPointEnum.FIVES))
+                || (YachtScoreRules.IsNumberCategory(category) && category != YachtPointEnum.FIVES))
                 continue;
             Assert.That(YachtScoreRules.TryCalculate(category, yacht, out int score), Is.True, category.ToString());
             Assert.That(score, Is.GreaterThan(0), category.ToString());
         }
+    }
+
+    [TestCase(1, YachtPointEnum.ONES)] [TestCase(6, YachtPointEnum.SIXES)]
+    [TestCase(7, YachtPointEnum.NUM7)] [TestCase(20, YachtPointEnum.NUM20)]
+    public void NumberCategoryRoundTrips(int face, YachtPointEnum expected)
+    {
+        Assert.That(YachtScoreRules.NumberCategory(face), Is.EqualTo(expected));
+        Assert.That(YachtScoreRules.TryGetNumberFace(expected, out int f) && f == face);
+    }
+
+    [TestCase(0)] [TestCase(21)]
+    public void NumberCategoryOutOfRangeIsNone(int face) =>
+        Assert.That(YachtScoreRules.NumberCategory(face), Is.EqualTo(YachtPointEnum.NONE));
+
+    [Test]
+    public void EightsSumOnlyEights()
+    {
+        Assert.That(YachtScoreRules.TryCalculate(YachtPointEnum.NUM8, new[] { 8, 8, 3, 7, 1 }, out int s));
+        Assert.That(s, Is.EqualTo(16));
+    }
+
+    [Test]
+    public void SpecialCategoriesAreNotNumbers() =>
+        Assert.That(YachtScoreRules.IsNumberCategory(YachtPointEnum.FULLHOUSE), Is.False);
+
+    [Test]
+    public void HighNumberDisplayName() =>
+        Assert.That(YachtScoreRules.GetDisplayName(YachtPointEnum.NUM12), Is.EqualTo("12s"));
+
+    [Test]
+    public void SerializedValuesOfExistingCategoriesAreUnchanged()
+    {
+        Assert.That((int)YachtPointEnum.YACHT, Is.EqualTo(11));
+        Assert.That((int)YachtPointEnum.NONE, Is.EqualTo(12));
+        Assert.That((int)YachtPointEnum.NUM7, Is.EqualTo(13));
+        Assert.That((int)YachtPointEnum.NUM20, Is.EqualTo(26));
     }
 }
