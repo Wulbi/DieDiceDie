@@ -1459,10 +1459,14 @@ MonoBehaviour:
   m_GameObject: {fileID: 433480538}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: a2458c0ecb634d44eb77149e6fb73731, type: 3}
+  m_Script: {fileID: 11500000, guid: 42c66320f7d11264891b62cc7d63e940, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: DieDiceDie::DieDiceDie.Shop.BasicShopMachine
-  actions: 00000000
+  m_EditorClassIdentifier: DieDiceDie::DieDiceDie.Shop.GachaMachine
+  capsuleShellMaterials:
+  - {fileID: 2100000, guid: 4f7ff928ca822d94d80a70b64dc93a35, type: 2}
+  - {fileID: 2100000, guid: cb5af8de639c1534d82499a4a7d028f2, type: 2}
+  - {fileID: 2100000, guid: 872244eaa03c10c4eb4f5662483ee7a0, type: 2}
+  capsuleBaseMaterial: {fileID: 2100000, guid: 087f3e2a915383b40b2cb660581ce8d4, type: 2}
 --- !u!4 &447995326 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 6138043921473953259, guid: b17090b21a5109244b1c99a828fadc0b, type: 3}
