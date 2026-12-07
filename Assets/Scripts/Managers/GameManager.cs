@@ -28,7 +28,7 @@ public class GameManager : MonoBehaviour
 
     const float OpponentResultSeconds = 0.45f;
     readonly List<YachtPointEnum> _opponentCategories = new();
-    readonly List<Die> _opponentTemplates = new(GameMasterScoreProfile.DicePerHand);
+    readonly List<Die> _opponentTemplates = new(GameMasterScoreProfile.DefaultDicePerHand);
     readonly System.Random _runSeedSource = new();
     System.Random _profileRandom;
     System.Random _opponentRollRandom;
@@ -899,7 +899,7 @@ public class GameManager : MonoBehaviour
             CurrentDuel = _run.CurrentDuel;
             if (!SelectOpponentProfile())
             {
-                InterruptDuel("Null score profile needs a valid weighted band with five dice and a category for each turn.");
+                InterruptDuel("Null score profile needs a valid weighted band whose dice groups add up to its dice count and a category for each turn.");
                 return;
             }
         }

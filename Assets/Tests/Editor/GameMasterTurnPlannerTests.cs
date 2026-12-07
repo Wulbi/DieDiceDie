@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using DieDiceDie;
 using DieDiceDie.Rolls;
 using DieDiceDie.Score;
 using GameLogic.Enum;
@@ -92,5 +93,22 @@ public class GameMasterTurnPlannerTests
             RollResolver.Uniform(), new RollState(1, 1, 3, 0, 0), new Random(5), rolls, out int rerollsUsed);
         Assert.That(rerollsUsed, Is.GreaterThan(0));
         Assert.That(rolls.Count, Is.EqualTo(rerollsUsed + 1));
+    }
+
+    [Test]
+    public void PlansSevenMixedDice()
+    {
+        var dice = new List<int[]>();
+        for (int i = 0; i < 5; i++)
+            dice.Add(new[] { 1, 2, 3, 4, 5, 6 });
+        for (int i = 0; i < 2; i++)
+            dice.Add(new[] { 1, 2, 3, 4, 5, 6, 7, 8 });
+        var categories = new[] { YachtScoreRules.NumberCategory(8), YachtPointEnum.YACHT, YachtPointEnum.CHOICE };
+        int[] faces = null;
+        Assert.DoesNotThrow(() => faces = GameMasterTurnPlanner.PlanFaces(dice, categories,
+            new ScorecardState(categories.Length), 1000, 2, RollResolver.Uniform(), new RollState(1, 1, 2, 0, 0),
+            new Random(3), null, out _));
+        Assert.That(faces.Length, Is.EqualTo(7));
+        CollectionAssert.Contains(categories, YachtPointEnum.NUM8);
     }
 }

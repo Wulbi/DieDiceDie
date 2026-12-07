@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using DieDiceDie.Dice;
 using DieDiceDie.Score;
 using NUnit.Framework;
 using UnityEngine;
@@ -48,6 +50,56 @@ public class GameMasterScoreProfileTests
             profile.TrySelectBand(first, Slots, duel, out var a);
             profile.TrySelectBand(second, Slots, duel, out var b);
             Assert.That(a, Is.SameAs(b));
+        }
+    }
+
+    static GameMasterScoreProfile BuildProfile(int diceCount, int groups, int perGroup)
+    {
+        var shipped = new List<Die>();
+        Assert.That(Load().TrySelectBand(new System.Random(0), Slots, 1, out var band), Is.True);
+        band.CopyDiceTo(shipped);
+        int id = shipped[0].GetInstanceID();
+
+        var sb = new System.Text.StringBuilder();
+        sb.Append("{\"bands\":[{\"displayName\":\"Six\",\"selectionWeight\":1,\"minTargetScore\":1,")
+          .Append("\"maxTargetScore\":2,\"minDuel\":1,\"maxDuel\":10,\"diceCount\":").Append(diceCount)
+          .Append(",\"categories\":[0,1,2,3,4,5],\"dice\":[");
+        for (int i = 0; i < groups; i++)
+        {
+            if (i > 0) sb.Append(',');
+            sb.Append("{\"prefab\":{\"instanceID\":").Append(id).Append("},\"count\":").Append(perGroup).Append('}');
+        }
+        sb.Append("]}]}");
+
+        var profile = ScriptableObject.CreateInstance<GameMasterScoreProfile>();
+        JsonUtility.FromJsonOverwrite(sb.ToString(), profile);
+        return profile;
+    }
+
+    [Test]
+    public void SixDiceBandValidWhenCountSix()
+    {
+        var profile = BuildProfile(6, 6, 1);
+        Assert.That(profile.TrySelectBand(new System.Random(1), Slots, 1, out var band), Is.True);
+        Assert.That(band.DiceCount, Is.EqualTo(6));
+        Object.DestroyImmediate(profile);
+    }
+
+    [Test]
+    public void SixDiceBandInvalidWhenCountFive()
+    {
+        var profile = BuildProfile(5, 6, 1);
+        Assert.That(profile.TrySelectBand(new System.Random(1), Slots, 1, out _), Is.False);
+        Object.DestroyImmediate(profile);
+    }
+
+    [Test]
+    public void ShippedProfileStillFive()
+    {
+        for (int duel = 1; duel <= 5; duel++)
+        {
+            Assert.That(Load().TrySelectBand(new System.Random(duel), Slots, duel, out var band), Is.True);
+            Assert.That(band.DiceCount, Is.EqualTo(5), band.DisplayName);
         }
     }
 }

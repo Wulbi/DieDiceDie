@@ -9,7 +9,7 @@ namespace DieDiceDie.Score
     [CreateAssetMenu(menuName = "DieDiceDie/Game Master Score Profile")]
     public sealed class GameMasterScoreProfile : ScriptableObject
     {
-        public const int DicePerHand = 5;
+        public const int DefaultDicePerHand = 5;
 
         [Serializable]
         public sealed class Band
@@ -28,6 +28,7 @@ namespace DieDiceDie.Score
             [SerializeField, Min(0)] int rerollsPerTurn;
             [SerializeField, Min(1)] int minDuel = 1;
             [SerializeField, Min(1)] int maxDuel = 10;
+            [SerializeField, Min(1)] int diceCount = DefaultDicePerHand;
             [SerializeField] YachtPointEnum[] categories = (YachtPointEnum[])YachtScoreRules.ContainerCategories.Clone();
             [SerializeField] DiceGroup[] dice = Array.Empty<DiceGroup>();
 
@@ -38,6 +39,7 @@ namespace DieDiceDie.Score
             public int RerollsPerTurn => rerollsPerTurn;
             public int MinDuel => minDuel;
             public int MaxDuel => maxDuel;
+            public int DiceCount => diceCount;
             public IReadOnlyList<YachtPointEnum> Categories => categories;
 
             public bool HasValidConfiguration(int scoreSlotCount)
@@ -56,12 +58,12 @@ namespace DieDiceDie.Score
                 foreach (var group in dice)
                 {
                     if (group.prefab == null || group.prefab.FaceCount < 2
-                        || group.count < 1 || group.count > DicePerHand - count)
+                        || group.count < 1 || group.count > diceCount - count)
                         return false;
                     count += group.count;
                 }
 
-                return count == DicePerHand;
+                return count == diceCount;
             }
 
             internal void CopyDiceTo(List<Die> destination)
