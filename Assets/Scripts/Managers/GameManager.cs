@@ -254,7 +254,10 @@ public class GameManager : MonoBehaviour
         if (!_shopVisit.TryUse(ShopAction.NumberPencil))
             return false;
 
+        YachtPointEnum previous = _activeYachtPointTypes[slotIndex];
         _activeYachtPointTypes[slotIndex] = category;
+        WriteShopLog("pencil_number", slotIndex.ToString(), YachtScoreRules.GetDisplayName(previous),
+            YachtScoreRules.GetDisplayName(category));
         YachtPointTypesChanged?.Invoke();
         return true;
     }
@@ -276,7 +279,10 @@ public class GameManager : MonoBehaviour
         if (!_shopVisit.TryUse(ShopAction.SpecialPencil))
             return false;
 
+        YachtPointEnum previousType = _activeYachtPointTypes[slotIndex];
         _activeYachtPointTypes[slotIndex] = newType;
+        WriteShopLog("pencil_special", slotIndex.ToString(), YachtScoreRules.GetDisplayName(previousType),
+            YachtScoreRules.GetDisplayName(newType));
         YachtPointTypesChanged?.Invoke();
         return true;
     }
@@ -403,6 +409,7 @@ public class GameManager : MonoBehaviour
             return false;
 
         _gachaOffers.AddRange(GachaRoller.Roll(_shopRandom));
+        WriteShopLog("gacha_offer", string.Join(";", _gachaOffers), string.Empty, string.Empty);
         GachaOffersChanged?.Invoke();
         return true;
     }
@@ -418,7 +425,30 @@ public class GameManager : MonoBehaviour
         if (!canApply || !_shopVisit.TryUse(ShopAction.Gacha))
             return false;
 
-        return replaceIndex < 0 ? TryAddPlayerDie(kind) : TryReplacePlayerDie(replaceIndex, kind);
+        string before = string.Empty;
+        if (replaceIndex >= 0)
+        {
+            Die replaced = GetTemplateDie(replaceIndex);
+            before = replaced != null ? ((DieKind)replaced.FaceCount).ToString() : string.Empty;
+        }
+
+        bool applied = replaceIndex < 0 ? TryAddPlayerDie(kind) : TryReplacePlayerDie(replaceIndex, kind);
+        if (applied)
+            WriteShopLog("gacha_take", replaceIndex < 0 ? "add" : "replace:" + replaceIndex, before, kind.ToString());
+        return applied;
+    }
+
+    /// <summary>Must not throw: shop logging never interrupts gameplay.</summary>
+    void WriteShopLog(string action, string detail, string before, string after)
+    {
+        try
+        {
+            _playLog?.WriteShop(new ShopLogEntry(CurrentLogContext(), action, detail, before, after));
+        }
+        catch (Exception e)
+        {
+            Debug.LogException(e, this);
+        }
     }
 
     bool CanCreatePlayerDie(DieKind kind) =>
@@ -496,7 +526,9 @@ public class GameManager : MonoBehaviour
         if (!_shopVisit.TryUse(ShopAction.FacePencil))
             return false;
 
+        int oldValue = die.GetFaceValue(faceIndex);
         die.SetFaceValue(faceIndex, value);
+        WriteShopLog("pencil_face", $"die:{dieIndex};face:{faceIndex}", oldValue.ToString(), value.ToString());
         PlayerDiceChanged?.Invoke();
         return true;
     }

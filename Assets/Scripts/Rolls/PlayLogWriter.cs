@@ -17,9 +17,11 @@ namespace DieDiceDie.Rolls
 
         const string StickersHeader = "run_seed,condition,duel,visit_print_index,cost_type,cost,pity_before,strategy_scores,shown,base_probs,final_probs,top_prob_base,top_prob_final,strategy_prob_base,strategy_prob_final,modules,picked,picked_tier";
 
+        const string ShopsHeader = "run_seed,condition,duel,attempt,turn,action,detail,before,after";
+
         static readonly char[] QuoteTriggers = { ',', '"', '\n', '\r' };
 
-        TextWriter _rolls, _turns, _duels, _runs, _stickers;
+        TextWriter _rolls, _turns, _duels, _runs, _stickers, _shops;
         bool _warned;
         bool _disposed;
 
@@ -35,6 +37,7 @@ namespace DieDiceDie.Rolls
                 _duels = OpenFile(directory, "duels.csv");
                 _runs = OpenFile(directory, "runs.csv");
                 _stickers = OpenFile(directory, "stickers.csv");
+                _shops = OpenFile(directory, "shops.csv");
                 Enabled = true;
                 WriteHeaders();
             }
@@ -46,13 +49,14 @@ namespace DieDiceDie.Rolls
         }
 
         public PlayLogWriter(TextWriter rolls, TextWriter turns, TextWriter duels, TextWriter runs,
-            TextWriter stickers = null)
+            TextWriter stickers = null, TextWriter shops = null)
         {
             _rolls = rolls;
             _turns = turns;
             _duels = duels;
             _runs = runs;
             _stickers = stickers;
+            _shops = shops;
             Enabled = true;
             try { WriteHeaders(); }
             catch (Exception e) { Fail(e); }
@@ -68,6 +72,7 @@ namespace DieDiceDie.Rolls
             WriteLine(_duels, DuelsHeader);
             WriteLine(_runs, RunsHeader);
             if (_stickers != null) WriteLine(_stickers, StickersHeader);
+            if (_shops != null) WriteLine(_shops, ShopsHeader);
         }
 
         /// <summary>
@@ -156,6 +161,18 @@ namespace DieDiceDie.Rolls
             catch (Exception ex) { Fail(ex); }
         }
 
+        public void WriteShop(ShopLogEntry e)
+        {
+            if (!Enabled || _shops == null) return;
+            try
+            {
+                LogContext c = e.Context;
+                WriteLine(_shops, string.Join(",", Num(c.RunSeed), Text(c.Condition), Num(c.Duel),
+                    Num(c.Attempt), Num(c.Turn), Text(e.Action), Text(e.Detail), Text(e.Before), Text(e.After)));
+            }
+            catch (Exception ex) { Fail(ex); }
+        }
+
         public void Dispose()
         {
             if (_disposed) return;
@@ -166,12 +183,12 @@ namespace DieDiceDie.Rolls
 
         void CloseAll()
         {
-            foreach (TextWriter w in new[] { _rolls, _turns, _duels, _runs, _stickers })
+            foreach (TextWriter w in new[] { _rolls, _turns, _duels, _runs, _stickers, _shops })
             {
                 try { w?.Dispose(); }
                 catch { /* closing must not throw */ }
             }
-            _rolls = _turns = _duels = _runs = _stickers = null;
+            _rolls = _turns = _duels = _runs = _stickers = _shops = null;
         }
 
         void Fail(Exception e)

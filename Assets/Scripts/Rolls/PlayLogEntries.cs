@@ -136,6 +136,26 @@ namespace DieDiceDie.Rolls
         public string PickedTier { get; }
     }
 
+    /// <summary>One shops.csv row: a single shop action (gacha offer/take or a pencil edit). Stickers are in stickers.csv.</summary>
+    public readonly struct ShopLogEntry
+    {
+        public ShopLogEntry(LogContext context, string action, string detail, string before, string after)
+        {
+            Context = context;
+            Action = action;
+            Detail = detail;
+            Before = before;
+            After = after;
+        }
+
+        public LogContext Context { get; }
+        /// <summary>gacha_offer, gacha_take, pencil_number, pencil_special or pencil_face.</summary>
+        public string Action { get; }
+        public string Detail { get; }
+        public string Before { get; }
+        public string After { get; }
+    }
+
     /// <summary>Outcome and end-reason values written to duels.csv and runs.csv.</summary>
     public static class PlayLogOutcome
     {

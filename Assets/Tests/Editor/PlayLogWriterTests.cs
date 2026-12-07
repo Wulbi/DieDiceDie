@@ -184,6 +184,36 @@ namespace DieDiceDie.Tests
         }
 
         [Test]
+        public void WritesShopHeaderAndRow()
+        {
+            var shops = new StringWriter();
+            using var writer = new PlayLogWriter(new StringWriter(), new StringWriter(),
+                new StringWriter(), new StringWriter(), null, shops);
+            writer.WriteShop(new ShopLogEntry(Ctx(), "gacha_take", "replace:2", "D6", "D20"));
+            string[] lines = Lines(shops);
+            Assert.AreEqual("run_seed,condition,duel,attempt,turn,action,detail,before,after", lines[0]);
+            Assert.AreEqual("42,uniform,2,1,3,gacha_take,replace:2,D6,D20", lines[1]);
+        }
+
+        [Test]
+        public void WriteShop_QuotesCommasAndAllowsEmptyBefore()
+        {
+            var shops = new StringWriter();
+            using var writer = new PlayLogWriter(new StringWriter(), new StringWriter(),
+                new StringWriter(), new StringWriter(), null, shops);
+            writer.WriteShop(new ShopLogEntry(Ctx(), "pencil_number", "1", "", "A, B"));
+            Assert.AreEqual("42,uniform,2,1,3,pencil_number,1,,\"A, B\"", Lines(shops)[1]);
+        }
+
+        [Test]
+        public void NoShopWriter_IgnoresShopRows()
+        {
+            using var writer = Create();
+            Assert.DoesNotThrow(() => writer.WriteShop(new ShopLogEntry(Ctx(), "gacha_offer", "D6", "", "")));
+            Assert.IsTrue(writer.Enabled);
+        }
+
+        [Test]
         public void NoStickerWriter_IgnoresStickerRows()
         {
             using var writer = Create();
