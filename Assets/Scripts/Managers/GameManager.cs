@@ -236,12 +236,32 @@ public class GameManager : MonoBehaviour
         _scorecard = turnsPerLoop > 0 ? new ScorecardState(turnsPerLoop) : null;
     }
 
-    public bool TryReplaceYachtPointType(int slotIndex, YachtPointEnum newType)
+    public bool TryWriteNumberCategory(int slotIndex, int number)
     {
-        if (!CanUseShop)
+        if (!CanUseShopAction(ShopAction.NumberPencil))
             return false;
 
-        if (_shopVisit.IsUsed(ShopAction.SpecialPencil))
+        if (slotIndex < 0 || slotIndex >= _activeYachtPointTypes.Count)
+            return false;
+
+        if (!PencilRules.IsValidNumber(number, MaxPlayerFace))
+            return false;
+
+        YachtPointEnum category = YachtScoreRules.NumberCategory(number);
+        if (category == YachtPointEnum.NONE || _activeYachtPointTypes.Contains(category))
+            return false; // same slot or already on the scorecard
+
+        if (!_shopVisit.TryUse(ShopAction.NumberPencil))
+            return false;
+
+        _activeYachtPointTypes[slotIndex] = category;
+        YachtPointTypesChanged?.Invoke();
+        return true;
+    }
+
+    public bool TryReplaceYachtPointType(int slotIndex, YachtPointEnum newType)
+    {
+        if (!CanUseShopAction(ShopAction.SpecialPencil))
             return false;
 
         if (slotIndex < 0 || slotIndex >= _activeYachtPointTypes.Count)
@@ -253,8 +273,10 @@ public class GameManager : MonoBehaviour
         if (_activeYachtPointTypes[slotIndex] == newType)
             return false;
 
+        if (!_shopVisit.TryUse(ShopAction.SpecialPencil))
+            return false;
+
         _activeYachtPointTypes[slotIndex] = newType;
-        _shopVisit.TryUse(ShopAction.SpecialPencil);
         YachtPointTypesChanged?.Invoke();
         return true;
     }
@@ -453,7 +475,7 @@ public class GameManager : MonoBehaviour
 
     public bool TrySetTemplateDieFaceValue(int dieIndex, int faceIndex, int value)
     {
-        if (!CanUseShop)
+        if (!CanUseShopAction(ShopAction.FacePencil))
             return false;
 
         Die die = GetTemplateDie(dieIndex);
@@ -463,13 +485,17 @@ public class GameManager : MonoBehaviour
         if (faceIndex < 0 || faceIndex >= die.FaceCount)
             return false;
 
-        if (value < 1 || value > 6)
+        if (!PencilRules.IsValidFaceValue(value, die.FaceCount))
             return false;
 
         if (die.GetFaceValue(faceIndex) == value)
             return false;
 
+        if (!_shopVisit.TryUse(ShopAction.FacePencil))
+            return false;
+
         die.SetFaceValue(faceIndex, value);
+        PlayerDiceChanged?.Invoke();
         return true;
     }
 
@@ -810,7 +836,7 @@ public class GameManager : MonoBehaviour
                 _shopVisit.Reset();
                 ClearGachaOffers();
                 _pencilOffers.Clear();
-                _pencilOffers.AddRange(CategoryOfferDrawer.Draw(pencilOfferWeights, _activeYachtPointTypes,
+                _pencilOffers.AddRange(CategoryOfferDrawer.Draw(PencilRules.SpecialWeights(pencilOfferWeights), _activeYachtPointTypes,
                     CategoryOfferDrawer.DefaultOfferCount, _shopRandom));
                 _stickerPrinter.BeginVisit(stickerBoard != null ? stickerBoard.Count(StickerEffect.ShopFreeReprint) : 0);
                 UIManager.Instance?.PushPanel(UIPanelType.SHOP_PANEL);

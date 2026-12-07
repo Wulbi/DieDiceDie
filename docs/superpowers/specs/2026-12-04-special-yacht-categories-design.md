@@ -27,3 +27,5 @@
 
 ## 완료 기준
 12개 족보 점수 테스트와 후보 뽑기 테스트, 기존 117개 테스트 통과, 특수 족보로 교체 후 대결 완주 스크린샷을 `docs/thesis-screenshots/categories/`에 남김.
+
+- 연필 분리(shop-machines Task 5): `PencilOffers`는 이제 특수(숫자 아닌) 족보만 뽑는다. 숫자 칸은 숫자 연필(`TryWriteNumberCategory`)의 몫이다.
