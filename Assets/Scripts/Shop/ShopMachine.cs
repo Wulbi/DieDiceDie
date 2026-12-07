@@ -224,13 +224,19 @@ namespace DieDiceDie.Shop
         }
 
         /// <summary>World bounds of the machine's visible parts (not the spent label).</summary>
-        internal bool TryGetBounds(out Bounds bounds)
+        internal bool TryGetBounds(out Bounds bounds) => TryGetVisibleBounds(transform, out bounds);
+
+        /// <summary>
+        /// World bounds of the active renderers under <paramref name="root"/>, leaving out every machine's
+        /// "사용함" spent label (it sits pulled toward the camera, so it would push any framing back).
+        /// </summary>
+        internal static bool TryGetVisibleBounds(Transform root, out Bounds bounds)
         {
             bounds = default;
             bool any = false;
-            foreach (Renderer r in GetComponentsInChildren<Renderer>(false))
+            foreach (Renderer r in root.GetComponentsInChildren<Renderer>(false))
             {
-                if (IsLabelPart(r))
+                if (IsUnderSpentLabel(r.transform, root))
                     continue;
                 if (!any)
                 {
@@ -248,6 +254,20 @@ namespace DieDiceDie.Shop
 
         // The label and its TMP sub-meshes (the Korean fallback glyphs render in a child without a TMP_Text).
         bool IsLabelPart(Renderer r) => _spentLabel != null && r.transform.IsChildOf(_spentLabel.transform);
+
+        // By name, so it also works from a root above the machine (the gacha frames its whole anchor).
+        static bool IsUnderSpentLabel(Transform t, Transform root)
+        {
+            for (; t != null; t = t.parent)
+            {
+                if (t.name == SpentLabelName)
+                    return true;
+                if (t == root)
+                    return false;
+            }
+
+            return false;
+        }
 
         static void SetWorldScale(Transform t, float worldScale)
         {

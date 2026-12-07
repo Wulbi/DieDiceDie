@@ -42,7 +42,7 @@ namespace DieDiceDie.Shop
         {
             Camera cam = StageCamera;
             if (!_shown || machine == null || cam == null || overviewPose == null
-                || !TryGetRendererBounds(machine, out Bounds bounds))
+                || !ShopMachine.TryGetVisibleBounds(machine, out Bounds bounds))
                 return;
 
             BlendTo(FramePose(bounds.center, bounds.extents.magnitude, overviewPose.rotation, cam.fieldOfView,
@@ -161,26 +161,6 @@ namespace DieDiceDie.Shop
 
         static Transform MachineAt(Transform anchor) =>
             anchor == null ? null : anchor.childCount > 0 ? anchor.GetChild(0) : anchor;
-
-        static bool TryGetRendererBounds(Transform root, out Bounds bounds)
-        {
-            bounds = default;
-            bool any = false;
-            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
-            {
-                if (!any)
-                {
-                    bounds = r.bounds;
-                    any = true;
-                }
-                else
-                {
-                    bounds.Encapsulate(r.bounds);
-                }
-            }
-
-            return any;
-        }
 
         /// <summary>Smoothstep blend between two camera poses; <paramref name="t"/> is clamped to 0..1.</summary>
         public static Pose BlendPose(Pose from, Pose to, float t)
