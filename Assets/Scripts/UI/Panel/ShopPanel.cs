@@ -92,9 +92,8 @@ namespace DieDiceDie
         }
 
         // The shop machines on the table are the shop now: the hub shrinks to a strip along the bottom edge with the
-        // credits and "다음 라운드"; the 2D sub-shop buttons are hidden (their route is removed later). The Score
-        // Sticker and Reroll Token cards are hidden too (user direction 2026-12-07; their purchase logic stays), so
-        // the strip is a centered card instead of the full width.
+        // credits and "다음 라운드"; the 2D sub-shop buttons are hidden (their route is removed later). Without the old
+        // credit offer cards (removed 2026-12-07) the strip is a centered card instead of the full width.
         void LayoutAsBottomStrip()
         {
             SetAnchors(transform, 0.3f, 0f, 0.7f, BottomStripTop);
@@ -103,13 +102,6 @@ namespace DieDiceDie
                 Transform button = transform.Find(buttonName);
                 if (button != null)
                     button.gameObject.SetActive(false);
-            }
-
-            foreach (string card in new[] { "Score Charm", "Reroll Token" })
-            {
-                Transform offer = transform.Find(card);
-                if (offer != null)
-                    offer.gameObject.SetActive(false);
             }
 
             SetAnchors(transform.Find("Run Credits"), 0.05f, 0.64f, 0.95f, 0.92f);
@@ -171,10 +163,7 @@ namespace DieDiceDie
             if (growthView == null)
             {
                 var font = GetComponentInChildren<TMP_Text>(true)?.font;
-                growthView = new GrowthShopView(transform, font,
-                    () => GameManager.Instance?.TryBuyScorePerk(),
-                    () => GameManager.Instance?.TryBuyRerollToken(),
-                    game.StickerTuning.allFlatBonus);
+                growthView = new GrowthShopView(transform, font);
             }
 
             growthState = game.Growth;

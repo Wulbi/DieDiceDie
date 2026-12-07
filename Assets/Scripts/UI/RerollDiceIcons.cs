@@ -45,7 +45,7 @@ namespace DieDiceDie.UI
         }
 
         /// <summary>Shows max(remaining, max) dice; the last <paramref name="remaining"/> are lit, spent ones on the left are greyed out.
-        /// Reroll tokens can push remaining above max, in which case every die is lit.</summary>
+        /// If remaining is above max, every die is lit.</summary>
         public void SetCount(int remaining, int max)
         {
             remaining = Mathf.Max(0, remaining);

@@ -16,8 +16,6 @@ namespace DieDiceDie
         UnityEngine.UI.Button continueButton;
         UnityEngine.UI.Button practiceButton;
         TMP_Text practiceLabel;
-        UnityEngine.UI.Button tokenButton;
-        TMP_Text tokenLabel;
 
         public override void OnEnter(params object[] datas)
         {
@@ -113,9 +111,6 @@ namespace DieDiceDie
 
             practiceButton.gameObject.SetActive(game.CanStartTutorial);
             practiceLabel.text = game.TutorialComplete ? "Start duel" : game.TutorialActive ? "Skip practice" : "Learn controls";
-            tokenButton.gameObject.SetActive(game.CanUsePlayerControls && !game.TutorialActive && game.Growth.RerollTokenCount > 0);
-            tokenButton.interactable = game.CanUseRerollToken;
-            tokenLabel.text = $"Extra roll ({game.Growth.RerollTokenCount})";
 
             continueButton.gameObject.SetActive(game.Phase == GameManager.ProgressPhase.RoundResult);
             continueLabel.text = game.Outcome switch
@@ -149,9 +144,6 @@ namespace DieDiceDie
                 () => GameManager.Instance?.ContinueFromRoundResult());
             (practiceButton, practiceLabel) = CreateAction("Tutorial Action", panelRect, -560f,
                 () => GameManager.Instance?.ToggleTutorial());
-            // Continue (RoundResult only) and Token (only while the player can act) are never active together, so sharing x = +560 is intentional.
-            (tokenButton, tokenLabel) = CreateAction("Reroll Token Action", panelRect, 560f,
-                () => GameManager.Instance?.TryUseRerollToken());
 
             rerollIcons = RerollDiceIcons.Create(panelRect);
             var iconRect = (RectTransform)rerollIcons.transform;

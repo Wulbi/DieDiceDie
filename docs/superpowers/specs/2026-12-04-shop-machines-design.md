@@ -25,7 +25,7 @@
 - 비목표
   - 크레딧 비용(사용자가 나중에 추가). 비용을 붙일 자리만 남긴다.
   - subtotal 보너스 줄과 그것을 강화하는 스티커(subtotal 기능이 생긴 뒤).
-  - Reroll Token 정리(크레딧 체계와 함께). 이번엔 작은 2D 패널로 그대로 둔다. (Score Charm은 스티커로 합치므로 여기서 빠짐)
+  - ~~Reroll Token 정리(크레딧 체계와 함께). 이번엔 작은 2D 패널로 그대로 둔다.~~ → Reroll Token·Score Sticker 구매는 UI와 로직 모두 제거 (2026-12-07 사용자 요청으로 로직까지 제거, 추후 스티커 프린터로 통합)
   - 가챠·프린터 모델 수정(이미 있는 프리팹을 그대로 쓴다). 연필깎이 모델만 연필 세 자루로 고친다.
 - 실패 조건 (동작은 해도 실패)
   - 조작이 버튼 클릭 한 번과 다를 바 없이 느껴진다(손잡이를 끌지 않고 클릭만으로 끝남 등).
@@ -46,6 +46,8 @@
 | 연필 종류 | 세 자루: ① 숫자 칸 연필(칸을 "숫자 N 칸"으로, N 선택) ② 특수 족보 연필(나오는 족보 3가지 중 선택, 랜덤) ③ 주사위 면 연필 |
 | 연필 모델 | 연필깎이 모델에 연필 **세 자루**가 있어야 한다(런타임 복제가 아니라 모델에 직접) |
 | 상점 위치 | Yacht 게임 테이블과 별개인 상점 테이블 위. 마우스를 올리면 하이라이트되어 선택 가능함을 보여 줌 (2026-12-07) |
+| 상점 배치·조명 | 기계 셋이 상점 테이블의 왼쪽(가챠)·가운데(연필깎이)·오른쪽(라벨 프린터, 조금 크게)에 확실히 놓인다. 상점 테이블엔 금색 테두리 없음. 늘 켜진 스팟라이트는 없고, 마우스를 올린 기계에만 스팟라이트가 비춘다 (2026-12-07) |
+| 크레딧 상점 버튼 | 하단 띠에서 Score Sticker·Reroll Token 구매 버튼과 그 구매 로직(대결 중 "Extra roll" 버튼 포함)을 없앤다. 띠엔 크레딧과 "다음 라운드"만. 크레딧 자체는 프린터 재인쇄에 쓰므로 유지 (2026-12-07, 추후 스티커 프린터로 통합) |
 | charms | 이름만 charm이고 스티커와 같은 역할 → 스티커로 합친다. 크레딧 상점 Score Charm(+2)도 함께 합침 |
 | 숫자 범위 | 주사위 크기만큼: D8이면 8까지, D20이면 20까지. 숫자 칸 규칙을 일반화 |
 | Null 주사위 | 설정으로 5개 이상도 가능하게. 지금 값은 5로 고정 |
@@ -79,7 +81,7 @@
 - **스티커 = 지금의 charm**(런 동안 유지, 런 리셋 시 비움). 새 체계를 옆에 만들지 않고 charm을 스티커로 바꾼다:
   - `Assets/Scripts/Charms/CategoryCharmManager.cs` → `Assets/Scripts/Stickers/StickerBoard.cs`로 이름을 바꾼다(`.meta`를 같이 옮겨 스크립트 GUID 유지 → Game.unity 컴포넌트 참조 그대로). 지금 인스펙터 목록 `categoryBonuses`는 씬에서 비어 있으므로 지우고, 런 중 붙인 스티커 목록(`Apply`/`Reset`)에서 modifier를 만든다. `ModifiersChanged` 이벤트(점수표 칸이 이미 구독 중)는 그대로 쓴다.
   - `GameManager.CategoryCharms` → `Stickers`(필드는 `FormerlySerializedAs("categoryCharms")`).
-  - 크레딧 상점의 **Score Charm**(+2 모든 기록 점수, `RunGrowthState.ApplyScorePerk`)도 스티커다 → `AllBoost(+2)` 스티커로 바꿔 `StickerBoard`에 붙인다. 사는 경로(크레딧·1회 한정)는 크레딧 체계 정리 전까지 그대로 두고, 이름만 "Score Sticker"로 바꾼다(사용자 확인 2026-12-04).
+  - 크레딧 상점의 **Score Charm**(+2 모든 기록 점수, `RunGrowthState.ApplyScorePerk`)도 스티커다 → `AllBoost(+2)` 스티커로 바꿔 `StickerBoard`에 붙인다. 사는 경로(크레딧·1회 한정)는 크레딧 체계 정리 전까지 그대로 두고, 이름만 "Score Sticker"로 바꾼다(사용자 확인 2026-12-04). (2026-12-07 사용자 요청으로 로직까지 제거, 추후 스티커 프린터로 통합) `AllFlat` 스티커 자체는 일반 스티커로 남는다.
   - 종류: `CategoryBoost(category, +N)`: 그 족보로 기록한 점수 +N. `FaceBoost(face, +N)`: 그 눈이 나온 주사위 하나당 +N(유효한 기록일 때만). `AllBoost(+N)`: 모든 유효한 기록 +N(옛 Score Charm). `RerollPlus`: 턴당 최대 리롤 +1(기존 `TryPurchaseRerollUpgrade` 효과).
   - 적용 위치: 기존 `ICategoryScoreModifier` 파이프라인(`FlatCategoryBonusModifier` 재사용). 눈 스티커는 주사위 값이 필요하므로 `ICategoryScoreModifier.Apply`가 `ScoreContext`도 받게 고친다(구현체가 하나뿐이라 작은 변경). 수치 N은 상수 표(Claude 판단: 족보 +5, 눈 +1, 전체 +2).
   - 눈 스티커는 **숫자 기준**(어느 주사위든 그 눈이 나오면 적용). 족보 스티커는 **족보 기준**: 연필로 그 족보를 점수표에서 빼면 쉬고, 다시 들어오면 적용(Claude 판단).
@@ -91,7 +93,7 @@
 
 - `ProgressPhase.Shop` 진입 시 카메라가 PlayArea 테이블의 **상점 시점**으로 부드럽게 이동하고, 세 기계 프리팹이 테이블 위에 나타난다(대결 중에는 숨김). 배치는 플레이어 쪽 테이블 가장자리에 좌→우 가챠·연필깎이·프린터.
 - 기계에 마우스를 올리면 외곽 강조, 클릭하면 그 기계에 카메라가 다가간다(뒤로 가기: 우클릭/Esc/버튼). 사용한 기계는 어둡게 + "사용함" 표시.
-- 화면 하단 2D: "다음 라운드" 버튼, 크레딧 상점 작은 패널(Score Sticker·Reroll Token). 기존 2D 하위 패널 셋은 제거(또는 비활성).
+- 화면 하단 2D: "다음 라운드" 버튼과 크레딧 표시. (2026-12-07: Score Sticker·Reroll Token 버튼은 사용자 요청으로 뺌.) 기존 2D 하위 패널 셋은 제거(또는 비활성).
 - 실제 프리팹을 바로 쓴다(임시 도형 프리팹 없음). 코드는 자식 이름으로만 부품을 찾는다. 이름 계약: 가챠 `Body`, `Dome`, `DiceInside/Die_0..6`, `Handle`, `Outlet`, `Outlet/Lid` · 연필깎이 `ScoreSheet`, `Body`, `Crank`, `PencilSocket`, `Pencil_Number`, `Pencil_Special`, `Pencil_Face`(각각 자식 `Tip`) · 프린터 `Body`, `PaperStrip/Seg0/Seg1/Seg2`, 각 Seg 아래 `Sticker_*`.
 - **연필깎이 모델 수정(연필 세 자루)**: 지금 구멍에 꽂혀 있는 `Pencil` 하나를 빼고, 구멍 위치에 빈 그룹 `PencilSocket`(옛 `Pencil` 피벗 자리, 로컬 +Y = 연필이 꽂히는 반대 방향)을 둔다. 연필 세 자루는 점수표 옆 테이블에 나란히 눕혀 둔다. 각 연필 그룹의 피벗·축은 옛 `Pencil`과 같다(몸통/깎인 끝 경계, 로컬 +Y = 연필 길이) → 코드가 연필 Transform을 `PencilSocket`에 맞추면 그대로 꽂힌다. 몸통 색으로 구분(숫자 칸 = 파랑, 특수 족보 = 빨강, 주사위 면 = 초록; 머티리얼 3개 추가). 연필마다 클릭용 `CapsuleCollider`를 두고, 루트 `BoxCollider`에서는 연필을 뺀다. UModelerX 원본(`gen_shops.py`의 sharpener)을 고쳐 다시 굽고(프리팹 GUID 유지) `verify_shops.cs` 검사도 세 자루 기준으로 바꾼다.
 
@@ -158,7 +160,7 @@
 - 눈 스티커는 숫자 기준, 족보 스티커는 족보 기준. 상점 로그 새 파일 + 굴림 로그에 주사위 종류 열.
 - 스티커 수치(족보 +5, 눈 +1), 붙인 스티커는 런 동안 유지.
 - 연필깎이 깎기 단계는 결과 무관 연출로 유지.
-- Reroll Token은 이번에 2D 패널로 그대로. (Score Charm → `AllBoost(+2)` 스티커는 사용자가 확인함; 크레딧 구매 경로 유지, 표시 이름 "Score Sticker")
+- ~~Reroll Token은 이번에 2D 패널로 그대로. (Score Charm → `AllBoost(+2)` 스티커는 사용자가 확인함; 크레딧 구매 경로 유지, 표시 이름 "Score Sticker")~~ Reroll Token·Score Sticker 구매 경로는 (2026-12-07 사용자 요청으로 로직까지 제거, 추후 스티커 프린터로 통합)
 - charm 코드는 지우지 않고 이름을 바꿔 스티커 저장소로 쓴다(`CategoryCharmManager` → `StickerBoard`, GUID 유지).
 - 연필 몸통 색 파랑/빨강/초록, 세 자루는 점수표 옆 테이블에 눕혀 둠, 꽂는 자리는 `PencilSocket`.
 - 기존 스티커 그림 4장은 스티커 아트로 재사용.

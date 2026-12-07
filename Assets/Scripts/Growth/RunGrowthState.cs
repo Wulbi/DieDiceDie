@@ -2,16 +2,13 @@ using System;
 
 namespace DieDiceDie.Growth
 {
+    /// <summary>
+    /// Run credits. (The Score Sticker and Reroll Token purchases were removed on 2026-12-07 at the user's request;
+    /// they are to come back later as stickers from the sticker printer.)
+    /// </summary>
     public sealed class RunGrowthState
     {
-        public const int ScorePerkCost = 12;
-        public const int RerollTokenCost = 6;
-
         public int Credits { get; private set; }
-        public bool HasScorePerk { get; private set; }
-        public int RerollTokenCount { get; private set; }
-        public bool CanBuyScorePerk => !HasScorePerk && Credits >= ScorePerkCost;
-        public bool CanBuyRerollToken => Credits >= RerollTokenCost && RerollTokenCount < int.MaxValue;
 
         public event Action Changed;
 
@@ -34,43 +31,9 @@ namespace DieDiceDie.Growth
             return true;
         }
 
-        public bool TryBuyScorePerk()
-        {
-            if (!CanBuyScorePerk)
-                return false;
-
-            Credits -= ScorePerkCost;
-            HasScorePerk = true;
-            Changed?.Invoke();
-            return true;
-        }
-
-        public bool TryBuyRerollToken()
-        {
-            if (!CanBuyRerollToken)
-                return false;
-
-            Credits -= RerollTokenCost;
-            RerollTokenCount++;
-            Changed?.Invoke();
-            return true;
-        }
-
-        public bool TryUseRerollToken()
-        {
-            if (RerollTokenCount == 0)
-                return false;
-
-            RerollTokenCount--;
-            Changed?.Invoke();
-            return true;
-        }
-
         public void Reset()
         {
             Credits = 0;
-            HasScorePerk = false;
-            RerollTokenCount = 0;
             Changed?.Invoke();
         }
     }

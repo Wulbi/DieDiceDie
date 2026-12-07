@@ -151,9 +151,6 @@ public class GameManager : MonoBehaviour
     public IReadOnlyList<DieKind> GachaOffers => _gachaOffers;
     public event Action GachaOffersChanged;
     public bool CanUseShopAction(ShopAction a) => CanUseShop && !_shopVisit.IsUsed(a);
-    public bool CanUseRerollToken => CanUsePlayerControls && !_tutorial.Active && _rerollsRemaining == 0
-        && Growth.RerollTokenCount > 0 && _topValues.Count > 0 && diceTray != null
-        && diceTray.GetFixedDice().Count < _topValues.Count;
     public IReadOnlyList<int> TopValues => _topValues;
     public int RerollsRemaining => _rerollsRemaining;
     public int MaxRerollsPerTurn => _maxRerollsPerTurn;
@@ -530,21 +527,6 @@ public class GameManager : MonoBehaviour
         die.SetFaceValue(faceIndex, value);
         WriteShopLog("pencil_face", $"die:{dieIndex};face:{faceIndex}", oldValue.ToString(), value.ToString());
         PlayerDiceChanged?.Invoke();
-        return true;
-    }
-
-    public bool TryBuyScorePerk() => CanUseShop && ScoreStickerPurchase.TryBuy(Growth, stickerBoard);
-
-    public bool TryBuyRerollToken() => CanUseShop && Growth.TryBuyRerollToken();
-
-    public bool TryUseRerollToken()
-    {
-        if (!CanUseRerollToken || !Growth.TryUseRerollToken())
-            return false;
-
-        _rerollsRemaining++;
-        RerollsChanged?.Invoke();
-        DuelChanged?.Invoke();
         return true;
     }
 
