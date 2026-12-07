@@ -87,9 +87,23 @@ def sharpener():
     a(t + '  cylinder "PS_Axle" r=0.01 h=0.02 disksegments=16 smooth=1 pivot=center rot=0,0,90 mat=Casino_Chrome')
     a(t + '  box "PS_Arm" w=0.01 d=0.01 h=0.05 mat=Tray_BlackLacquer @0.015,0,0')
     a(t + '  cylinder "PS_Knob" r=0.01 h=0.02 disksegments=16 smooth=1 pivot=center rot=0,0,90 mat=Tray_Gold @0.025,0.05,0')
-    # Pencil: pivot = boundary between the hex shaft and the sharpened end; local +Y = pencil length
-    a(t + 'group "Pencil" @0,0.098,0')
-    a(t + '  cylinder "PS_Shaft" r=0.0105 h=0.13 disksegments=6 mat=Tray_Gold')
+    # PencilSocket: empty pose marker at the old Pencil pivot (top hole). Rotation 0, local +Y = out of the hole.
+    # Inserting a pencil = copying this position/rotation onto the pencil group (then lower it along local -Y, max 0.05).
+    a(t + 'group "PencilSocket" @0,0.098,0')
+    # Three pencils lying on the table in front of the score sheet (front edge z <= 0.0925), clear of the crank sweep (|z| <= ~0.061).
+    # rot=0,0,90 lays local +Y (pencil length) along world -X; pivot y 0.0112 = ferrule radius, so the pencil rests on y = 0.
+    # Spans x = pivot-0.154 (eraser) .. pivot+0.021 (lead); z spacing 0.03 (pencil diameter ~0.022).
+    pencil("Pencil_Number", "Shop_PencilBlue", 0.050, 0.110)
+    pencil("Pencil_Special", "Shop_PencilRed", 0.042, 0.140)
+    pencil("Pencil_Face", "Shop_PencilGreen", 0.056, 0.170)
+
+
+def pencil(name, shaft_mat, x, z):
+    # One pencil group: pivot = boundary between the hex shaft and the sharpened end; local +Y = pencil length.
+    # Radius 0.0105 is the UModelerX >= 0.01 clamp (planned 0.006); the lead (w 0.005) is clamped to a 0.01 bead.
+    t = "    "
+    a(t + f'group "{name}" @{x},0.0112,{z} rot=0,0,90')
+    a(t + f'  cylinder "PS_Shaft" r=0.0105 h=0.13 disksegments=6 mat={shaft_mat}')
     a(t + '  cylinder "PS_Ferrule" r=0.011 h=0.012 disksegments=16 smooth=1 mat=Casino_Chrome @0,0.13,0')
     a(t + '  cylinder "PS_Eraser" r=0.0105 h=0.012 disksegments=16 smooth=1 mat=Shop_Eraser @0,0.142,0')
     a(t + '  group "Tip" @0,0,0')

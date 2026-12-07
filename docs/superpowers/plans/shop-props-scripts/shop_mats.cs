@@ -1,4 +1,5 @@
-// Shop materials: Shop_Eraser / Shop_PencilWood (copies of Casino_ChipRed with a new _BaseColor, toon values kept)
+// Shop materials: Shop_Eraser / Shop_PencilWood / Shop_PencilBlue / Shop_PencilRed / Shop_PencilGreen
+// (copies of Casino_ChipRed with a new _BaseColor, toon values kept)
 // and Shop_DomeGlass (URP Lit, transparent). Existing assets only get their values refreshed.
 // No Undo here (SetDirty + SaveAssets only).
 var sb = new System.Text.StringBuilder();
@@ -9,6 +10,10 @@ if (src == null) return "missing Casino_ChipRed";
 
 ToonCopy("Shop_Eraser", src, new Color(0xE0 / 255f, 0x7A / 255f, 0x8A / 255f, 1f), sb);
 ToonCopy("Shop_PencilWood", src, new Color(0xE8 / 255f, 0xC7 / 255f, 0x9A / 255f, 1f), sb);
+// Pencil shaft colours (Task 10 of shop-machines): number = blue, special = red, face = green.
+ToonCopy("Shop_PencilBlue", src, new Color(0x3C / 255f, 0x78 / 255f, 0xD8 / 255f, 1f), sb);
+ToonCopy("Shop_PencilRed", src, new Color(0xD8 / 255f, 0x48 / 255f, 0x3C / 255f, 1f), sb);
+ToonCopy("Shop_PencilGreen", src, new Color(0x3F / 255f, 0xA6 / 255f, 0x5A / 255f, 1f), sb);
 
 string gp = "Assets/Art/Shops/Materials/Shop_DomeGlass.mat";
 var glass = AssetDatabase.LoadAssetAtPath<Material>(gp);

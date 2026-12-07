@@ -322,14 +322,14 @@ git commit -m "docs: record shop prop results and tone comparison"
 
 ### 만든 파일
 - 프리팹: `Assets/Art/Shops/Prefabs/Shop_DiceGacha.prefab`, `Shop_PencilSharpener.prefab`, `Shop_StickerPrinter.prefab`
-- 머티리얼: `Assets/Art/Shops/Materials/` (`Shop_Eraser`, `Shop_PencilWood`, `Shop_DomeGlass`; 나머지는 카지노 머티리얼 재사용)
+- 머티리얼: `Assets/Art/Shops/Materials/` (`Shop_Eraser`, `Shop_PencilWood`, `Shop_PencilBlue`/`Shop_PencilRed`/`Shop_PencilGreen`(연필 몸통, shop-machines Task 10), `Shop_DomeGlass`; 나머지는 카지노 머티리얼 재사용)
 - 메시: `Assets/Art/Shops/Meshes/Shop_*_*.asset` (구운 부품 메시)
 - 소스: DiceWorkshop.unity 의 `Shops (UModelerX source)` (루트 비활성 상태로 둠)
 - 스크립트: `docs/superpowers/plans/shop-props-scripts/` — `gen_shops.py`, `bake_shops.cs`, `verify_shops.cs`, `shop_mats.cs`, `shot_compare.cs`
-- 스크린샷: `docs/thesis-screenshots/shops/01~04`(프리팹), `05_shops_on_table.png`, `05b_gacha_dome_closeup.png`, `06_outline_check.png`
+- 스크린샷: `docs/thesis-screenshots/shops/01~04`(프리팹), `05_shops_on_table.png`, `05b_gacha_dome_closeup.png`, `06_outline_check.png`, `07_sharpener_three_pencils.png`(연필 세 자루, 2026-12-07)
 
 ### 부품 계층과 피벗 (연출 붙일 때 볼 것)
-모든 프리팹 루트는 원점 = 바닥 중심, 단위 m. 루트에 BoxCollider 하나. 부품은 Transform + MeshFilter + MeshRenderer 만 가진다.
+모든 프리팹 루트는 원점 = 바닥 중심, 단위 m. 루트에 BoxCollider 하나. 부품은 Transform + MeshFilter + MeshRenderer 만 가진다 (예외: 연필깎이의 연필 그룹 세 개는 CapsuleCollider 도 가짐).
 
 | 프리팹 | 부품 (부모 > 자식) | 피벗(로컬 위치) | 연출 축 |
 |---|---|---|---|
@@ -342,8 +342,12 @@ git commit -m "docs: record shop prop results and tone comparison"
 | Shop_PencilSharpener | ScoreSheet | (-0.02,0.001,-0.03), Y 8도 | 고정 (콜라이더 제외) |
 | | Body | (0,0.002,0) | 고정 |
 | | Crank | (0.062,0.06,0) | 로컬 X 회전 |
-| | Pencil | (0,0.098,0) | Pencil 그룹이 로컬 Y 로 회전, 로컬 −Y 로 하강 (최대 0.05) |
-| | Pencil > Tip | Pencil 아래 (0,0,0) | 움직이지 않음, 교체/숨김만 |
+| | PencilSocket (빈 오브젝트) | (0,0.098,0), 회전 0, 로컬 +Y = 구멍 밖 | 꽂기 = 연필 Transform 을 소켓 위치·회전으로 맞춤 → 연필이 로컬 Y 로 회전, 로컬 −Y 로 하강 (최대 0.05) |
+| | Pencil_Number (몸통 `Shop_PencilBlue`, 숫자 칸) | (0.050,0.0112,0.110), Z 90도 (눕힘, 로컬 +Y = 월드 −X) | 피벗 = 몸통/깎인 끝 경계, 로컬 +Y = 연필 길이. CapsuleCollider(축 Y) |
+| | Pencil_Special (몸통 `Shop_PencilRed`, 특수 족보) | (0.042,0.0112,0.140), Z 90도 | 위와 같음 |
+| | Pencil_Face (몸통 `Shop_PencilGreen`, 주사위 면) | (0.056,0.0112,0.170), Z 90도 | 위와 같음 |
+| | Pencil_* > Tip | 각 연필 아래 (0,0,0) | 움직이지 않음, 교체/숨김만 |
+| | (연필 내부) | 몸통 메시 = PS_Shaft·PS_Ferrule·PS_Eraser (submesh 0 = 몸통 색), Tip = PS_TipWood·PS_TipLead | 세 연필은 점수표 앞(z 0.099..0.181) 테이블 위(아래면 y≈0.0002), 크랭크 회전 범위(|z|≤약 0.061) 밖 |
 | Shop_StickerPrinter | Body | (0,0,0) | 고정 |
 | | PaperStrip (빈 오브젝트, 콜라이더 제외) | (0,0.05,0.056) | 종이가 나오는 입구 |
 | | > Seg0 > Seg1 > Seg2 | Seg0 (0,0,0), Seg1 (0,0,0.055) 50도, Seg2 (0,0,0.065) 310도 | 사슬 로컬 X 회전, 접힘/펼침 |
@@ -357,7 +361,8 @@ git commit -m "docs: record shop prop results and tone comparison"
 
 ### 배치 시 주의
 - 게임 씬에 놓을 때는 ×28 스케일이 걸린 `Casino` 노드의 자식으로 둔다 (프리팹은 미터 단위, 테이블 윗면 y≈0.78 기준). 스케일 노드 밖에 놓으면 28배 작게 보인다.
-- 콜라이더는 ScoreSheet / PaperStrip 을 제외하고 계산돼 있다 (배치 시 이 둘이 테이블 밖으로 나가도 클릭 영역은 본체 기준).
+- 콜라이더는 ScoreSheet / PaperStrip / 연필 세 자루(Pencil_Number·Pencil_Special·Pencil_Face)를 제외하고 계산돼 있다 (배치 시 이들이 테이블 밖으로 나가도 클릭 영역은 본체 기준). 연필은 그룹마다 CapsuleCollider 로 따로 클릭한다.
+- 연필깎이 높이는 이제 약 0.12 (크랭크 손잡이 끝). 서 있던 연필이 빠져서 예전 약 0.25 보다 낮다.
 
 ### 돔 판정: 현재 톤 유지 (사용자 판정 2026-12-04)
 구현자 관찰 (사실만): `05b_gacha_dome_closeup.png` 에서 돔 너머로 배경과 주사위 7개(일부)가 보이고, 주사위가 돔 앞면에 그려지는 현상은 보이지 않는다. 다만 돔은 툰이 아닌 URP Lit 반투명 재질이라 외곽선이 없고 하이라이트가 사실적인 광택으로 나와 주변 툰 소품보다 약간 부드러운 인상이다. 주사위는 돔 바닥에 몰려 작고 어둡게 보인다.
@@ -376,7 +381,7 @@ git commit -m "docs: record shop prop results and tone comparison"
 ### 알려진 흠
 - 돔은 외곽선이 없고 광택 톤이 다름 (사용자가 현재 톤 유지로 판정).
 - 프린터 종이 폭/길이 여유가 작음 (0.0541/0.055, 0.2021/0.21).
-- 별 스티커는 진짜 별이 아니라 별표 모양. 연필이 굵어 비율이 계획 그림과 다름.
+- 별 스티커는 진짜 별이 아니라 별표 모양. 연필이 굵어 비율이 계획 그림과 다름 (세 자루 모두 같은 0.01 하한 굵기).
 - `verify_shops.cs` 는 실패 케이스를 직접 돌려본 적 없음, 부품이 없으면 일찍 반환해 이후 실패 사유가 나열되지 않음.
 - `shop_mats.cs` 는 툰 셰이더에 없는 `_Color` 도 설정함 (무해, 죽은 코드).
 - 프린터 슬롯 깊이는 0.01 (계획 0.006, 0.01 미만은 UModelerX 가 올려 버림).

@@ -1,5 +1,6 @@
 // Bake "Shops (UModelerX source)/<Shop>" (DiceWorkshop scene) into Assets/Art/Shops/Prefabs/<Shop>.prefab.
-// EDIT BELOW THE MAIN METHOD: `Targets` (shops to bake) and `ColliderExclude` (parts the root BoxCollider must not cover).
+// EDIT BELOW THE MAIN METHOD: `Targets` (shops to bake), `ColliderExclude` (parts the root BoxCollider must not cover)
+// and `CapsuleParts` (direct parts that get their own Y-axis CapsuleCollider fitted to their bounds, e.g. clickable pencils).
 // - Source contract: <Shop>/<Part>[/<SubPart>...]; groups are parts, shapes are leaves. A part's mesh = its DIRECT shape
 //   children merged in the part's local space (one submesh per material). A part without direct shapes is an empty GameObject.
 // - Prefab: root at the shop group's origin, one child per part (same local TRS), MeshFilter/MeshRenderer only, plus one BoxCollider on the root.
@@ -38,6 +39,22 @@ try {
       }
     }
     if (any) { var bc = go.AddComponent<BoxCollider>(); bc.center = cb.center; bc.size = cb.size; }
+    string[] capNames; if (CapsuleParts.TryGetValue(shopName, out capNames)) foreach (var cn in capNames) {
+      var ct = go.transform.Find(cn);
+      if (ct == null) { UnityEngine.Object.DestroyImmediate(go); srcGo.SetActive(false); return sb + "FAIL " + shopName + ": capsule part not found: " + cn + " (prefab not saved)"; }
+      bool ca = false; Bounds lb = new Bounds();
+      foreach (var mf in ct.GetComponentsInChildren<MeshFilter>(true)) {
+        if (mf.sharedMesh == null) continue;
+        var m = ct.worldToLocalMatrix * mf.transform.localToWorldMatrix; var mb = mf.sharedMesh.bounds;
+        for (int k = 0; k < 8; k++) {
+          var p = m.MultiplyPoint3x4(mb.center + Vector3.Scale(mb.extents, new Vector3((k & 1) == 0 ? -1 : 1, (k & 2) == 0 ? -1 : 1, (k & 4) == 0 ? -1 : 1)));
+          if (!ca) { lb = new Bounds(p, Vector3.zero); ca = true; } else lb.Encapsulate(p);
+        }
+      }
+      var cc = ct.gameObject.AddComponent<CapsuleCollider>(); cc.direction = 1;
+      cc.center = lb.center; cc.height = lb.size.y; cc.radius = Mathf.Max(lb.size.x, lb.size.z) * 0.5f;
+      sb.AppendLine(shopName + "/" + cn + " capsule " + lb.center.ToString("F4") + " h " + lb.size.y.ToString("F4") + " r " + cc.radius.ToString("F4"));
+    }
     PrefabUtility.SaveAsPrefabAsset(go, "Assets/Art/Shops/Prefabs/" + shopName + ".prefab");
     UnityEngine.Object.DestroyImmediate(go); go = null;
     baked++;
@@ -58,8 +75,11 @@ return sb.ToString();
 
 static readonly string[] Targets = { "Shop_DiceGacha", "Shop_PencilSharpener", "Shop_StickerPrinter" };
 static readonly System.Collections.Generic.Dictionary<string, string[]> ColliderExclude = new System.Collections.Generic.Dictionary<string, string[]> {
-  { "Shop_PencilSharpener", new string[] { "ScoreSheet" } },
+  { "Shop_PencilSharpener", new string[] { "ScoreSheet", "Pencil_Number", "Pencil_Special", "Pencil_Face" } },
   { "Shop_StickerPrinter", new string[] { "PaperStrip" } },
+};
+static readonly System.Collections.Generic.Dictionary<string, string[]> CapsuleParts = new System.Collections.Generic.Dictionary<string, string[]> {
+  { "Shop_PencilSharpener", new string[] { "Pencil_Number", "Pencil_Special", "Pencil_Face" } },
 };
 static int TotalVerts = 0;
 static int RoundedCount = 0;

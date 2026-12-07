@@ -14,11 +14,16 @@ foreach (var n in names) {
 return sb.ToString();
 }
 
-static string Excl(string shop) {
-  if (shop == "Shop_PencilSharpener") return "ScoreSheet";
-  if (shop == "Shop_StickerPrinter") return "PaperStrip";
-  return null;
+// Parts the root BoxCollider must not cover (same lists as bake_shops.cs ColliderExclude).
+static string[] Excl(string shop) {
+  if (shop == "Shop_PencilSharpener") return new string[] { "ScoreSheet", "Pencil_Number", "Pencil_Special", "Pencil_Face" };
+  if (shop == "Shop_StickerPrinter") return new string[] { "PaperStrip" };
+  return new string[0];
 }
+
+// The three lying pencils (Shop_PencilSharpener) and the shaft material each must use (first submesh = PS_Shaft).
+static readonly string[] Pencils = { "Pencil_Number", "Pencil_Special", "Pencil_Face" };
+static readonly string[] PencilMats = { "Shop_PencilBlue", "Shop_PencilRed", "Shop_PencilGreen" };
 
 // Union of mesh bounds (8 corners) of the given renderers, expressed in 'space' local coordinates.
 static bool BoundsIn(Transform space, System.Collections.Generic.IEnumerable<MeshFilter> mfs, out Bounds b) {
@@ -46,6 +51,16 @@ static System.Collections.Generic.List<MeshFilter> Filters(Transform t, Transfor
   return l;
 }
 
+static System.Collections.Generic.List<MeshFilter> FiltersEx(Transform t, System.Collections.Generic.List<Transform> excludes) {
+  var l = new System.Collections.Generic.List<MeshFilter>();
+  foreach (var mf in Filters(t, null)) {
+    bool skip = false;
+    foreach (var ex in excludes) if (mf.transform == ex || mf.transform.IsChildOf(ex)) skip = true;
+    if (!skip) l.Add(mf);
+  }
+  return l;
+}
+
 static bool Near(Vector3 a, Vector3 b, float tol) {
   return Mathf.Abs(a.x - b.x) <= tol && Mathf.Abs(a.y - b.y) <= tol && Mathf.Abs(a.z - b.z) <= tol;
 }
@@ -57,7 +72,9 @@ static void CheckCommon(GameObject go, string shop, System.Collections.Generic.L
     foreach (var c in t.GetComponents<Component>()) {
       if (c == null) { f.Add("missing script on " + t.name); continue; }
       var ty = c.GetType();
-      if (ty != typeof(Transform) && ty != typeof(MeshFilter) && ty != typeof(MeshRenderer) && ty != typeof(BoxCollider)) f.Add("component " + ty.Name + " on " + t.name);
+      // CapsuleCollider is allowed only on the sharpener's pencil groups (click target per pencil)
+      bool capsuleOk = ty == typeof(CapsuleCollider) && shop == "Shop_PencilSharpener" && t.parent == root && System.Array.IndexOf(Pencils, t.name) >= 0;
+      if (ty != typeof(Transform) && ty != typeof(MeshFilter) && ty != typeof(MeshRenderer) && ty != typeof(BoxCollider) && !capsuleOk) f.Add("component " + ty.Name + " on " + t.name);
       if (ty == typeof(BoxCollider)) { if (t == root) rootBox++; else childBox++; }
     }
     var mf = t.GetComponent<MeshFilter>(); var mr = t.GetComponent<MeshRenderer>();
@@ -88,11 +105,11 @@ static void CheckCommon(GameObject go, string shop, System.Collections.Generic.L
       if (Mathf.Abs(bb.center.x) > 0.01f || Mathf.Abs(bb.center.z) > 0.01f) f.Add("Body center " + bb.center.ToString("F4"));
     } else f.Add("Body has no mesh");
   }
-  string ex = Excl(shop); Transform exT = ex != null ? root.Find(ex) : null;
-  if (ex != null && exT == null) f.Add("missing excluded part " + ex);
+  var exTs = new System.Collections.Generic.List<Transform>();
+  foreach (var ex in Excl(shop)) { var exT = root.Find(ex); if (exT == null) f.Add("missing excluded part " + ex); else exTs.Add(exT); }
   Bounds cb;
   var bc = go.GetComponent<BoxCollider>();
-  if (bc != null && BoundsIn(root, Filters(root, exT), out cb)) {
+  if (bc != null && BoundsIn(root, FiltersEx(root, exTs), out cb)) {
     Vector3 cmin = bc.center - bc.size * 0.5f, cmax = bc.center + bc.size * 0.5f;
     if (!Near(cmin, cb.min, 0.001f) || !Near(cmax, cb.max, 0.001f))
       f.Add("collider " + cmin.ToString("F4") + ".." + cmax.ToString("F4") + " vs renderers " + cb.min.ToString("F4") + ".." + cb.max.ToString("F4"));
@@ -144,10 +161,14 @@ static void CheckGacha(GameObject go, System.Collections.Generic.List<string> f)
 
 static void CheckSharpener(GameObject go, System.Collections.Generic.List<string> f) {
   var root = go.transform;
-  foreach (var part in new string[] { "ScoreSheet", "Body", "Crank", "Pencil", "Pencil/Tip" }) if (root.Find(part) == null) f.Add("no child " + part);
+  var need = new System.Collections.Generic.List<string> { "ScoreSheet", "Body", "Crank", "PencilSocket" };
+  foreach (var pn in Pencils) { need.Add(pn); need.Add(pn + "/Tip"); }
+  foreach (var part in need) if (root.Find(part) == null) f.Add("no child " + part);
+  if (root.Find("Pencil") != null) f.Add("old Pencil group still present");
   if (f.Count > 0) return;
   Bounds all; BoundsIn(root, Filters(root, null), out all);
-  if (all.size.y < 0.20f || all.size.y > 0.30f) f.Add("height " + all.size.y.ToString("F3"));
+  // no pencil stands in the hole any more: the tallest part is the crank knob (~0.12)
+  if (all.size.y < 0.10f || all.size.y > 0.16f) f.Add("height " + all.size.y.ToString("F3"));
   var body = root.Find("Body"); Bounds bb; BoundsIn(root, Filters(body, null), out bb);
   if (bb.size.x < 0.11f || bb.size.x > 0.13f) f.Add("Body x " + bb.size.x.ToString("F4"));
   if (bb.size.z < 0.09f || bb.size.z > 0.11f) f.Add("Body z " + bb.size.z.ToString("F4"));
@@ -162,19 +183,87 @@ static void CheckSharpener(GameObject go, System.Collections.Generic.List<string
   if (cp.x < bb.max.x - 0.002f || cp.x > bb.max.x + 0.01f) f.Add("crank x " + cp.x.ToString("F4") + " vs body max.x " + bb.max.x.ToString("F4"));
   if (cp.y < bb.min.y || cp.y > bb.max.y || cp.z < bb.min.z || cp.z > bb.max.z) f.Add("crank y/z " + cp.ToString("F4"));
 
-  var pencil = root.Find("Pencil"); Bounds pb; BoundsIn(pencil, Filters(pencil, null), out pb);
-  float dia = Mathf.Max(pb.size.x, pb.size.z);
-  if (pb.size.y < 5f * dia) f.Add("pencil aspect " + pb.size.y.ToString("F4") + "/" + dia.ToString("F4"));
-  if (Mathf.Abs(pb.center.x) > 0.002f || Mathf.Abs(pb.center.z) > 0.002f) f.Add("pencil center " + pb.center.ToString("F4"));
-  if (pb.size.y < 0.15f || pb.size.y > 0.19f) f.Add("pencil length " + pb.size.y.ToString("F4"));
+  // PencilSocket: empty pose marker where the old Pencil pivot stood; local +Y = out of the top hole.
+  var socket = root.Find("PencilSocket");
+  if (!Near(socket.localPosition, new Vector3(0f, 0.098f, 0f), 0.0005f)) f.Add("socket pos " + socket.localPosition.ToString("F4"));
+  if (Quaternion.Angle(socket.localRotation, Quaternion.identity) > 0.1f) f.Add("socket rot " + socket.localEulerAngles.ToString("F1"));
+  if (socket.GetComponent<MeshFilter>() != null || socket.childCount != 0) f.Add("socket is not an empty group");
+  if (Mathf.Abs(socket.localPosition.x - bb.center.x) > 0.003f || Mathf.Abs(socket.localPosition.z - bb.center.z) > 0.003f) f.Add("socket off body centre " + socket.localPosition.ToString("F4") + " vs " + bb.center.ToString("F4"));
 
-  Bounds pr; BoundsIn(root, Filters(pencil, null), out pr);
-  float depth = bb.max.y - pr.min.y;
-  if (depth < 0.015f || depth > 0.03f) f.Add("insert depth " + depth.ToString("F4"));
-  var p0 = pencil.localPosition; pencil.localPosition = p0 + new Vector3(0f, -0.05f, 0f);
-  Bounds pd; BoundsIn(root, Filters(pencil, null), out pd);
-  pencil.localPosition = p0;
-  if (pd.min.y <= bb.min.y + 0.02f) f.Add("descent clearance " + (pd.min.y - bb.min.y).ToString("F4"));
+  // Crank sweep: crank bounds turned a full circle about its local X axis, as a root-space box.
+  float cr = 0f; float cxMin = float.MaxValue, cxMax = float.MinValue;
+  foreach (var mf in Filters(crank, null)) {
+    var m = crank.worldToLocalMatrix * mf.transform.localToWorldMatrix; var mb = mf.sharedMesh.bounds;
+    for (int i = 0; i < 8; i++) {
+      var p = m.MultiplyPoint3x4(mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1)));
+      cr = Mathf.Max(cr, new Vector2(p.y, p.z).magnitude); cxMin = Mathf.Min(cxMin, p.x); cxMax = Mathf.Max(cxMax, p.x);
+    }
+  }
+  var sweep = new Bounds(cp + new Vector3((cxMin + cxMax) * 0.5f, 0f, 0f), new Vector3(cxMax - cxMin, 2f * cr, 2f * cr));
+
+  var bc = go.GetComponent<BoxCollider>();
+  var colB = bc != null ? new Bounds(bc.center, bc.size) : new Bounds();
+  var rest = new Bounds[Pencils.Length];
+  var shaftMats = new System.Collections.Generic.List<Material>();
+  for (int k = 0; k < Pencils.Length; k++) {
+    string pn = Pencils[k];
+    var pencil = root.Find(pn); var tip = root.Find(pn + "/Tip");
+    var pmf = pencil.GetComponent<MeshFilter>(); var pmr = pencil.GetComponent<MeshRenderer>();
+    if (pmf == null || pmr == null || tip.GetComponent<MeshFilter>() == null) { f.Add(pn + " shaft or Tip has no mesh"); continue; }
+    // shaft material (submesh 0 = PS_Shaft); the three must differ
+    var sm = pmr.sharedMaterials[0];
+    if (sm == null || sm.name != PencilMats[k]) f.Add(pn + " shaft material " + (sm != null ? sm.name : "null") + " (expected " + PencilMats[k] + ")");
+    else if (sm.shader.name != "DieDiceDie/Toon") f.Add(pn + " shaft shader " + sm.shader.name);
+    if (sm != null) { if (shaftMats.Contains(sm)) f.Add(pn + " shares its shaft material"); shaftMats.Add(sm); }
+
+    // shape in pencil-local space (same checks as the old single Pencil)
+    Bounds pb; BoundsIn(pencil, Filters(pencil, null), out pb);
+    float dia = Mathf.Max(pb.size.x, pb.size.z);
+    if (pb.size.y < 5f * dia) f.Add(pn + " aspect " + pb.size.y.ToString("F4") + "/" + dia.ToString("F4"));
+    if (Mathf.Abs(pb.center.x) > 0.002f || Mathf.Abs(pb.center.z) > 0.002f) f.Add(pn + " center " + pb.center.ToString("F4"));
+    if (pb.size.y < 0.15f || pb.size.y > 0.19f) f.Add(pn + " length " + pb.size.y.ToString("F4"));
+    // pivot = shaft / sharpened-end boundary: shaft mesh starts at local y 0, Tip mesh ends there
+    Bounds own; BoundsIn(pencil, new System.Collections.Generic.List<MeshFilter> { pmf }, out own);
+    Bounds tb; BoundsIn(pencil, Filters(tip, null), out tb);
+    if (Mathf.Abs(own.min.y) > 0.002f || Mathf.Abs(tb.max.y) > 0.002f) f.Add(pn + " pivot: shaft min.y " + own.min.y.ToString("F4") + " tip max.y " + tb.max.y.ToString("F4"));
+
+    // CapsuleCollider on the pencil group: axis Y, fitted to the pencil bounds
+    var caps = pencil.GetComponents<CapsuleCollider>();
+    if (caps.Length != 1) f.Add(pn + " CapsuleCollider count " + caps.Length);
+    else {
+      var c = caps[0];
+      if (c.direction != 1) f.Add(pn + " capsule direction " + c.direction);
+      if (!Near(c.center, pb.center, 0.001f) || Mathf.Abs(c.height - pb.size.y) > 0.001f || Mathf.Abs(c.radius - dia * 0.5f) > 0.001f)
+        f.Add(pn + " capsule " + c.center.ToString("F4") + " h " + c.height.ToString("F4") + " r " + c.radius.ToString("F4") + " vs bounds " + pb.center.ToString("F4") + " " + pb.size.ToString("F4"));
+    }
+
+    // rest pose: lying, on the table or on the sheet, clear of Body / crank sweep / root collider
+    Bounds pr; BoundsIn(root, Filters(pencil, null), out pr); rest[k] = pr;
+    float tilt = Mathf.Abs(Vector3.Dot(root.InverseTransformDirection(pencil.up), Vector3.up));
+    if (tilt > 0.02f) f.Add(pn + " not lying (up.y " + tilt.ToString("F3") + ")");
+    bool onFloor = pr.min.y >= -0.001f && pr.min.y <= 0.003f;
+    bool onSheet = pr.min.y >= sb.max.y - 0.001f && pr.min.y <= sb.max.y + 0.003f;
+    if (!onFloor && !onSheet) f.Add(pn + " rest min.y " + pr.min.y.ToString("F4"));
+    if (pr.min.y < sb.max.y - 0.001f && pr.min.x < sb.max.x && pr.max.x > sb.min.x && pr.min.z < sb.max.z && pr.max.z > sb.min.z)
+      f.Add(pn + " sinks into the score sheet bounds");
+    if (pr.Intersects(bb)) f.Add(pn + " overlaps Body");
+    if (pr.Intersects(sweep)) f.Add(pn + " overlaps crank sweep " + sweep.min.ToString("F3") + ".." + sweep.max.ToString("F3"));
+    if (bc != null && pr.Intersects(colB)) f.Add(pn + " inside root BoxCollider");
+
+    // socket pose: move the pencil onto PencilSocket -> hole alignment, insert depth, -Y 0.05 descent clearance
+    var lp = pencil.localPosition; var lr = pencil.localRotation;
+    pencil.localPosition = socket.localPosition; pencil.localRotation = socket.localRotation;
+    Bounds ps; BoundsIn(root, Filters(pencil, null), out ps);
+    if (Mathf.Abs(ps.center.x - socket.localPosition.x) > 0.002f || Mathf.Abs(ps.center.z - socket.localPosition.z) > 0.002f) f.Add(pn + " socket alignment " + ps.center.ToString("F4"));
+    float depth = bb.max.y - ps.min.y;
+    if (depth < 0.015f || depth > 0.03f) f.Add(pn + " insert depth " + depth.ToString("F4"));
+    pencil.localPosition = socket.localPosition + socket.localRotation * new Vector3(0f, -0.05f, 0f);
+    Bounds pd; BoundsIn(root, Filters(pencil, null), out pd);
+    if (pd.min.y <= bb.min.y + 0.02f) f.Add(pn + " descent clearance " + (pd.min.y - bb.min.y).ToString("F4"));
+    pencil.localPosition = lp; pencil.localRotation = lr;
+  }
+  for (int a = 0; a < rest.Length; a++) for (int b = a + 1; b < rest.Length; b++)
+    if (rest[a].size != Vector3.zero && rest[b].size != Vector3.zero && rest[a].Intersects(rest[b])) f.Add(Pencils[a] + " overlaps " + Pencils[b]);
 }
 
 static void CheckPrinter(GameObject go, System.Collections.Generic.List<string> f) {
