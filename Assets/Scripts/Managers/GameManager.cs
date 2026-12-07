@@ -37,6 +37,7 @@ public class GameManager : MonoBehaviour
     System.Random _stickerRandom;
     StickerPrinterState _stickerPrinter;
     readonly List<YachtPointEnum> _pencilOffers = new();
+    readonly List<DieKind> _gachaOffers = new();
     readonly RollResolver _rollResolver = RollResolver.Uniform();
     readonly List<Die> _rollingDice = new();
     readonly List<int> _fixedRollValues = new();
@@ -146,6 +147,9 @@ public class GameManager : MonoBehaviour
     bool CanUseShop => HasStarted && !IsUiPaused
         && Phase == ProgressPhase.Shop && !GameMasterDialogue.IsBlocking;
     public ShopVisitState ShopVisit => _shopVisit;
+    /// <summary>Dice the gacha offers this visit (empty until rolled).</summary>
+    public IReadOnlyList<DieKind> GachaOffers => _gachaOffers;
+    public event Action GachaOffersChanged;
     public bool CanUseShopAction(ShopAction a) => CanUseShop && !_shopVisit.IsUsed(a);
     public bool CanUseRerollToken => CanUsePlayerControls && !_tutorial.Active && _rerollsRemaining == 0
         && Growth.RerollTokenCount > 0 && _topValues.Count > 0 && diceTray != null
@@ -214,6 +218,7 @@ public class GameManager : MonoBehaviour
         _stickerRandom = new System.Random(runRandom.Next());
         stickerBoard?.Reset();
         _pencilOffers.Clear();
+        ClearGachaOffers();
         _maxRerollsPerTurn = ComputeMaxRerolls();
         _shopVisit.Reset();
         InitializeYachtPointTypes();
@@ -355,6 +360,41 @@ public class GameManager : MonoBehaviour
         diceTray.PrewarmDice(_playerDice);
         PlayerDiceChanged?.Invoke();
         return true;
+    }
+
+    void ClearGachaOffers()
+    {
+        if (_gachaOffers.Count == 0)
+            return;
+        _gachaOffers.Clear();
+        GachaOffersChanged?.Invoke();
+    }
+
+    /// <summary>Draws this visit's gacha offers once; later calls keep the same offers.</summary>
+    public bool TryRollGacha()
+    {
+        if (_gachaOffers.Count > 0)
+            return true;
+        if (!CanUseShopAction(ShopAction.Gacha) || _shopRandom == null)
+            return false;
+
+        _gachaOffers.AddRange(GachaRoller.Roll(_shopRandom));
+        GachaOffersChanged?.Invoke();
+        return true;
+    }
+
+    /// <summary>Takes one gacha offer: replaceIndex -1 adds it, otherwise replaces that die. Uses the visit's gacha action.</summary>
+    public bool TryTakeGachaDie(int offerIndex, int replaceIndex = -1)
+    {
+        if (offerIndex < 0 || offerIndex >= _gachaOffers.Count || !CanUseShopAction(ShopAction.Gacha))
+            return false;
+
+        DieKind kind = _gachaOffers[offerIndex];
+        bool canApply = replaceIndex < 0 ? CanAddPlayerDie(kind) : CanReplacePlayerDie(replaceIndex, kind);
+        if (!canApply || !_shopVisit.TryUse(ShopAction.Gacha))
+            return false;
+
+        return replaceIndex < 0 ? TryAddPlayerDie(kind) : TryReplacePlayerDie(replaceIndex, kind);
     }
 
     bool CanCreatePlayerDie(DieKind kind) =>
@@ -768,6 +808,7 @@ public class GameManager : MonoBehaviour
 
                 Phase = ProgressPhase.Shop;
                 _shopVisit.Reset();
+                ClearGachaOffers();
                 _pencilOffers.Clear();
                 _pencilOffers.AddRange(CategoryOfferDrawer.Draw(pencilOfferWeights, _activeYachtPointTypes,
                     CategoryOfferDrawer.DefaultOfferCount, _shopRandom));
