@@ -9,6 +9,8 @@ namespace DieDiceDie.Dice
     {
         public Vector3 localNormal;
         public TMP_Text label;
+        /// <summary>More prints of the same value (a D4 shows its top number on all three upper faces).</summary>
+        public TMP_Text[] extraLabels;
     }
 
     [RequireComponent(typeof(Rigidbody))]
@@ -406,12 +408,21 @@ namespace DieDiceDie.Dice
 
         void RefreshLabel(int index)
         {
-            if (!IsValidFaceIndex(index) || faceSlots[index].label == null)
+            if (!IsValidFaceIndex(index))
                 return;
 
             int value = faceValues[index];
             // 6 and 9 read the same upside down, so they carry an underline like casino dice.
-            faceSlots[index].label.text = value is 6 or 9 ? $"<u>{value}</u>" : value.ToString();
+            string text = value is 6 or 9 ? $"<u>{value}</u>" : value.ToString();
+            if (faceSlots[index].label != null)
+                faceSlots[index].label.text = text;
+            if (faceSlots[index].extraLabels == null)
+                return;
+            foreach (TMP_Text extra in faceSlots[index].extraLabels)
+            {
+                if (extra != null)
+                    extra.text = text;
+            }
         }
 
         void RefreshAllLabels()

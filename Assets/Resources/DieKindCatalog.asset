@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c6a7fc3f056669248ae5defe4017494d, type: 3}
+  m_Name: DieKindCatalog
+  m_EditorClassIdentifier: DieDiceDie::DieDiceDie.Dice.DieKindCatalog
+  entries:
+  - kind: 4
+    prefab: {fileID: 8936114224230062627, guid: f85fdb612d6558249a10488d43b182e6, type: 3}
+  - kind: 6
+    prefab: {fileID: 8100000000000000011, guid: b17090b21a5109244b1c99a828fadc0b, type: 3}
+  - kind: 8
+    prefab: {fileID: 4618249332223287838, guid: 762f7d8fb2c0bc941ada084586ee99d9, type: 3}
+  - kind: 10
+    prefab: {fileID: 2165584262319998053, guid: 0d3d65a9624ebf74b8a5c952cc09dffa, type: 3}
+  - kind: 12
+    prefab: {fileID: 4578734530801783668, guid: 25869be18df8d23449f01c6a659b87ca, type: 3}
+  - kind: 20
+    prefab: {fileID: 8876087751767249588, guid: 1d66af8de49240d4dae2be4165d60550, type: 3}
