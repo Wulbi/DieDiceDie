@@ -76,7 +76,8 @@ namespace DieDiceDie
                 var font = GetComponentInChildren<TMP_Text>(true)?.font;
                 growthView = new GrowthShopView(transform, font,
                     () => GameManager.Instance?.TryBuyScorePerk(),
-                    () => GameManager.Instance?.TryBuyRerollToken());
+                    () => GameManager.Instance?.TryBuyRerollToken(),
+                    game.StickerTuning.allFlatBonus);
             }
 
             growthState = game.Growth;

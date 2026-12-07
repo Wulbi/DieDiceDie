@@ -288,13 +288,15 @@ public class GameManager : MonoBehaviour
         StrategyProfile.Evaluate(_activeYachtPointTypes,
             (IReadOnlyList<YachtPointEnum>)yachtPointTypes ?? Array.Empty<YachtPointEnum>(), stickerTuning);
 
+    IReadOnlyList<StickerId> CurrentStickerPool() => StickerCatalog.PoolFor(MaxPlayerFace, _activeYachtPointTypes);
+
     /// <summary>Opens the sticker printer for this shop visit; the first open prints the strip, later opens show the same strip.</summary>
     public bool TryOpenStickerPrinter()
     {
         if (!CanUseShop || !_stickerPrinter.VisitOpen)
             return false;
 
-        if (_stickerPrinter.EnsureFirstPrint(CurrentStickerProfile(), _stickerRandom))
+        if (_stickerPrinter.EnsureFirstPrint(CurrentStickerProfile(), _stickerRandom, CurrentStickerPool()))
             StickerPrinterChanged?.Invoke();
         return true;
     }
@@ -302,7 +304,7 @@ public class GameManager : MonoBehaviour
     public bool TryReprintStickers()
     {
         if (!CanUseShop
-            || !_stickerPrinter.TryReprint(CurrentStickerProfile(), Growth.Credits, _stickerRandom, out int cost))
+            || !_stickerPrinter.TryReprint(CurrentStickerProfile(), Growth.Credits, _stickerRandom, out int cost, CurrentStickerPool()))
             return false;
 
         if (cost > 0 && !Growth.TrySpendCredits(cost))
@@ -499,7 +501,7 @@ public class GameManager : MonoBehaviour
         return true;
     }
 
-    public bool TryBuyScorePerk() => CanUseShop && Growth.TryBuyScorePerk();
+    public bool TryBuyScorePerk() => CanUseShop && ScoreStickerPurchase.TryBuy(Growth, stickerBoard);
 
     public bool TryBuyRerollToken() => CanUseShop && Growth.TryBuyRerollToken();
 
@@ -611,7 +613,7 @@ public class GameManager : MonoBehaviour
         }
 
         var context = new ScoreContext(category, _topValues);
-        return Growth.ApplyScorePerk(_scoreEvaluator.Evaluate(context));
+        return _scoreEvaluator.Evaluate(context);
     }
 
     public bool IsSlotScored(int slotIndex)

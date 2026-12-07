@@ -20,14 +20,14 @@ namespace DieDiceDie.Growth
         readonly Button token;
         readonly TMP_Text tokenAction;
 
-        public GrowthShopView(Transform parent, TMP_FontAsset font, Action buyPerk, Action buyToken)
+        public GrowthShopView(Transform parent, TMP_FontAsset font, Action buyPerk, Action buyToken, int scorePerkBonus)
         {
             this.font = CasinoTheme.Font != null ? CasinoTheme.Font : font;
             bank = AddText(parent, "Run Credits", "", 33f, TextAlignmentOptions.Center,
                 new Vector2(0.23f, 0.85f), new Vector2(0.77f, 0.92f));
-            (perk, perkAction) = AddOffer(parent, "Score Charm", $"+{RunGrowthState.ScorePerkBonus} to every recorded score this run.",
+            (perk, perkAction) = AddOffer(parent, "Score Charm", "Score Sticker", $"+{scorePerkBonus} to every recorded score this run.",
                 Gold, 45f, 0.12f, 0.48f, buyPerk);
-            (token, tokenAction) = AddOffer(parent, "Reroll Token", "Use on your turn when no rolls remain.",
+            (token, tokenAction) = AddOffer(parent, "Reroll Token", "Reroll Token", "Use on your turn when no rolls remain.",
                 TokenAccent, 0f, 0.52f, 0.88f, buyToken);
         }
 
@@ -40,10 +40,10 @@ namespace DieDiceDie.Growth
             tokenAction.text = $"Buy · {RunGrowthState.RerollTokenCost}   ({growth.RerollTokenCount} held)";
         }
 
-        (Button, TMP_Text) AddOffer(Transform parent, string title, string description, Color accent,
+        (Button, TMP_Text) AddOffer(Transform parent, string objectName, string title, string description, Color accent,
             float iconRotation, float left, float right, Action buy)
         {
-            RectTransform card = AddRect(parent, title, new Vector2(left, 0.62f), new Vector2(right, 0.84f));
+            RectTransform card = AddRect(parent, objectName, new Vector2(left, 0.62f), new Vector2(right, 0.84f));
             Image background = card.gameObject.AddComponent<Image>();
             CasinoTheme.ApplySurface(background);
             background.raycastTarget = false;

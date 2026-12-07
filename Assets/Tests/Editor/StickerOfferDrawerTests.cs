@@ -21,6 +21,34 @@ public class StickerOfferDrawerTests
     }
 
     [Test]
+    public void Draw_WithWidenedPool_CanOfferNum8AndNothingElseNew()
+    {
+        var p = StickerTestProfiles.RunStart();
+        var pool = StickerCatalog.PoolFor(8, StickerTestProfiles.Original);
+        Assert.AreEqual(28 + 4, pool.Count);
+        var seen = new HashSet<StickerId>();
+        for (int seed = 0; seed < 300; seed++)
+            foreach (var id in StickerOfferDrawer.Draw(p, 0, null, Default, new Random(seed), pool).Shown)
+                seen.Add(id);
+        Assert.IsTrue(seen.Contains(StickerId.Flat(YachtPointEnum.NUM8)));
+        Assert.IsFalse(seen.Contains(StickerId.Flat(YachtPointEnum.NUM9)));
+    }
+
+    [Test]
+    public void Draw_DefaultPool_SameAsExplicitAllD6Pool()
+    {
+        var p = StickerTestProfiles.PencilTwoSlots();
+        var pool = StickerCatalog.PoolFor(6, StickerTestProfiles.Original);
+        for (int seed = 0; seed < 50; seed++)
+        {
+            var a = StickerOfferDrawer.Draw(p, 1, null, Default, new Random(seed));
+            var b = StickerOfferDrawer.Draw(p, 1, null, Default, new Random(seed), pool);
+            for (int i = 0; i < 3; i++) Assert.AreEqual(a.Shown[i], b.Shown[i]);
+            for (int i = 0; i < 3; i++) Assert.AreEqual(a.FinalProbs[i], b.FinalProbs[i], 0.0);
+        }
+    }
+
+    [Test]
     public void PityCapped()
     {
         var p = StickerTestProfiles.PencilTwoSlots();

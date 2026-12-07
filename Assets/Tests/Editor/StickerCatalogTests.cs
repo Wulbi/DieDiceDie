@@ -36,6 +36,65 @@ public class StickerCatalogTests
     }
 
     [Test]
+    public void NumberEightMultiplier()
+    {
+        var t = new StickerTuning();
+        Assert.AreEqual(1.375, t.MultiplierFor(YachtPointEnum.NUM8), 1e-9);
+        Assert.AreEqual(1.15, t.MultiplierFor(YachtPointEnum.NUM20), 1e-9);
+        Assert.AreEqual(8, StickerCatalog.NumberFace(YachtPointEnum.NUM8));
+        Assert.AreEqual(0, StickerCatalog.NumberFace(YachtPointEnum.YACHT));
+    }
+
+    [Test]
+    public void PoolIncludesNum8OnlyWhenReachable()
+    {
+        var d6Card = StickerTestProfiles.Original;
+        Assert.IsFalse(Contains(StickerCatalog.PoolFor(6, d6Card), StickerId.Flat(YachtPointEnum.NUM8)));
+        Assert.IsFalse(Contains(StickerCatalog.PoolFor(6, d6Card), StickerId.Mult(YachtPointEnum.NUM8)));
+        Assert.IsFalse(Contains(StickerCatalog.PoolFor(7, d6Card), StickerId.Flat(YachtPointEnum.NUM8)));
+
+        var byDie = StickerCatalog.PoolFor(8, d6Card);
+        Assert.IsTrue(Contains(byDie, StickerId.Flat(YachtPointEnum.NUM8)));
+        Assert.IsTrue(Contains(byDie, StickerId.Mult(YachtPointEnum.NUM8)));
+        Assert.IsTrue(Contains(byDie, StickerId.Flat(YachtPointEnum.NUM7)));
+        Assert.IsFalse(Contains(byDie, StickerId.Flat(YachtPointEnum.NUM9)));
+
+        var onCard = (YachtPointEnum[])d6Card.Clone();
+        onCard[0] = YachtPointEnum.NUM8;
+        var byCard = StickerCatalog.PoolFor(6, onCard);
+        Assert.IsTrue(Contains(byCard, StickerId.Flat(YachtPointEnum.NUM8)));
+        Assert.IsTrue(Contains(byCard, StickerId.Mult(YachtPointEnum.NUM8)));
+        Assert.IsFalse(Contains(byCard, StickerId.Flat(YachtPointEnum.NUM7)));
+    }
+
+    [Test]
+    public void AllD6PoolUnchanged()
+    {
+        var pool = StickerCatalog.PoolFor(6, StickerTestProfiles.Original);
+        Assert.AreEqual(28, pool.Count);
+        for (int i = 0; i < 28; i++) Assert.AreEqual(StickerCatalog.All[i], pool[i]);
+        Assert.AreEqual(28, StickerCatalog.PoolFor(6, null).Count);
+    }
+
+    [Test]
+    public void StrategyProfile_TreatsHighNumbersAsStrategy()
+    {
+        var current = (YachtPointEnum[])StickerTestProfiles.Original.Clone();
+        current[0] = YachtPointEnum.NUM12;
+        current[1] = YachtPointEnum.NUM12;
+        var p = StrategyProfile.Evaluate(current, StickerTestProfiles.Original, new StickerTuning());
+        Assert.IsTrue(p.HasStrategy);
+        Assert.AreEqual(StickerTier.Top, p.TierOf(StickerId.Flat(YachtPointEnum.NUM12)));
+        Assert.AreEqual(StickerTier.Off, p.TierOf(StickerId.Flat(YachtPointEnum.NUM13)));
+    }
+
+    static bool Contains(IReadOnlyList<StickerId> pool, StickerId id)
+    {
+        foreach (var x in pool) if (x.Equals(id)) return true;
+        return false;
+    }
+
+    [Test]
     public void SpecialMultiplier_Is1Point5()
     {
         var t = new StickerTuning();

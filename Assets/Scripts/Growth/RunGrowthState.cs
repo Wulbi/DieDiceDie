@@ -1,12 +1,10 @@
 using System;
-using DieDiceDie.Score;
 
 namespace DieDiceDie.Growth
 {
     public sealed class RunGrowthState
     {
         public const int ScorePerkCost = 12;
-        public const int ScorePerkBonus = 2;
         public const int RerollTokenCost = 6;
 
         public int Credits { get; private set; }
@@ -66,15 +64,6 @@ namespace DieDiceDie.Growth
             RerollTokenCount--;
             Changed?.Invoke();
             return true;
-        }
-
-        public ScoreResult ApplyScorePerk(ScoreResult result)
-        {
-            if (!result.IsValid || !HasScorePerk)
-                return result;
-
-            int score = (int)Math.Min(int.MaxValue, (long)result.CategoryScore + ScorePerkBonus);
-            return new ScoreResult(true, result.BaseScore, score);
         }
 
         public void Reset()

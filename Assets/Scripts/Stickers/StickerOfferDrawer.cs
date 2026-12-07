@@ -44,13 +44,14 @@ namespace DieDiceDie.Stickers
         }
 
         public static StickerPrint Draw(StrategyProfile profile, int pity,
-            IReadOnlyDictionary<StickerId, int> rejections, StickerTuning t, System.Random random)
+            IReadOnlyDictionary<StickerId, int> rejections, StickerTuning t, System.Random random,
+            IReadOnlyList<StickerId> pool = null)
         {
             if (profile == null) throw new ArgumentNullException(nameof(profile));
             if (t == null) throw new ArgumentNullException(nameof(t));
             if (random == null) throw new ArgumentNullException(nameof(random));
 
-            var all = StickerCatalog.All;
+            var all = pool ?? StickerCatalog.All;
             int n = all.Count;
             var finalW = new double[n];
             double finalTotal = 0;

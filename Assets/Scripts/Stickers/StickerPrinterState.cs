@@ -95,14 +95,15 @@ namespace DieDiceDie.Stickers
             _printIndex = -1;
         }
 
-        public bool EnsureFirstPrint(StrategyProfile p, Random r)
+        public bool EnsureFirstPrint(StrategyProfile p, Random r, IReadOnlyList<StickerId> pool = null)
         {
             if (!VisitOpen || HasStrip) return false;
-            Print(p, r, false, 0);
+            Print(p, r, false, 0, pool);
             return true;
         }
 
-        public bool TryReprint(StrategyProfile p, int credits, Random r, out int cost)
+        public bool TryReprint(StrategyProfile p, int credits, Random r, out int cost,
+            IReadOnlyList<StickerId> pool = null)
         {
             cost = 0;
             if (!CanReprintNow()) return false;
@@ -118,7 +119,7 @@ namespace DieDiceDie.Stickers
             if (paid) PaidReprintsThisVisit++;
             else _freeLeft--;
 
-            Print(p, r, paid, c);
+            Print(p, r, paid, c, pool);
             cost = c;
             return true;
         }
@@ -155,9 +156,9 @@ namespace DieDiceDie.Stickers
             PityCount = 0;
         }
 
-        void Print(StrategyProfile p, Random r, bool paid, int cost)
+        void Print(StrategyProfile p, Random r, bool paid, int cost, IReadOnlyList<StickerId> pool)
         {
-            _current = StickerOfferDrawer.Draw(p, PityCount, _rejections, _t, r);
+            _current = StickerOfferDrawer.Draw(p, PityCount, _rejections, _t, r, pool);
             Picked = false;
             _printIndex++;
             _currentPaid = paid;
