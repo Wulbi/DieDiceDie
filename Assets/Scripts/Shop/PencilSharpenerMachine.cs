@@ -865,7 +865,8 @@ namespace DieDiceDie.Shop
         IEnumerator SwapRoutine(PencilKind current, PencilKind next)
         {
             yield return SendHome(current);
-            if (_flow.Pick(next, CanWrite(next)))
+            // Backed out while the first pencil went home: leave the next one on the table.
+            if (_focused && _flow.Pick(next, CanWrite(next)))
                 yield return Lift(next);
         }
 

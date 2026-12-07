@@ -363,7 +363,7 @@ public class GameManager : MonoBehaviour
         CanUseShop && PlayerDiceRules.CanReplace(_playerDice.Count, index) && CanCreatePlayerDie(kind);
 
     /// <summary>Adds a die of <paramref name="kind"/> (faces 1..N) to the end of the player's dice.</summary>
-    public bool TryAddPlayerDie(DieKind kind)
+    bool TryAddPlayerDie(DieKind kind)
     {
         if (!CanAddPlayerDie(kind))
             return false;
@@ -375,7 +375,7 @@ public class GameManager : MonoBehaviour
     }
 
     /// <summary>Swaps the die at <paramref name="index"/> for a fresh <paramref name="kind"/>; the count stays.</summary>
-    public bool TryReplacePlayerDie(int index, DieKind kind)
+    bool TryReplacePlayerDie(int index, DieKind kind)
     {
         if (!CanReplacePlayerDie(index, kind))
             return false;

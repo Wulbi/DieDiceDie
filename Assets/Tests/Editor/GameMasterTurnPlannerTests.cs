@@ -104,11 +104,32 @@ public class GameMasterTurnPlannerTests
         for (int i = 0; i < 2; i++)
             dice.Add(new[] { 1, 2, 3, 4, 5, 6, 7, 8 });
         var categories = new[] { YachtScoreRules.NumberCategory(8), YachtPointEnum.YACHT, YachtPointEnum.CHOICE };
+        var rolls = new List<RollResolution>();
         int[] faces = null;
+        int rerollsUsed = 0;
         Assert.DoesNotThrow(() => faces = GameMasterTurnPlanner.PlanFaces(dice, categories,
             new ScorecardState(categories.Length), 1000, 2, RollResolver.Uniform(), new RollState(1, 1, 2, 0, 0),
-            new Random(3), null, out _));
+            new Random(3), rolls, out rerollsUsed));
         Assert.That(faces.Length, Is.EqualTo(7));
-        CollectionAssert.Contains(categories, YachtPointEnum.NUM8);
+        Assert.That(rolls.Count, Is.EqualTo(rerollsUsed + 1), "one logical roll per reroll plus the first");
+
+        // Every planned face is a real face of its own die: D6 values 1..6, D8 values 1..8.
+        var values = new int[faces.Length];
+        for (int i = 0; i < faces.Length; i++)
+        {
+            Assert.That(faces[i], Is.InRange(0, dice[i].Length - 1), $"die {i}");
+            values[i] = dice[i][faces[i]];
+        }
+
+        for (int i = 0; i < 5; i++)
+            Assert.That(values[i], Is.InRange(1, 6), $"D6 {i}");
+        for (int i = 5; i < 7; i++)
+            Assert.That(values[i], Is.InRange(1, 8), $"D8 {i}");
+
+        // The final seven values can be recorded somewhere on the card (Choice always scores).
+        int slot = GameMasterTurnPlanner.ChooseSlot(categories, new ScorecardState(categories.Length), values,
+            out int score);
+        Assert.That(slot, Is.GreaterThanOrEqualTo(0));
+        Assert.That(score, Is.GreaterThanOrEqualTo(7));
     }
 }

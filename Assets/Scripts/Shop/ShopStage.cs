@@ -20,6 +20,8 @@ namespace DieDiceDie.Shop
         [SerializeField] float blendSeconds = 0.6f;
         [Tooltip("Camera to move; Camera.main when empty.")]
         [SerializeField] Camera stageCamera;
+        [Tooltip("Lights for the shop table only (e.g. ShopTable_Fill): enabled with the machines, off in duels.")]
+        [SerializeField] Light[] shopLights = System.Array.Empty<Light>();
 
         bool _shown;
         bool _hasHomePose;
@@ -151,6 +153,13 @@ namespace DieDiceDie.Shop
             SetActive(gachaAnchor, visible);
             SetActive(pencilAnchor, visible);
             SetActive(printerAnchor, visible);
+            if (shopLights == null)
+                return;
+            foreach (Light light in shopLights)
+            {
+                if (light != null)
+                    light.enabled = visible;
+            }
         }
 
         static void SetActive(Transform anchor, bool active)

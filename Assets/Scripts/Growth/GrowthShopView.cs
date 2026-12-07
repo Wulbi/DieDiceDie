@@ -20,7 +20,7 @@ namespace DieDiceDie.Growth
                 new Vector2(0.23f, 0.85f), new Vector2(0.77f, 0.92f));
         }
 
-        public void Refresh(RunGrowthState growth) => bank.text = $"Run credits  {growth.Credits}";
+        public void Refresh(RunGrowthState growth) => bank.text = $"크레딧  {growth.Credits}";
 
         TMP_Text AddText(Transform parent, string name, string value, float size, TextAlignmentOptions alignment,
             Vector2 anchorMin, Vector2 anchorMax)

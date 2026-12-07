@@ -2983,6 +2983,8 @@ MonoBehaviour:
   overviewPose: {fileID: 1773348857}
   blendSeconds: 0.6
   stageCamera: {fileID: 100003}
+  shopLights:
+  - {fileID: 1460913304}
 --- !u!114 &1674943907
 MonoBehaviour:
   m_ObjectHideFlags: 0

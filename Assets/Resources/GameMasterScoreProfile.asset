@@ -20,6 +20,7 @@ MonoBehaviour:
     rerollsPerTurn: 0
     minDuel: 1
     maxDuel: 2
+    diceCount: 5
     categories: 000000000100000002000000030000000400000005000000
     dice:
     - prefab: {fileID: 8100000000000000011, guid: b17090b21a5109244b1c99a828fadc0b, type: 3}
@@ -31,6 +32,7 @@ MonoBehaviour:
     rerollsPerTurn: 1
     minDuel: 3
     maxDuel: 4
+    diceCount: 5
     categories: 000000000100000002000000030000000400000005000000
     dice:
     - prefab: {fileID: 8100000000000000011, guid: b17090b21a5109244b1c99a828fadc0b, type: 3}
@@ -44,6 +46,7 @@ MonoBehaviour:
     rerollsPerTurn: 2
     minDuel: 5
     maxDuel: 5
+    diceCount: 5
     categories: 000000000100000002000000030000000400000005000000
     dice:
     - prefab: {fileID: 8100000000000000011, guid: b17090b21a5109244b1c99a828fadc0b, type: 3}
