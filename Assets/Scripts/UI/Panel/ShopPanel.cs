@@ -19,6 +19,9 @@ namespace DieDiceDie
             ("StickerShop", UIPanelType.STICKER_SHOP_PANEL),
         };
 
+        /// <summary>Top of the hub strip (viewport y); the 3D shop machines are framed above it.</summary>
+        public const float BottomStripTop = 0.24f;
+
         [SerializeField] SimpleButton continueButton;
 
         readonly List<(SimpleButton button, Action handler)> _shopButtonHandlers = new();
@@ -38,6 +41,38 @@ namespace DieDiceDie
                 DieDiceDie.UI.CasinoUI.Button("NextRound", transform, new Vector2(0.36f, 0.12f),
                     new Vector2(0.64f, 0.23f), "다음 라운드", ContinueToNextLoop);
             }
+
+            LayoutAsBottomStrip();
+        }
+
+        // The shop machines on the table are the shop now: the hub shrinks to a strip along the bottom edge with the
+        // credit offers and "다음 라운드", and the 2D sub-shop buttons are hidden (their route is removed later).
+        void LayoutAsBottomStrip()
+        {
+            SetAnchors(transform, 0f, 0f, 1f, BottomStripTop);
+            foreach ((string buttonName, _) in ShopLinks)
+            {
+                Transform button = transform.Find(buttonName);
+                if (button != null)
+                    button.gameObject.SetActive(false);
+            }
+
+            SetAnchors(transform.Find("Score Charm"), 0.015f, 0.08f, 0.33f, 0.92f);
+            SetAnchors(transform.Find("Reroll Token"), 0.67f, 0.08f, 0.985f, 0.92f);
+            SetAnchors(transform.Find("Run Credits"), 0.36f, 0.64f, 0.64f, 0.92f);
+            SetAnchors(continueButton != null ? continueButton.transform : transform.Find("NextRound"),
+                0.38f, 0.1f, 0.62f, 0.58f);
+        }
+
+        static void SetAnchors(Transform target, float minX, float minY, float maxX, float maxY)
+        {
+            if (target is not RectTransform rect)
+                return;
+
+            rect.anchorMin = new Vector2(minX, minY);
+            rect.anchorMax = new Vector2(maxX, maxY);
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
         }
 
         public override void OnExit()
