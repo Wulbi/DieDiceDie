@@ -47,6 +47,10 @@ public class GameManager : MonoBehaviour
     GameMasterScoreProfile.Band _opponentBand;
     int _opponentTargetScore;
     DieData[] _originalTemplateData;
+    // Scene templates the run starts with; the shop can swap them out or add more until the next run.
+    Die[] _originalTemplates = Array.Empty<Die>();
+    readonly List<Die> _playerDice = new(ShopTuning.MaxPlayerDice);
+    DieKindCatalog _dieKinds;
     ScorecardState _opponentScorecard;
 
     public DuelOutcome Outcome { get; private set; }
@@ -74,6 +78,7 @@ public class GameManager : MonoBehaviour
 
     public static GameManager Instance => instance;
 
+    /// <summary>Starting dice of every run; the live list is <see cref="TemplateDice"/>.</summary>
     [FormerlySerializedAs("dice")]
     [SerializeField] Die[] templateDice;
     [SerializeField] DiceTray diceTray;
@@ -107,8 +112,12 @@ public class GameManager : MonoBehaviour
     int _totalGamePoint;
     readonly ShopVisitState _shopVisit = new();
 
-    public Die[] TemplateDice => templateDice;
-    public int TemplateDieCount => templateDice != null ? templateDice.Length : 0;
+    /// <summary>The player's dice this run (templates under DieStaging), in tray order.</summary>
+    public IReadOnlyList<Die> TemplateDice => _playerDice;
+    public int TemplateDieCount => _playerDice.Count;
+    /// <summary>Largest face count among the player's dice (6 for the starting five D6).</summary>
+    public int MaxPlayerFace => PlayerDiceRules.MaxFace(_playerDice.Where(die => die != null).Select(die => die.FaceCount));
+    public event Action PlayerDiceChanged;
     public DiceTray Tray => diceTray;
     public StickerBoard Stickers => stickerBoard;
     public StickerTuning StickerTuning => stickerTuning;
@@ -130,7 +139,7 @@ public class GameManager : MonoBehaviour
     public bool CanStartTutorial => !_tutorialFinished && !_tutorial.Active && CanUsePlayerControls
         && _currentTurn == startingTurn && _scorecard?.RecordedCount == 0 && _totalGamePoint == 0
         && diceTray != null && !diceTray.HasActiveDice && _activeYachtPointTypes.Contains(YachtPointEnum.THREES)
-        && _maxRerollsPerTurn >= 2 && _tutorial.CanUseTemplates(templateDice);
+        && _maxRerollsPerTurn >= 2 && _tutorial.CanUseTemplates(_playerDice);
     public IReadOnlyList<YachtPointEnum> YachtPointTypes => _activeYachtPointTypes;
     /// <summary>Categories the pencil shop offers this visit (drawn once on entering the shop).</summary>
     public IReadOnlyList<YachtPointEnum> PencilOffers => _pencilOffers;
@@ -170,6 +179,10 @@ public class GameManager : MonoBehaviour
 
         if (diceTray == null)
             diceTray = FindAnyObjectByType<DiceTray>();
+
+        _originalTemplates = templateDice != null ? (Die[])templateDice.Clone() : Array.Empty<Die>();
+        _playerDice.Clear();
+        _playerDice.AddRange(_originalTemplates);
 
         if (stickerBoard == null)
             stickerBoard = FindAnyObjectByType<StickerBoard>();
@@ -306,10 +319,96 @@ public class GameManager : MonoBehaviour
 
     public Die GetTemplateDie(int dieIndex)
     {
-        if (templateDice == null || dieIndex < 0 || dieIndex >= templateDice.Length)
+        if (dieIndex < 0 || dieIndex >= _playerDice.Count)
             return null;
 
-        return templateDice[dieIndex];
+        return _playerDice[dieIndex];
+    }
+
+    public bool CanAddPlayerDie(DieKind kind) =>
+        CanUseShop && PlayerDiceRules.CanAdd(_playerDice.Count) && CanCreatePlayerDie(kind);
+
+    public bool CanReplacePlayerDie(int index, DieKind kind) =>
+        CanUseShop && PlayerDiceRules.CanReplace(_playerDice.Count, index) && CanCreatePlayerDie(kind);
+
+    /// <summary>Adds a die of <paramref name="kind"/> (faces 1..N) to the end of the player's dice.</summary>
+    public bool TryAddPlayerDie(DieKind kind)
+    {
+        if (!CanAddPlayerDie(kind))
+            return false;
+
+        _playerDice.Add(CreatePlayerDie(kind));
+        diceTray.PrewarmDice(_playerDice);
+        PlayerDiceChanged?.Invoke();
+        return true;
+    }
+
+    /// <summary>Swaps the die at <paramref name="index"/> for a fresh <paramref name="kind"/>; the count stays.</summary>
+    public bool TryReplacePlayerDie(int index, DieKind kind)
+    {
+        if (!CanReplacePlayerDie(index, kind))
+            return false;
+
+        Die replaced = _playerDice[index];
+        _playerDice[index] = CreatePlayerDie(kind);
+        RetirePlayerDie(replaced);
+        diceTray.PrewarmDice(_playerDice);
+        PlayerDiceChanged?.Invoke();
+        return true;
+    }
+
+    bool CanCreatePlayerDie(DieKind kind) =>
+        diceTray != null && diceTray.StagingRoot != null && GetDieKindPrefab(kind) != null;
+
+    Die GetDieKindPrefab(DieKind kind)
+    {
+        if (_dieKinds == null)
+            _dieKinds = DieKindCatalog.Load();
+        return _dieKinds != null ? _dieKinds.GetPrefab(kind) : null;
+    }
+
+    Die CreatePlayerDie(DieKind kind)
+    {
+        Die die = Instantiate(GetDieKindPrefab(kind), diceTray.StagingRoot, false);
+        die.name = $"{kind}Dice (player)";
+        die.ConfigureAsTemplate();
+        return die;
+    }
+
+    void RetirePlayerDie(Die die)
+    {
+        if (die == null)
+            return;
+
+        // The scene's starting dice come back next run; shop-made dice do not.
+        if (Array.IndexOf(_originalTemplates, die) >= 0)
+            die.gameObject.SetActive(false);
+        else
+            Destroy(die.gameObject);
+    }
+
+    void ResetPlayerDice()
+    {
+        foreach (Die die in _playerDice)
+        {
+            if (die != null && Array.IndexOf(_originalTemplates, die) < 0)
+                Destroy(die.gameObject);
+        }
+
+        _playerDice.Clear();
+        _playerDice.AddRange(_originalTemplates);
+        for (int i = 0; i < _originalTemplates.Length; i++)
+        {
+            Die die = _originalTemplates[i];
+            if (die == null)
+                continue;
+            die.gameObject.SetActive(true);
+            if (_originalTemplateData != null && i < _originalTemplateData.Length)
+                die.ApplyFrom(_originalTemplateData[i]);
+        }
+
+        diceTray?.PrewarmDice(_playerDice);
+        PlayerDiceChanged?.Invoke();
     }
 
     public bool TrySetTemplateDieFaceValue(int dieIndex, int faceIndex, int value)
@@ -376,12 +475,12 @@ public class GameManager : MonoBehaviour
 
     void Start()
     {
-        _originalTemplateData = new DieData[TemplateDieCount];
-        for (int i = 0; i < TemplateDieCount; i++)
-            _originalTemplateData[i] = templateDice[i]?.ToData();
+        _originalTemplateData = new DieData[_originalTemplates.Length];
+        for (int i = 0; i < _originalTemplates.Length; i++)
+            _originalTemplateData[i] = _originalTemplates[i]?.ToData();
 
         if (diceTray != null)
-            diceTray.PrewarmDice(templateDice);
+            diceTray.PrewarmDice(_playerDice);
 
         _playLog = new PlayLogWriter(System.IO.Path.Combine(Application.persistentDataPath, "PlayLogs",
             DateTime.Now.ToString("yyyyMMdd_HHmmss_fff", System.Globalization.CultureInfo.InvariantCulture)));
@@ -698,8 +797,7 @@ public class GameManager : MonoBehaviour
     void StartNewRun()
     {
         WriteRunLog(_runEndReason);
-        for (int i = 0; i < _originalTemplateData.Length; i++)
-            GetTemplateDie(i)?.ApplyFrom(_originalTemplateData[i]);
+        ResetPlayerDice();
         ResetGameProgress();
         YachtPointTypesChanged?.Invoke();
         TotalGamePointChanged?.Invoke();
@@ -952,7 +1050,7 @@ public class GameManager : MonoBehaviour
             return;
         }
 
-        if (templateDice == null || templateDice.Length == 0)
+        if (_playerDice.Count == 0)
         {
             Debug.LogWarning("GameManager: assign template Die objects from DieStaging.");
             return;
@@ -961,7 +1059,7 @@ public class GameManager : MonoBehaviour
         diceTray.SyncActiveDice();
         bool hasActiveDice = diceTray.HasActiveDice;
         if (!hasActiveDice)
-            diceTray.SpawnDiceFromTemplates(templateDice);
+            diceTray.SpawnDiceFromTemplates(_playerDice);
 
         IReadOnlyList<int> selectedFaces;
         RollResolution resolution = null;

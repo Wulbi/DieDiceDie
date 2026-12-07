@@ -308,11 +308,54 @@ MonoBehaviour:
   - {fileID: 576229430}
   - {fileID: 2051531712}
   diceTray: {fileID: 100032}
-  categoryCharms: {fileID: 100023}
+  stickerBoard: {fileID: 100023}
+  stickerTuning:
+    modules: 7
+    baseWeight: 10
+    strategyAlpha: 1
+    pityStep: 0.5
+    pityMax: 3
+    pityGuaranteeAfter: 0
+    rejectFactor: 0.6
+    rejectFloor: 0.2
+    freeReprintsPerVisit: 1
+    reprintBaseCost: 4
+    reprintCostStep: 2
+    categoryFlatBonus: 5
+    specialMultiplier: 1.5
+    numberMultiplierK: 3
+    allFlatBonus: 2
+    creditGainPercent: 25
+    strengthPerSlot: 1
+    strengthPerPencilSlot: 2
   gameMasterScoreProfile: {fileID: 11400000, guid: b99cb8099ff94f08be24794a2d9edfbf, type: 2}
   duelsPerRun: 5
   startingRerolls: 3
-  diceShopRerollBonus: 1
+  pencilOfferWeights:
+  - category: 0
+    weight: 10
+  - category: 1
+    weight: 10
+  - category: 2
+    weight: 10
+  - category: 3
+    weight: 10
+  - category: 4
+    weight: 10
+  - category: 5
+    weight: 10
+  - category: 6
+    weight: 6
+  - category: 9
+    weight: 4
+  - category: 7
+    weight: 3
+  - category: 8
+    weight: 3
+  - category: 10
+    weight: 2
+  - category: 11
+    weight: 1
   startingTurn: 1
   turnsPerLoop: 6
   yachtPointTypes: 000000000100000002000000030000000400000005000000
@@ -328,7 +371,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2c73067a534690540b6c92dc164b3f10, type: 3}
   m_Name: 
   m_EditorClassIdentifier: DieDiceDie.Charms::DieDiceDie.Charms.CategoryCharmManager
-  categoryBonuses: []
 --- !u!1 &100030
 GameObject:
   m_ObjectHideFlags: 0
@@ -1077,6 +1119,72 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &307242916
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1563859740}
+    m_Modifications:
+    - target: {fileID: 5000573049203631748, guid: 7cb266c8a1818fb4098f6bbe56f9a4fa, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6138043921473953259, guid: 7cb266c8a1818fb4098f6bbe56f9a4fa, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -6
+      objectReference: {fileID: 0}
+    - target: {fileID: 6138043921473953259, guid: 7cb266c8a1818fb4098f6bbe56f9a4fa, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.2
+      objectReference: {fileID: 0}
+    - target: {fileID: 6138043921473953259, guid: 7cb266c8a1818fb4098f6bbe56f9a4fa, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 6.55
+      objectReference: {fileID: 0}
+    - target: {fileID: 6138043921473953259, guid: 7cb266c8a1818fb4098f6bbe56f9a4fa, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6138043921473953259, guid: 7cb266c8a1818fb4098f6bbe56f9a4fa, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6138043921473953259, guid: 7cb266c8a1818fb4098f6bbe56f9a4fa, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6138043921473953259, guid: 7cb266c8a1818fb4098f6bbe56f9a4fa, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6138043921473953259, guid: 7cb266c8a1818fb4098f6bbe56f9a4fa, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6138043921473953259, guid: 7cb266c8a1818fb4098f6bbe56f9a4fa, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6138043921473953259, guid: 7cb266c8a1818fb4098f6bbe56f9a4fa, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6801955793903224657, guid: 7cb266c8a1818fb4098f6bbe56f9a4fa, type: 3}
+      propertyPath: m_Name
+      value: BlackEmptyDice (6)
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 7cb266c8a1818fb4098f6bbe56f9a4fa, type: 3}
+--- !u!4 &307242917 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6138043921473953259, guid: 7cb266c8a1818fb4098f6bbe56f9a4fa, type: 3}
+  m_PrefabInstance: {fileID: 307242916}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &329784526
 GameObject:
   m_ObjectHideFlags: 0
@@ -1592,6 +1700,72 @@ MonoBehaviour:
   m_ShadowLayerMask: 1
   m_RenderingLayers: 1
   m_ShadowRenderingLayers: 1
+--- !u!1001 &938825734
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1563859740}
+    m_Modifications:
+    - target: {fileID: 5000573049203631748, guid: 7cb266c8a1818fb4098f6bbe56f9a4fa, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6138043921473953259, guid: 7cb266c8a1818fb4098f6bbe56f9a4fa, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 6138043921473953259, guid: 7cb266c8a1818fb4098f6bbe56f9a4fa, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.2
+      objectReference: {fileID: 0}
+    - target: {fileID: 6138043921473953259, guid: 7cb266c8a1818fb4098f6bbe56f9a4fa, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 6.55
+      objectReference: {fileID: 0}
+    - target: {fileID: 6138043921473953259, guid: 7cb266c8a1818fb4098f6bbe56f9a4fa, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6138043921473953259, guid: 7cb266c8a1818fb4098f6bbe56f9a4fa, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6138043921473953259, guid: 7cb266c8a1818fb4098f6bbe56f9a4fa, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6138043921473953259, guid: 7cb266c8a1818fb4098f6bbe56f9a4fa, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6138043921473953259, guid: 7cb266c8a1818fb4098f6bbe56f9a4fa, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6138043921473953259, guid: 7cb266c8a1818fb4098f6bbe56f9a4fa, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6138043921473953259, guid: 7cb266c8a1818fb4098f6bbe56f9a4fa, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6801955793903224657, guid: 7cb266c8a1818fb4098f6bbe56f9a4fa, type: 3}
+      propertyPath: m_Name
+      value: BlackEmptyDice (5)
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 7cb266c8a1818fb4098f6bbe56f9a4fa, type: 3}
+--- !u!4 &938825735 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6138043921473953259, guid: 7cb266c8a1818fb4098f6bbe56f9a4fa, type: 3}
+  m_PrefabInstance: {fileID: 938825734}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &1012931286
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1954,6 +2128,8 @@ Transform:
   - {fileID: 1323835941}
   - {fileID: 1133622693}
   - {fileID: 209836606}
+  - {fileID: 938825735}
+  - {fileID: 307242917}
   m_Father: {fileID: 100031}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1563859741
