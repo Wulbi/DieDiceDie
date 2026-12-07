@@ -241,12 +241,11 @@ public class GameManager : MonoBehaviour
         if (slotIndex < 0 || slotIndex >= _activeYachtPointTypes.Count)
             return false;
 
-        if (!PencilRules.IsValidNumber(number, MaxPlayerFace))
+        // Refused only when the slot already holds this number; other slots may hold it too.
+        if (!PencilRules.CanWriteNumber(_activeYachtPointTypes, slotIndex, number, MaxPlayerFace))
             return false;
 
         YachtPointEnum category = YachtScoreRules.NumberCategory(number);
-        if (category == YachtPointEnum.NONE || _activeYachtPointTypes.Contains(category))
-            return false; // same slot or already on the scorecard
 
         if (!_shopVisit.TryUse(ShopAction.NumberPencil))
             return false;

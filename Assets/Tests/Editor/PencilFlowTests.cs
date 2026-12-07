@@ -159,29 +159,48 @@ public class PencilFlowTests
     }
 
     [Test]
-    public void NumberChoicesGoUpToTheLargestFaceAndSkipNumbersOnTheCard()
+    public void NumberChoicesGoUpToTheLargestFaceAndSkipOnlyTheTargetSlotsNumber()
     {
         var card = new List<YachtPointEnum>(OnesToSixes) { [0] = YachtPointEnum.CHOICE };
-        List<PencilFlow.Choice<int>> choices = PencilFlow.NumberChoices(8, card);
+        List<PencilFlow.Choice<int>> choices = PencilFlow.NumberChoices(8, card, 1);
         Assert.AreEqual(8, choices.Count);
         Assert.AreEqual(1, choices[0].Value);
-        Assert.IsTrue(choices[0].Enabled, "1 is no longer on the card");
-        Assert.IsFalse(choices[1].Enabled, "2 is on the card");
+        Assert.IsTrue(choices[0].Enabled);
+        Assert.IsFalse(choices[1].Enabled, "2 is the target slot's own number");
+        Assert.IsTrue(choices[2].Enabled, "3 is in another slot only");
         Assert.IsTrue(choices[6].Enabled);
         Assert.IsTrue(choices[7].Enabled);
     }
 
     [Test]
-    public void NumberChoicesStopAtTheNumberLimit()
+    public void NumberChoicesForASpecialSlotAreAllEnabled()
     {
-        Assert.AreEqual(ShopTuning.MaxNumberFace, PencilFlow.NumberChoices(100, OnesToSixes).Count);
+        var card = new List<YachtPointEnum>(OnesToSixes) { [0] = YachtPointEnum.CHOICE };
+        foreach (PencilFlow.Choice<int> c in PencilFlow.NumberChoices(6, card, 0))
+            Assert.IsTrue(c.Enabled, c.Value.ToString());
     }
 
     [Test]
-    public void NumberPencilIsUselessWhenEveryNumberIsOnTheCard()
+    public void NumberChoicesStopAtTheNumberLimit()
     {
-        Assert.IsFalse(PencilFlow.HasNumberChoice(6, OnesToSixes));
+        Assert.AreEqual(ShopTuning.MaxNumberFace, PencilFlow.NumberChoices(100, OnesToSixes, 0).Count);
+    }
+
+    [Test]
+    public void NumberPencilIsUsableWhenEveryNumberIsOnTheCard()
+    {
+        // Any slot can take another slot's number: 1..6 on a 1..6 card still leaves choices.
+        Assert.IsTrue(PencilFlow.HasNumberChoice(6, OnesToSixes));
         Assert.IsTrue(PencilFlow.HasNumberChoice(8, OnesToSixes));
+    }
+
+    [Test]
+    public void NumberPencilIsUselessOnlyWhenNothingIsWritable()
+    {
+        Assert.IsFalse(PencilFlow.HasNumberChoice(1, new[] { YachtPointEnum.ONES, YachtPointEnum.ONES }),
+            "only 1s exists and every slot already holds it");
+        Assert.IsTrue(PencilFlow.HasNumberChoice(1, new[] { YachtPointEnum.ONES, YachtPointEnum.CHOICE }));
+        Assert.IsFalse(PencilFlow.HasNumberChoice(6, new YachtPointEnum[0]));
     }
 
     [Test]

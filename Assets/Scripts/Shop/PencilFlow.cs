@@ -132,22 +132,32 @@ namespace DieDiceDie.Shop
 
         // ---- What each pencil may write ----
 
-        /// <summary>Numbers 1..min(<paramref name="maxFace"/>, MaxNumberFace); a number already on the card is disabled.</summary>
-        public static List<Choice<int>> NumberChoices(int maxFace, IReadOnlyList<YachtPointEnum> card)
+        /// <summary>
+        /// Numbers 1..min(<paramref name="maxFace"/>, MaxNumberFace) for <paramref name="slot"/> of
+        /// <paramref name="card"/>; only the slot's own number is disabled (other slots may hold the same number).
+        /// </summary>
+        public static List<Choice<int>> NumberChoices(int maxFace, IReadOnlyList<YachtPointEnum> card, int slot)
         {
             int top = Math.Min(maxFace, ShopTuning.MaxNumberFace);
             var result = new List<Choice<int>>(Math.Max(0, top));
             for (int n = 1; n <= top; n++)
-                result.Add(new Choice<int>(n, !Contains(card, YachtScoreRules.NumberCategory(n))));
+                result.Add(new Choice<int>(n, PencilRules.CanWriteNumber(card, slot, n, maxFace)));
             return result;
         }
 
+        /// <summary>True when some slot on the card can take some number.</summary>
         public static bool HasNumberChoice(int maxFace, IReadOnlyList<YachtPointEnum> card)
         {
-            foreach (Choice<int> c in NumberChoices(maxFace, card))
+            if (card == null)
+                return false;
+            int top = Math.Min(maxFace, ShopTuning.MaxNumberFace);
+            for (int slot = 0; slot < card.Count; slot++)
             {
-                if (c.Enabled)
-                    return true;
+                for (int n = 1; n <= top; n++)
+                {
+                    if (PencilRules.CanWriteNumber(card, slot, n, maxFace))
+                        return true;
+                }
             }
 
             return false;
@@ -193,18 +203,5 @@ namespace DieDiceDie.Shop
 
         /// <summary>Columns for a choice card of <paramref name="count"/> buttons, so long number lists stay short.</summary>
         public static int ChoiceColumns(int count) => count <= 4 ? 1 : count <= 9 ? 3 : count <= 16 ? 4 : 5;
-
-        static bool Contains(IReadOnlyList<YachtPointEnum> card, YachtPointEnum category)
-        {
-            if (card == null)
-                return false;
-            foreach (YachtPointEnum c in card)
-            {
-                if (c == category)
-                    return true;
-            }
-
-            return false;
-        }
     }
 }

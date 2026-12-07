@@ -392,7 +392,7 @@ namespace DieDiceDie.Shop
                 {
                     YachtPointEnum current = SlotCategory(target);
                     title = $"{YachtScoreRules.GetDisplayName(current)} → 숫자 칸";
-                    foreach (PencilFlow.Choice<int> c in PencilFlow.NumberChoices(_game.MaxPlayerFace, _game.YachtPointTypes))
+                    foreach (PencilFlow.Choice<int> c in PencilFlow.NumberChoices(_game.MaxPlayerFace, _game.YachtPointTypes, target))
                     {
                         int n = c.Value;
                         options.Add(new ShopChoiceCard.Option(n.ToString(), c.Enabled, () => Commit(n)));

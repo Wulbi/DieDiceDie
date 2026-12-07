@@ -16,6 +16,23 @@ public class PencilRulesTests
     }
 
     [Test]
+    public void NumberPencilMayRepeatANumberFromAnotherSlot()
+    {
+        var card = new[] { YachtPointEnum.ONES, YachtPointEnum.TWOS, YachtPointEnum.THREES };
+        Assert.IsTrue(PencilRules.CanWriteNumber(card, 0, 3, 6), "3s is in another slot only");
+    }
+
+    [Test]
+    public void NumberPencilRefusesTheTargetSlotsOwnNumber()
+    {
+        var card = new[] { YachtPointEnum.ONES, YachtPointEnum.TWOS, YachtPointEnum.THREES };
+        Assert.IsFalse(PencilRules.CanWriteNumber(card, 2, 3, 6));
+        Assert.IsTrue(PencilRules.CanWriteNumber(card, 2, 4, 6));
+        Assert.IsFalse(PencilRules.CanWriteNumber(card, 2, 7, 6), "above the largest face");
+        Assert.IsFalse(PencilRules.CanWriteNumber(card, 3, 4, 6), "no such slot");
+    }
+
+    [Test]
     public void FaceValueWithinDie()
     {
         Assert.IsTrue(PencilRules.IsValidFaceValue(8, 8));
