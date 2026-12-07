@@ -24,6 +24,10 @@ namespace DieDiceDie
 
         [SerializeField] SimpleButton continueButton;
 
+        const string BackButtonName = "Back";
+        ShopInteraction shopInteraction;
+        bool? backShown;
+
         readonly List<(SimpleButton button, Action handler)> _shopButtonHandlers = new();
         GrowthShopView growthView;
         RunGrowthState growthState;
@@ -42,7 +46,49 @@ namespace DieDiceDie
                     new Vector2(0.64f, 0.23f), "다음 라운드", ContinueToNextLoop);
             }
 
+            if (transform.Find(BackButtonName) == null)
+            {
+                DieDiceDie.UI.CasinoUI.Button(BackButtonName, transform, Vector2.zero, Vector2.one, "뒤로",
+                    BackToOverview);
+            }
+
             LayoutAsBottomStrip();
+        }
+
+        void BackToOverview()
+        {
+            if (FindShopInteraction() != null)
+                shopInteraction.Back();
+        }
+
+        ShopInteraction FindShopInteraction()
+        {
+            if (shopInteraction == null)
+                shopInteraction = FindAnyObjectByType<ShopInteraction>();
+            return shopInteraction;
+        }
+
+        // "뒤로" shows only while a machine is focused; it takes the left half of the "다음 라운드" slot.
+        void LayoutBackButton()
+        {
+            ShopInteraction interaction = FindShopInteraction();
+            bool focused = interaction != null && interaction.IsFocused;
+            if (backShown == focused)
+                return;
+
+            backShown = focused;
+            Transform back = transform.Find(BackButtonName);
+            if (back != null)
+            {
+                back.gameObject.SetActive(focused);
+                // The theme pass colors labels of inactive buttons as plain paper text; give it button text again.
+                var label = back.GetComponentInChildren<TMP_Text>(true);
+                if (focused && label != null)
+                    label.color = DieDiceDie.UI.CasinoTheme.Text;
+            }
+            SetAnchors(back, 0.38f, 0.1f, 0.495f, 0.58f);
+            SetAnchors(continueButton != null ? continueButton.transform : transform.Find("NextRound"),
+                focused ? 0.505f : 0.38f, 0.1f, 0.62f, 0.58f);
         }
 
         // The shop machines on the table are the shop now: the hub shrinks to a strip along the bottom edge with the
@@ -60,8 +106,8 @@ namespace DieDiceDie
             SetAnchors(transform.Find("Score Charm"), 0.015f, 0.08f, 0.33f, 0.92f);
             SetAnchors(transform.Find("Reroll Token"), 0.67f, 0.08f, 0.985f, 0.92f);
             SetAnchors(transform.Find("Run Credits"), 0.36f, 0.64f, 0.64f, 0.92f);
-            SetAnchors(continueButton != null ? continueButton.transform : transform.Find("NextRound"),
-                0.38f, 0.1f, 0.62f, 0.58f);
+            backShown = null;
+            LayoutBackButton();
         }
 
         static void SetAnchors(Transform target, float minX, float minY, float maxX, float maxY)
@@ -202,6 +248,7 @@ namespace DieDiceDie
 
         void Update()
         {
+            LayoutBackButton();
             if (!WasContinuePressedThisFrame())
                 return;
 

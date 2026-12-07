@@ -912,13 +912,34 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 3869936783532175667, guid: ebb99daa7f41c5241923cdcc4b35ff15, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 34074110}
   m_SourcePrefab: {fileID: 100100000, guid: ebb99daa7f41c5241923cdcc4b35ff15, type: 3}
 --- !u!4 &34074108 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 517374862952403988, guid: ebb99daa7f41c5241923cdcc4b35ff15, type: 3}
   m_PrefabInstance: {fileID: 34074107}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &34074109 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3869936783532175667, guid: ebb99daa7f41c5241923cdcc4b35ff15, type: 3}
+  m_PrefabInstance: {fileID: 34074107}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &34074110
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 34074109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a2458c0ecb634d44eb77149e6fb73731, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: DieDiceDie::DieDiceDie.Shop.BasicShopMachine
+  actions: 010000000200000003000000
 --- !u!1 &120721765
 GameObject:
   m_ObjectHideFlags: 0
@@ -1414,13 +1435,34 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 3320183034476391067, guid: 35aa5abd3f408664aba84b4f66dde09e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 433480539}
   m_SourcePrefab: {fileID: 100100000, guid: 35aa5abd3f408664aba84b4f66dde09e, type: 3}
 --- !u!4 &433480537 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 4503592301990524695, guid: 35aa5abd3f408664aba84b4f66dde09e, type: 3}
   m_PrefabInstance: {fileID: 433480536}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &433480538 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3320183034476391067, guid: 35aa5abd3f408664aba84b4f66dde09e, type: 3}
+  m_PrefabInstance: {fileID: 433480536}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &433480539
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 433480538}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a2458c0ecb634d44eb77149e6fb73731, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: DieDiceDie::DieDiceDie.Shop.BasicShopMachine
+  actions: 00000000
 --- !u!4 &447995326 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 6138043921473953259, guid: b17090b21a5109244b1c99a828fadc0b, type: 3}
@@ -2455,13 +2497,34 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 5421031786632945461, guid: 5ee8822d4308fdb4bac7acfb5264d423, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1435076368}
   m_SourcePrefab: {fileID: 100100000, guid: 5ee8822d4308fdb4bac7acfb5264d423, type: 3}
 --- !u!4 &1435076366 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 1333924200151722248, guid: 5ee8822d4308fdb4bac7acfb5264d423, type: 3}
   m_PrefabInstance: {fileID: 1435076365}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1435076367 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 5421031786632945461, guid: 5ee8822d4308fdb4bac7acfb5264d423, type: 3}
+  m_PrefabInstance: {fileID: 1435076365}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1435076368
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1435076367}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a2458c0ecb634d44eb77149e6fb73731, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: DieDiceDie::DieDiceDie.Shop.BasicShopMachine
+  actions: 
 --- !u!1001 &1471485590
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2735,6 +2798,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1674943905}
   - component: {fileID: 1674943906}
+  - component: {fileID: 1674943907}
   m_Layer: 0
   m_Name: ShopStage
   m_TagString: Untagged
@@ -2778,6 +2842,23 @@ MonoBehaviour:
   overviewPose: {fileID: 1773348857}
   blendSeconds: 0.6
   stageCamera: {fileID: 100003}
+--- !u!114 &1674943907
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1674943904}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d81e6e6e6996fc545bef7af19f3a14c7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: DieDiceDie::DieDiceDie.Shop.ShopInteraction
+  stage: {fileID: 1674943906}
+  raycastCamera: {fileID: 0}
+  raycastMask:
+    serializedVersion: 2
+    m_Bits: 4294967291
 --- !u!1 &1773348856
 GameObject:
   m_ObjectHideFlags: 0
