@@ -19,6 +19,7 @@
 - Task 8 `shops.csv`는 가챠·연필만 기록(스티커는 `stickers.csv`).
 - Task 15 프린터 컨트롤러는 위 `GameManager` 프린터 API만 부른다.
 - **사용자 지시(2026-12-07):** 상점 기계 셋은 Yacht 게임 테이블이 아니라 **별도의 상점 테이블** 위에 둔다(Task 11). 마우스를 올리면 하이라이트되어 고를 수 있다는 것이 보여야 한다(Task 12 호버 강조).
+- **사용자 지시(2026-12-07, 범위 축소):** "연필을 돌려서 깎는 것, 프린터가 나오는 것 등의 연출은 일단 제외". Task 14·15는 클릭으로 고르고 값을 정하는 최소 조작만 만든다. 빠진 연출은 아래 **장기 플랜(연출)** 에 남기고 나중에 넣는다. 이미 만든 가챠 손잡이 돌리기(Task 13)는 그대로 둔다.
 - 기준선 테스트 수는 Task 0에서 다시 센다(sticker-offers 병합 후 231 + Explicit 1로 기록됨).
 
 ## Global Constraints
@@ -299,27 +300,24 @@ public void NumberCategoryOutOfRangeIsNone(int face) =>
 - [ ] **Step 1:** 구현. **Step 2:** 플레이: 클릭만으로는 돌지 않음(드래그 필요), 한 바퀴 후 3개, 추가/교체 각각 한 번씩(두 번의 승리) → 다음 대결에서 반영. 재방문 전까지 다시 돌릴 수 없음. 스크린샷 `07_gacha_offers.png`, `08_gacha_choice.png`.
 - [ ] **Step 3:** EditMode 전체 통과. **Step 4:** 커밋 `feat: crank the gacha machine to draw and take a die`.
 
-### Task 14: 연필깎이 컨트롤러 (세 연필, 점수표, 주사위 전개도)
+### Task 14: 연필깎이 컨트롤러 (세 연필, 점수표, 주사위 전개도) — 2026-12-07 범위 축소판
 
-**Files:** Create `Assets/Scripts/Shop/PencilSharpenerMachine.cs`, `Assets/Scripts/Shop/RubToErase.cs`(문지름 누적: 방향 전환 횟수·이동 거리 → 0..1 진행), `Assets/Scripts/Shop/DieNetCard.cs`(월드 공간: 내 주사위별 면 숫자 버튼) · Test `Assets/Tests/Editor/RubToEraseTests.cs`
+**Files:** Create `Assets/Scripts/Shop/PencilSharpenerMachine.cs`, `Assets/Scripts/Shop/DieNetCard.cs`(월드 공간: 내 주사위별 면 숫자 버튼), 연필 흐름 상태를 담은 순수 클래스 + EditMode 테스트. (`RubToErase`는 만들지 않음 — 장기 플랜)
 
-**Interfaces:** `RubToErase.Add(float dx)` → `float Progress`(좌우 왕복 누적 이동 ≥ 600px 그리고 방향 전환 ≥ 3회일 때 1), `Reset()`.
+**동작:** 연필은 모델의 `Pencil_Number`(파랑)·`Pencil_Special`(빨강)·`Pencil_Face`(초록)를 그대로 쓴다(`CapsuleCollider`로 고름). 연필 클릭 → 살짝 들림(고른 표시) → 종류에 맞는 대상 강조(`ScoreSheet` 위 월드 공간 칸 목록 / `DieNetCard`) → 대상 클릭 → `ShopChoiceCard`(숫자 1..`MaxPlayerFace` / `PencilOffers` / 1..그 주사위 면 수) → 해당 `GameManager.Try*` 성공 시 연필은 처음 자리로 돌아가고 회색. 뒤로/취소는 소모 없이 원위치. 한 번에 한 자루만 고른다. 세 자루를 다 쓰면 기계가 사용함.
 
-**동작(설계 §3 연필깎이):** 연필은 모델의 `Pencil_Number`(파랑)·`Pencil_Special`(빨강)·`Pencil_Face`(초록)를 그대로 쓴다(Task 10, 연필 `CapsuleCollider`로 고름). 시작 시 세 연필 모두 `Tip` 짧음(부러짐). 연필 클릭 → 누운 자리에서 `PencilSocket` 포즈로 날아가 꽂힘(처음 위치·회전은 기억) → `Crank` 원 드래그 두 바퀴 → 뾰족 → 집기(커서 추적) → 종류에 맞는 대상 강조(`ScoreSheet` 위 월드 공간 칸 목록 / `DieNetCard`) → 대상 위 문지름 `RubToErase.Progress == 1` → `ShopChoiceCard`(숫자 1..`MaxPlayerFace` / `PencilOffers` / 1..그 주사위 면 수) → 해당 `GameManager.Try*` 성공 시 글자 써지는 연출 → `Tip` 부러짐 + 파편 → 처음 누워 있던 자리로 복귀. 사용한 연필은 회색. 한 번에 한 자루만 소켓에 꽂힌다.
-
-- [ ] **Step 1: 실패 테스트** — `OneLongSwipeIsNotEnough`(dx 700 한 번 → Progress < 1), `BackAndForthCompletes`(+200,-200,+200,-200 → 1), `ResetZeroes`.
-- [ ] **Step 2:** 실행 → 실패. **Step 3:** 구현. **Step 4:** 실행 → 통과.
-- [ ] **Step 5:** 플레이: 세 연필 각각 사용 → 다음 대결 점수표·주사위 반영, 같은 연필 재사용 불가. 스크린샷 `09_pencil_sharpen.png`, `10_pencil_rub.png`, `11_pencil_broken.png`.
-- [ ] **Step 6:** 커밋 `feat: sharpen and write with three pencils on the score sheet`.
+- [ ] **Step 1:** 흐름 상태 실패 테스트 → 실패 확인 → 구현 → 통과.
+- [ ] **Step 2:** 플레이: 세 연필 각각 사용 → 다음 대결 점수표·주사위 반영, 같은 연필 재사용 불가. 스크린샷 `09_pencil_pick.png`, `10_pencil_choice.png`, `11_pencil_used.png`.
+- [ ] **Step 3:** 커밋 `feat: pick and write with three pencils on the score sheet`.
 
 ### Task 15: 라벨 프린터 컨트롤러 + 스티커 아이콘
 
 **Files:** Create `Assets/Scripts/Shop/StickerPrinterMachine.cs` · Modify `Assets/Scripts/UI/Container/YachtPointContainer.cs`(붙인 족보 스티커 작은 아이콘), `Assets/Scripts/UI/Panel/StickerShopPanel.cs`(아틀라스 UV 계산을 재사용 가능한 정적 함수로 꺼냄 — 이미 있으면 그것을 씀)
 
-**동작(설계 §3 프린터, 규칙은 sticker-offers):** `Body` 클릭 → `GameManager.TryOpenStickerPrinter()`(첫 열기에 인쇄, 이후엔 같은 띠) → `PaperStrip` 마디 각도 애니메이션으로 밀려 나옴, 각 스티커 위에 `StickerText` 이름·효과 + 아틀라스 그림(효과 종류별 고정 매핑) → 프린터 버튼 영역 클릭 = `TryReprintStickers()`(무료/크레딧 n 표시는 `NextStickerReprintCost`; 확률·전략·Pity는 절대 표시하지 않음) → 스티커 드래그 40px 이상이면 띠에서 떨어짐 → 대상(족보 스티커: `ScoreSheet` 해당 칸, Common: 테이블 위 아무 곳)에 놓으면 `TryPickSticker(i)`, 아니면 띠로 복귀. 성공 후 남은 두 장은 흐려짐. 고르기 여부는 `StickerPicked`.
+**동작(2026-12-07 범위 축소판, 규칙은 sticker-offers):** `Body` 클릭 → `GameManager.TryOpenStickerPrinter()`(첫 열기에 인쇄, 이후엔 같은 띠) → 스티커 세 장이 프린터 앞 띠 위에 바로 보인다(밀려 나오는 애니메이션 없음). 각 스티커 위에 `StickerText` 이름·효과 + 아틀라스 그림(효과 종류별 고정 매핑) → 프린터 버튼 영역 클릭 = `TryReprintStickers()`(무료/크레딧 n 표시는 `NextStickerReprintCost`; 확률·전략·Pity는 절대 표시하지 않음) → 스티커 클릭 → `ShopChoiceCard`("붙이기"/"취소") → `TryPickSticker(i)`. 성공 후 남은 두 장은 흐려짐. 고르기 여부는 `StickerPicked`. (끌어서 떼어 붙이기는 장기 플랜)
 
-- [ ] **Step 1:** 구현. **Step 2:** 플레이: 족보 스티커와 Common 스티커 각각(여러 승리에 걸쳐) 적용, 무료·유료 다시 뽑기 각 1회 → 대결 중 점수표 아이콘·점수 반영, `stickers.csv` 행이 2D 패널 때와 같은 형식. 엉뚱한 곳에 놓으면 복귀. 스크린샷 `12_printer_strip.png`, `13_sticker_applied.png`.
-- [ ] **Step 3:** EditMode 전체 통과. **Step 4:** 커밋 `feat: print and peel stickers onto the score sheet`.
+- [ ] **Step 1:** 구현. **Step 2:** 플레이: 족보 스티커와 Common 스티커 각각(여러 승리에 걸쳐) 적용, 무료·유료 다시 뽑기 각 1회 → 대결 중 점수표 아이콘·점수 반영, `stickers.csv` 행이 2D 패널 때와 같은 형식. 스크린샷 `12_printer_strip.png`, `13_sticker_applied.png`.
+- [ ] **Step 3:** EditMode 전체 통과. **Step 4:** 커밋 `feat: print and pick stickers from the label printer`.
 
 ### Task 16: 정리·최종 확인
 
@@ -330,3 +328,11 @@ public void NumberCategoryOutOfRangeIsNone(int face) =>
 - [ ] **Step 3:** EditMode 전체 → 통과 수 기록. 콘솔 새 오류 0.
 - [ ] **Step 4:** 전/후 비교 스크린샷 `14_after_overview.png` + README(각 화면 설명, 테스트 수, 남은 일: 크레딧 비용, subtotal 스티커, Reroll Token 정리).
 - [ ] **Step 5:** 커밋 `docs: shop machines after screenshots and notes`. main 병합은 사용자에게 묻는다.
+
+## 장기 플랜(연출) — 2026-12-07 사용자 지시로 뒤로 미룸
+
+지금은 규칙과 최소 조작(클릭으로 고르기)만 만든다. 아래 연출은 나중에 넣는다.
+
+- **연필깎이:** 연필이 `PencilSocket`으로 날아가 꽂힘, `Crank` 원 드래그 두 바퀴로 깎기(시작 시 `Tip` 짧음 → 뾰족), 깎은 연필을 집어 커서를 따라다님, 대상 위 좌우 문지르기(`RubToErase`: 왕복 누적 600px 이상 + 방향 전환 3회 이상이면 완료), 글자가 써지는 연출, 쓰고 나면 `Tip` 부러짐 + 파편.
+- **라벨 프린터:** `PaperStrip` 마디 각도 애니메이션으로 띠가 밀려 나옴, 인쇄 소리, 스티커를 40px 이상 끌어 띠에서 떼어 내고 대상(족보 스티커는 `ScoreSheet` 해당 칸, Common은 테이블 아무 곳)에 놓아 붙이기, 엉뚱한 곳이면 띠로 복귀.
+- **가챠(남은 다듬기):** 큰 주사위(D8 등)가 캡슐 밖으로 비어져 나오는 크기 맞춤, "교체 → 취소" 뒤 카메라 다시 맞춤.
