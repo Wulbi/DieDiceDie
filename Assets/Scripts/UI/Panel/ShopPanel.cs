@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using DieDiceDie.Growth;
 using DieDiceDie.Shop;
 using TMPro;
@@ -12,12 +10,9 @@ namespace DieDiceDie
 {
     public class ShopPanel : BasePanel
     {
-        static readonly (string ButtonName, UIPanelType PanelType)[] ShopLinks =
-        {
-            ("DiceShopButton", UIPanelType.DICE_SHOP_PANEL),
-            ("PencilShopButton", UIPanelType.PENCIL_SHOP_PANEL),
-            ("StickerShop", UIPanelType.STICKER_SHOP_PANEL),
-        };
+        // The prefab still carries the old 2D sub-shop buttons; the 3D machines replaced them, so they stay hidden
+        // and nothing opens the sub-shop panels any more.
+        static readonly string[] LegacySubShopButtons = { "DiceShopButton", "PencilShopButton", "StickerShop" };
 
         /// <summary>Top of the hub strip (viewport y); the 3D shop machines are framed above it.</summary>
         public const float BottomStripTop = 0.24f;
@@ -28,10 +23,8 @@ namespace DieDiceDie
         ShopInteraction shopInteraction;
         bool? backShown;
 
-        readonly List<(SimpleButton button, Action handler)> _shopButtonHandlers = new();
         GrowthShopView growthView;
         RunGrowthState growthState;
-        ShopVisitState visitState;
 
         public override UIPanelType TypeOfPanel => UIPanelType.SHOP_PANEL;
         public override UIPanelStyleType TypeOfPanelStyle => UIPanelStyleType.PANEL;
@@ -92,12 +85,12 @@ namespace DieDiceDie
         }
 
         // The shop machines on the table are the shop now: the hub shrinks to a strip along the bottom edge with the
-        // credits and "다음 라운드"; the 2D sub-shop buttons are hidden (their route is removed later). Without the old
+        // credits and "다음 라운드"; the old 2D sub-shop buttons stay hidden. Without the old
         // credit offer cards (removed 2026-12-07) the strip is a centered card instead of the full width.
         void LayoutAsBottomStrip()
         {
             SetAnchors(transform, 0.3f, 0f, 0.7f, BottomStripTop);
-            foreach ((string buttonName, _) in ShopLinks)
+            foreach (string buttonName in LegacySubShopButtons)
             {
                 Transform button = transform.Find(buttonName);
                 if (button != null)
@@ -127,9 +120,7 @@ namespace DieDiceDie
 
         void OnEnable()
         {
-            BindShopButtons();
             BindGrowthOffers();
-            BindVisitState();
 
             if (continueButton != null)
                 continueButton.OnClick += ContinueToNextLoop;
@@ -137,13 +128,6 @@ namespace DieDiceDie
 
         void OnDisable()
         {
-            UnbindShopButtons();
-            if (visitState != null)
-            {
-                visitState.Changed -= RefreshShopButtons;
-                visitState = null;
-            }
-
             if (growthState != null)
             {
                 growthState.Changed -= RefreshGrowthOffers;
@@ -173,75 +157,6 @@ namespace DieDiceDie
 
         void RefreshGrowthOffers() => growthView.Refresh(growthState);
 
-        void BindVisitState()
-        {
-            var game = GameManager.Instance;
-            if (game == null)
-                return;
-
-            visitState = game.ShopVisit;
-            visitState.Changed += RefreshShopButtons;
-            RefreshShopButtons();
-        }
-
-        // Greys out a sub-shop once every action it offers has been used this visit.
-        void RefreshShopButtons()
-        {
-            if (visitState == null)
-                return;
-
-            SetShopButtonInteractable("DiceShopButton", !visitState.IsUsed(ShopAction.Gacha));
-            SetShopButtonInteractable("PencilShopButton", !visitState.IsUsed(ShopAction.NumberPencil)
-                || !visitState.IsUsed(ShopAction.SpecialPencil) || !visitState.IsUsed(ShopAction.FacePencil));
-        }
-
-        void SetShopButtonInteractable(string buttonName, bool interactable)
-        {
-            // Through SimpleButton: its OnEnable re-applies its own flag to the Button.
-            Transform buttonTransform = transform.Find(buttonName);
-            if (buttonTransform != null && buttonTransform.TryGetComponent(out SimpleButton button))
-                button.SetInteractable(interactable);
-        }
-
-        void BindShopButtons()
-        {
-            UnbindShopButtons();
-
-            foreach ((string buttonName, UIPanelType panelType) in ShopLinks)
-            {
-                Transform buttonTransform = transform.Find(buttonName);
-                if (buttonTransform == null
-                    || !buttonTransform.TryGetComponent(out SimpleButton button))
-                {
-                    continue;
-                }
-
-                UIPanelType targetPanel = panelType;
-                void OpenPanel()
-                {
-                    UIManager.Instance.PushPanel(targetPanel);
-
-                    if (targetPanel == UIPanelType.DICE_SHOP_PANEL
-                        || targetPanel == UIPanelType.PENCIL_SHOP_PANEL)
-                        UIManager.Instance.ClosePanel(UIPanelType.SHOP_PANEL);
-                }
-
-                button.OnClick += OpenPanel;
-                _shopButtonHandlers.Add((button, OpenPanel));
-            }
-        }
-
-        void UnbindShopButtons()
-        {
-            foreach ((SimpleButton button, Action handler) in _shopButtonHandlers)
-            {
-                if (button != null)
-                    button.OnClick -= handler;
-            }
-
-            _shopButtonHandlers.Clear();
-        }
-
         void Update()
         {
             LayoutBackButton();
@@ -259,7 +174,9 @@ namespace DieDiceDie
             GameManager.Instance.StartNextLoop();
         }
 
-        /// <summary>Closes a dice or pencil sub-shop and shows the shop hub again; never starts the next round.</summary>
+        /// <summary>Closes a dice or pencil sub-shop and shows the shop hub again; never starts the next round.
+        /// The hub no longer opens the 2D sub-shops (the 3D machines replaced them); the panels keep this for their
+        /// own close buttons.</summary>
         public static void ReturnFromSubShop(UIPanelType subPanel)
         {
             UIManager.Instance.ClosePanel(subPanel);
