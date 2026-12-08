@@ -20,7 +20,20 @@ namespace DieDiceDie.Growth
                 new Vector2(0.23f, 0.85f), new Vector2(0.77f, 0.92f));
         }
 
-        public void Refresh(RunGrowthState growth) => bank.text = $"크레딧  {growth.Credits}";
+        RunGrowthState _last;
+
+        public void Refresh(RunGrowthState growth)
+        {
+            _last = growth;
+            bank.text = Localization.Get("ui.shop.credits", growth.Credits.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        /// <summary>Redraws the credits line, e.g. after a language change.</summary>
+        public void Redraw()
+        {
+            if (_last != null)
+                Refresh(_last);
+        }
 
         TMP_Text AddText(Transform parent, string name, string value, float size, TextAlignmentOptions alignment,
             Vector2 anchorMin, Vector2 anchorMax)

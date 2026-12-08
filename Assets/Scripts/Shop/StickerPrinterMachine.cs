@@ -26,7 +26,7 @@ namespace DieDiceDie.Shop
         const int SlotCount = 3;
         static readonly string[] SegmentNames = { "Seg0", "Seg1", "Seg2" };
         static readonly string[] DecorNames = { "Sticker_Circle", "Sticker_Star", "Sticker_Square" };
-        const string KeyText = "다시 뽑기";
+        const string KeyKey = "ui.shop.reprint";
 
         // Machine units (the anchor frame; ×37.8 into the world). The printer's +z points at the player and the
         // strip runs out along it; the body top is at y = 0.08, the green screen's top at 0.084.
@@ -132,6 +132,7 @@ namespace DieDiceDie.Shop
             // Also here: a script reload in play mode re-enables without running Awake again.
             FindParts();
             SetDecorVisible(false);
+            Localization.Changed += OnLanguageChanged;
             Subscribe();
             Sync();
         }
@@ -139,6 +140,7 @@ namespace DieDiceDie.Shop
         protected override void OnDisable()
         {
             base.OnDisable();
+            Localization.Changed -= OnLanguageChanged;
             Unsubscribe();
             StopResult();
             _focused = false;
@@ -302,6 +304,20 @@ namespace DieDiceDie.Shop
             RefreshLooks();
         }
 
+        // Captions are cached per sticker: forget them so Sync words them again, and redraw an open card.
+        void OnLanguageChanged()
+        {
+            foreach (StickerView view in _views)
+            {
+                if (view != null)
+                    view.HasId = false;
+            }
+
+            Sync();
+            if (_chosen >= 0 && _game != null && _chosen < _game.StickerStrip.Count)
+                ShowChoice(_chosen);
+        }
+
         void SyncKey(bool printed, bool picked)
         {
             if (!printed)
@@ -356,8 +372,8 @@ namespace DieDiceDie.Shop
                 _card = ShopChoiceCard.Create(Output, "StickerChoiceCard");
             var options = new List<ShopChoiceCard.Option>
             {
-                new("붙이기", true, () => Commit(slot)),
-                new("취소", true, CancelChoice),
+                new(Localization.Get("ui.shop.stick"), true, () => Commit(slot)),
+                new(Localization.Get("ui.shop.cancel"), true, CancelChoice),
             };
             _card.ShowInView(StickerText.Describe(id, _game.StickerTuning), options, cam, bounds, CardViewShare);
         }
@@ -572,8 +588,9 @@ namespace DieDiceDie.Shop
 
             // The key's word lies on its top; the cost lies on the printer's screen just behind it.
             _keyLabel = CreateText(_key, Vector3.up * (KeySize.y * 0.5f + 0.0003f), Flat,
-                new Vector2(KeySize.x * 0.9f, KeySize.z * 0.8f), KeyText, KeyFont, gameObject.layer);
+                new Vector2(KeySize.x * 0.9f, KeySize.z * 0.8f), string.Empty, KeyFont, gameObject.layer);
             _keyLabel.name = "KeyLabel";
+            _keyLabel.gameObject.AddComponent<LocalizedText>().SetKey(KeyKey);
             _screenLabel = CreateText(_key, ScreenCenter - KeyCenter, Flat, ScreenSize, string.Empty, ScreenFont,
                 gameObject.layer);
             _screenLabel.name = "ScreenLabel";

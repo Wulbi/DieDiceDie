@@ -36,13 +36,17 @@ namespace DieDiceDie
             if (continueButton == null && transform.Find("NextRound") == null)
             {
                 DieDiceDie.UI.CasinoUI.Button("NextRound", transform, new Vector2(0.36f, 0.12f),
-                    new Vector2(0.64f, 0.23f), "다음 라운드", ContinueToNextLoop);
+                    new Vector2(0.64f, 0.23f), "", ContinueToNextLoop);
+                transform.Find("NextRound").GetComponentInChildren<TMP_Text>(true)
+                    ?.gameObject.AddComponent<LocalizedText>().SetKey("ui.shop.next_round");
             }
 
             if (transform.Find(BackButtonName) == null)
             {
-                DieDiceDie.UI.CasinoUI.Button(BackButtonName, transform, Vector2.zero, Vector2.one, "뒤로",
+                DieDiceDie.UI.CasinoUI.Button(BackButtonName, transform, Vector2.zero, Vector2.one, "",
                     BackToOverview);
+                transform.Find(BackButtonName).GetComponentInChildren<TMP_Text>(true)
+                    ?.gameObject.AddComponent<LocalizedText>().SetKey("ui.shop.back");
             }
 
             LayoutAsBottomStrip();
@@ -121,6 +125,7 @@ namespace DieDiceDie
         void OnEnable()
         {
             BindGrowthOffers();
+            Localization.Changed += OnLanguageChanged;
 
             if (continueButton != null)
                 continueButton.OnClick += ContinueToNextLoop;
@@ -128,6 +133,7 @@ namespace DieDiceDie
 
         void OnDisable()
         {
+            Localization.Changed -= OnLanguageChanged;
             if (growthState != null)
             {
                 growthState.Changed -= RefreshGrowthOffers;
@@ -156,6 +162,8 @@ namespace DieDiceDie
         }
 
         void RefreshGrowthOffers() => growthView.Refresh(growthState);
+
+        void OnLanguageChanged() => growthView?.Redraw();
 
         void Update()
         {

@@ -14,7 +14,7 @@ namespace DieDiceDie.Shop
     /// </summary>
     public abstract class ShopMachine : MonoBehaviour
     {
-        const string SpentText = "사용함";
+        const string SpentKey = "ui.shop.spent";
         const string SpentLabelName = "SpentLabel";
 
         static readonly int OutlineColorId = Shader.PropertyToID("_OutlineColor");
@@ -195,7 +195,7 @@ namespace DieDiceDie.Shop
             go.transform.SetParent(transform, false);
             var label = go.AddComponent<TextMeshPro>();
             label.font = CasinoTheme.Font;
-            label.text = SpentText;
+            label.gameObject.AddComponent<LocalizedText>().SetKey(SpentKey);
             label.fontSize = 12f;
             label.alignment = TextAlignmentOptions.Center;
             label.color = CasinoTheme.Text;

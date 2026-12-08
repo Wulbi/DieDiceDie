@@ -10,17 +10,19 @@ namespace DieDiceDie.Stickers
             switch (id.Effect)
             {
                 case StickerEffect.CategoryFlat:
-                    return YachtScoreRules.GetDisplayName(id.Category) + " +" + t.categoryFlatBonus.ToString(inv);
+                    return Localization.Get("sticker.category_flat", YachtScoreRules.GetDisplayName(id.Category),
+                        t.categoryFlatBonus.ToString(inv));
                 case StickerEffect.CategoryMult:
-                    return YachtScoreRules.GetDisplayName(id.Category) + " ×" + t.MultiplierFor(id.Category).ToString("0.##", inv);
+                    return Localization.Get("sticker.category_mult", YachtScoreRules.GetDisplayName(id.Category),
+                        t.MultiplierFor(id.Category).ToString("0.##", inv));
                 case StickerEffect.ShopFreeReprint:
-                    return "상점 무료 다시 뽑기 +1";
+                    return Localization.Get("sticker.shop_free_reprint");
                 case StickerEffect.CreditGain:
-                    return "크레딧 획득 +" + t.creditGainPercent.ToString(inv) + "%";
+                    return Localization.Get("sticker.credit_gain", t.creditGainPercent.ToString(inv));
                 case StickerEffect.DiceReroll:
-                    return "주사위 리롤 +1";
+                    return Localization.Get("sticker.dice_reroll");
                 default:
-                    return "모든 기록 +" + t.allFlatBonus.ToString(inv);
+                    return Localization.Get("sticker.all_flat", t.allFlatBonus.ToString(inv));
             }
         }
     }

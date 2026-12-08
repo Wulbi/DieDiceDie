@@ -364,6 +364,211 @@
             "key": "ui.duel.forfeit",
             "ko": "런 포기",
             "en": "Forfeit Run"
+        },
+        {
+            "key": "sticker.category_flat",
+            "ko": "{0} +{1}",
+            "en": "{0} +{1}"
+        },
+        {
+            "key": "sticker.category_mult",
+            "ko": "{0} ×{1}",
+            "en": "{0} ×{1}"
+        },
+        {
+            "key": "sticker.shop_free_reprint",
+            "ko": "상점 무료 다시 뽑기 +1",
+            "en": "Shop free reprint +1"
+        },
+        {
+            "key": "sticker.credit_gain",
+            "ko": "크레딧 획득 +{0}%",
+            "en": "Credit gain +{0}%"
+        },
+        {
+            "key": "sticker.dice_reroll",
+            "ko": "주사위 리롤 +1",
+            "en": "Dice reroll +1"
+        },
+        {
+            "key": "sticker.all_flat",
+            "ko": "모든 기록 +{0}",
+            "en": "All scores +{0}"
+        },
+        {
+            "key": "ui.shop.next_round",
+            "ko": "다음 라운드",
+            "en": "Next round"
+        },
+        {
+            "key": "ui.shop.back",
+            "ko": "뒤로",
+            "en": "Back"
+        },
+        {
+            "key": "ui.shop.credits",
+            "ko": "크레딧  {0}",
+            "en": "Credits  {0}"
+        },
+        {
+            "key": "ui.shop.reprint",
+            "ko": "다시 뽑기",
+            "en": "Reprint"
+        },
+        {
+            "key": "ui.shop.reprint_free",
+            "ko": "무료",
+            "en": "Free"
+        },
+        {
+            "key": "ui.shop.reprint_cost",
+            "ko": "크레딧 {0}",
+            "en": "Credits {0}"
+        },
+        {
+            "key": "ui.shop.stick",
+            "ko": "붙이기",
+            "en": "Apply"
+        },
+        {
+            "key": "ui.shop.cancel",
+            "ko": "취소",
+            "en": "Cancel"
+        },
+        {
+            "key": "ui.shop.add",
+            "ko": "추가",
+            "en": "Add"
+        },
+        {
+            "key": "ui.shop.add_full",
+            "ko": "추가 (가득 참)",
+            "en": "Add (full)"
+        },
+        {
+            "key": "ui.shop.replace",
+            "ko": "교체",
+            "en": "Replace"
+        },
+        {
+            "key": "ui.shop.spent",
+            "ko": "사용함",
+            "en": "Used"
+        },
+        {
+            "key": "ui.shop.gacha.card",
+            "ko": "{0} 주사위",
+            "en": "{0} die"
+        },
+        {
+            "key": "ui.shop.gacha.pick_replace",
+            "ko": "{0}: 뺄 주사위를 고르세요",
+            "en": "{0}: Pick a die to remove"
+        },
+        {
+            "key": "ui.shop.pencil.tag.number",
+            "ko": "숫자",
+            "en": "Number"
+        },
+        {
+            "key": "ui.shop.pencil.tag.special",
+            "ko": "족보",
+            "en": "Hand"
+        },
+        {
+            "key": "ui.shop.pencil.tag.face",
+            "ko": "면",
+            "en": "Face"
+        },
+        {
+            "key": "ui.shop.pencil.title.number",
+            "ko": "숫자 칸 연필",
+            "en": "Number Pencil"
+        },
+        {
+            "key": "ui.shop.pencil.title.special",
+            "ko": "특수 족보 연필",
+            "en": "Special Hand Pencil"
+        },
+        {
+            "key": "ui.shop.pencil.title.face",
+            "ko": "주사위 면 연필",
+            "en": "Die Face Pencil"
+        },
+        {
+            "key": "ui.shop.pencil.use.number",
+            "ko": "점수표 칸 하나를 숫자 칸으로 바꿔요",
+            "en": "Turns one scorecard slot into a number slot"
+        },
+        {
+            "key": "ui.shop.pencil.use.special",
+            "ko": "점수표 칸 하나를 특수 족보로 바꿔요",
+            "en": "Turns one scorecard slot into a special hand"
+        },
+        {
+            "key": "ui.shop.pencil.use.face",
+            "ko": "내 주사위 면 하나의 숫자를 바꿔요",
+            "en": "Changes the number on one of your die faces"
+        },
+        {
+            "key": "ui.shop.pencil.useless.number",
+            "ko": "더 쓸 수 있는 숫자가 없어요",
+            "en": "No more numbers to write"
+        },
+        {
+            "key": "ui.shop.pencil.useless.special",
+            "ko": "바꿀 수 있는 족보가 없어요",
+            "en": "No hands left to swap in"
+        },
+        {
+            "key": "ui.shop.pencil.useless.face",
+            "ko": "고칠 주사위가 없어요",
+            "en": "No die to fix"
+        },
+        {
+            "key": "ui.shop.pencil.used",
+            "ko": "이번 상점에서 썼어요",
+            "en": "Already used this visit"
+        },
+        {
+            "key": "ui.shop.pencil.refused",
+            "ko": "그렇게는 쓸 수 없어요",
+            "en": "Can't be used that way"
+        },
+        {
+            "key": "ui.shop.pencil.hint.pick",
+            "ko": "연필을 고르세요",
+            "en": "Pick a pencil"
+        },
+        {
+            "key": "ui.shop.pencil.hint.face",
+            "ko": "고칠 주사위 면을 고르세요",
+            "en": "Pick a die face to change"
+        },
+        {
+            "key": "ui.shop.pencil.hint.slot",
+            "ko": "바꿀 점수표 칸을 고르세요",
+            "en": "Pick a scorecard slot to change"
+        },
+        {
+            "key": "ui.shop.pencil.hint.choose",
+            "ko": "무엇으로 쓸까요?",
+            "en": "Write what?"
+        },
+        {
+            "key": "ui.shop.pencil.to_number",
+            "ko": "{0} → 숫자 칸",
+            "en": "{0} → Number"
+        },
+        {
+            "key": "ui.shop.pencil.to_special",
+            "ko": "{0} → 족보",
+            "en": "{0} → Hand"
+        },
+        {
+            "key": "ui.shop.pencil.to_face",
+            "ko": "D{0} 면 {1} → ?",
+            "en": "D{0} face {1} → ?"
         }
     ]
 }

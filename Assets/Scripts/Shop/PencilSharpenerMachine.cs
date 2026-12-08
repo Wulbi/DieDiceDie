@@ -26,21 +26,22 @@ namespace DieDiceDie.Shop
         static readonly ShopAction[] PencilActions =
             { ShopAction.NumberPencil, ShopAction.SpecialPencil, ShopAction.FacePencil };
         static readonly string[] PencilNames = { "Pencil_Number", "Pencil_Special", "Pencil_Face" };
-        static readonly string[] PencilTags = { "숫자", "족보", "면" };
-        static readonly string[] PencilTitles = { "숫자 칸 연필", "특수 족보 연필", "주사위 면 연필" };
+        // Localization keys, indexed by PencilKind.
+        static readonly string[] PencilTags = { "ui.shop.pencil.tag.number", "ui.shop.pencil.tag.special", "ui.shop.pencil.tag.face" };
+        static readonly string[] PencilTitles = { "ui.shop.pencil.title.number", "ui.shop.pencil.title.special", "ui.shop.pencil.title.face" };
         static readonly string[] PencilUses =
         {
-            "점수표 칸 하나를 숫자 칸으로 바꿔요",
-            "점수표 칸 하나를 특수 족보로 바꿔요",
-            "내 주사위 면 하나의 숫자를 바꿔요",
+            "ui.shop.pencil.use.number",
+            "ui.shop.pencil.use.special",
+            "ui.shop.pencil.use.face",
         };
         static readonly string[] PencilUseless =
         {
-            "더 쓸 수 있는 숫자가 없어요",
-            "바꿀 수 있는 족보가 없어요",
-            "고칠 주사위가 없어요",
+            "ui.shop.pencil.useless.number",
+            "ui.shop.pencil.useless.special",
+            "ui.shop.pencil.useless.face",
         };
-        const string UsedText = "이번 상점에서 썼어요";
+        const string UsedKey = "ui.shop.pencil.used";
 
         // Positions and sizes are in the machine's own units (its anchor frame, ×28 into the world). From the shop
         // camera the machine's +x points at the player and +z to the player's right; the table top is y = 0.
@@ -105,7 +106,7 @@ namespace DieDiceDie.Shop
         Coroutine _animation;
         bool _animating;
         bool _callingGame;
-        string _refusedHint;
+        (string title, string reason)? _refusedHint;
         float _refusedUntil;
 
         sealed class PencilView
@@ -155,6 +156,7 @@ namespace DieDiceDie.Shop
         {
             // Also here: a script reload in play mode re-enables without running Awake again.
             FindParts();
+            Localization.Changed += OnLanguageChanged;
             Subscribe();
             Sync();
         }
@@ -162,6 +164,7 @@ namespace DieDiceDie.Shop
         protected override void OnDisable()
         {
             base.OnDisable();
+            Localization.Changed -= OnLanguageChanged;
             Unsubscribe();
             StopAnimation();
             _focused = false;
@@ -266,6 +269,14 @@ namespace DieDiceDie.Shop
 
         // ---- Game state ----
 
+        // Redraws the sheet's category names and an open card; the hint and pencil tags are worded every frame.
+        void OnLanguageChanged()
+        {
+            Sync();
+            if (_flow.Step == PencilStep.Choose && _game != null)
+                ShowChoice();
+        }
+
         void Subscribe()
         {
             Unsubscribe();
@@ -343,7 +354,7 @@ namespace DieDiceDie.Shop
         {
             if (!CanWrite(kind) || _game == null || !_game.CanUseShopAction(PencilFlow.ActionOf(kind)))
             {
-                Refuse(PencilTitles[(int)kind] + ": " + (_used[(int)kind] ? UsedText : PencilUseless[(int)kind]));
+                Refuse(PencilTitles[(int)kind], _used[(int)kind] ? UsedKey : PencilUseless[(int)kind]);
                 return;
             }
 
@@ -391,7 +402,7 @@ namespace DieDiceDie.Shop
                 case PencilKind.Number:
                 {
                     YachtPointEnum current = SlotCategory(target);
-                    title = $"{YachtScoreRules.GetDisplayName(current)} → 숫자 칸";
+                    title = Localization.Get("ui.shop.pencil.to_number", YachtScoreRules.GetDisplayName(current));
                     foreach (PencilFlow.Choice<int> c in PencilFlow.NumberChoices(_game.MaxPlayerFace, _game.YachtPointTypes, target))
                     {
                         int n = c.Value;
@@ -403,7 +414,7 @@ namespace DieDiceDie.Shop
                 case PencilKind.Special:
                 {
                     YachtPointEnum current = SlotCategory(target);
-                    title = $"{YachtScoreRules.GetDisplayName(current)} → 족보";
+                    title = Localization.Get("ui.shop.pencil.to_special", YachtScoreRules.GetDisplayName(current));
                     foreach (PencilFlow.Choice<YachtPointEnum> c in PencilFlow.SpecialChoices(_game.PencilOffers, current))
                     {
                         YachtPointEnum type = c.Value;
@@ -423,7 +434,7 @@ namespace DieDiceDie.Shop
                     }
 
                     int value = die.GetFaceValue(faceIndex);
-                    title = $"D{die.FaceCount} 면 {value} → ?";
+                    title = Localization.Get("ui.shop.pencil.to_face", die.FaceCount, value);
                     foreach (PencilFlow.Choice<int> c in PencilFlow.FaceChoices(die.FaceCount, value))
                     {
                         int v = c.Value;
@@ -434,7 +445,7 @@ namespace DieDiceDie.Shop
                 }
             }
 
-            options.Add(new ShopChoiceCard.Option("취소", true, CancelChoice));
+            options.Add(new ShopChoiceCard.Option(Localization.Get("ui.shop.cancel"), true, CancelChoice));
 
             Camera cam = ViewCamera;
             if (cam == null || !TryGetFocusBounds(out Bounds bounds))
@@ -480,7 +491,7 @@ namespace DieDiceDie.Shop
             HideCard();
             if (!_flow.Commit(accepted))
             {
-                Refuse("그렇게는 쓸 수 없어요");
+                Refuse(null, "ui.shop.pencil.refused");
                 return;
             }
 
@@ -489,9 +500,10 @@ namespace DieDiceDie.Shop
             StartAnimation(ReturnWritten(kind));
         }
 
-        void Refuse(string message)
+        // The hint is kept as keys (title key may be null) and worded when shown, so it follows the language.
+        void Refuse(string titleKey, string reasonKey)
         {
-            _refusedHint = message;
+            _refusedHint = (titleKey, reasonKey);
             _refusedUntil = Time.unscaledTime + RefusedHintSeconds;
         }
 
@@ -673,9 +685,12 @@ namespace DieDiceDie.Shop
             }
 
             string text;
-            if (_refusedHint != null && Time.unscaledTime < _refusedUntil)
+            if (_refusedHint.HasValue && Time.unscaledTime < _refusedUntil)
             {
-                text = _refusedHint;
+                (string title, string reason) hint = _refusedHint.Value;
+                text = hint.title == null
+                    ? Localization.Get(hint.reason)
+                    : Localization.Get(hint.title) + ": " + Localization.Get(hint.reason);
             }
             else
             {
@@ -694,15 +709,15 @@ namespace DieDiceDie.Shop
                     if (pencilUnder.HasValue)
                     {
                         int k = (int)pencilUnder.Value;
-                        string state = _used[k] ? UsedText : !_usable[k] ? PencilUseless[k] : PencilUses[k];
-                        return PencilTitles[k] + ": " + state;
+                        string state = _used[k] ? UsedKey : !_usable[k] ? PencilUseless[k] : PencilUses[k];
+                        return Localization.Get(PencilTitles[k]) + ": " + Localization.Get(state);
                     }
 
-                    return "연필을 고르세요";
+                    return Localization.Get("ui.shop.pencil.hint.pick");
                 case PencilStep.Picked:
-                    return _flow.Pencil == PencilKind.Face ? "고칠 주사위 면을 고르세요" : "바꿀 점수표 칸을 고르세요";
+                    return Localization.Get(_flow.Pencil == PencilKind.Face ? "ui.shop.pencil.hint.face" : "ui.shop.pencil.hint.slot");
                 case PencilStep.Choose:
-                    return "무엇으로 쓸까요?";
+                    return Localization.Get("ui.shop.pencil.hint.choose");
                 default:
                     return string.Empty;
             }
@@ -772,7 +787,7 @@ namespace DieDiceDie.Shop
                     ApplyPencilLook((PencilKind)k);
                 }
 
-                string tag = _focused ? PencilTags[k] : string.Empty;
+                string tag = _focused ? Localization.Get(PencilTags[k]) : string.Empty;
                 if (view.Tag.text != tag)
                     view.Tag.text = tag;
                 // Just past the point of the pencil as it lies.

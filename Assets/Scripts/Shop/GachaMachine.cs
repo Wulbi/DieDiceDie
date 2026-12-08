@@ -127,6 +127,7 @@ namespace DieDiceDie.Shop
 
         void OnEnable()
         {
+            Localization.Changed += OnLanguageChanged;
             Subscribe();
             Sync();
         }
@@ -134,6 +135,7 @@ namespace DieDiceDie.Shop
         protected override void OnDisable()
         {
             base.OnDisable();
+            Localization.Changed -= OnLanguageChanged;
             Unsubscribe();
             StopAnimation();
             ClearTable();
@@ -315,6 +317,13 @@ namespace DieDiceDie.Shop
             _flow.Restore(false, 0);
         }
 
+        // The language changed while a card is open: draw it again in the new language.
+        void OnLanguageChanged()
+        {
+            if (_flow.Step == GachaStep.Card || _flow.Step == GachaStep.PickReplace)
+                ShowChoice();
+        }
+
         // The dice changed from elsewhere: "추가" may have filled up, and the replace row must match.
         void OnPlayerDiceChanged()
         {
@@ -451,17 +460,17 @@ namespace DieDiceDie.Shop
             string title;
             if (_flow.Step == GachaStep.PickReplace)
             {
-                title = $"{kind}: 뺄 주사위를 고르세요";
-                options.Add(new ShopChoiceCard.Option("취소", true, CancelReplace));
+                title = Localization.Get("ui.shop.gacha.pick_replace", kind);
+                options.Add(new ShopChoiceCard.Option(Localization.Get("ui.shop.cancel"), true, CancelReplace));
             }
             else
             {
                 int count = _game.TemplateDieCount;
-                title = $"{kind} 주사위";
+                title = Localization.Get("ui.shop.gacha.card", kind);
                 bool canAdd = GachaFlow.AddEnabled(count);
-                options.Add(new ShopChoiceCard.Option(canAdd ? "추가" : "추가 (가득 참)",
+                options.Add(new ShopChoiceCard.Option(Localization.Get(canAdd ? "ui.shop.add" : "ui.shop.add_full"),
                     canAdd && _game.CanAddPlayerDie(kind), ChooseAdd));
-                options.Add(new ShopChoiceCard.Option("교체", GachaFlow.ReplaceEnabled(count), ChooseReplace));
+                options.Add(new ShopChoiceCard.Option(Localization.Get("ui.shop.replace"), GachaFlow.ReplaceEnabled(count), ChooseReplace));
             }
 
             Camera cam = ViewCamera;
