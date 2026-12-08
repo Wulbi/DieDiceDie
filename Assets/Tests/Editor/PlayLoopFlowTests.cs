@@ -45,7 +45,7 @@ public class PlayLoopFlowTests
         Check(PlayLoopFlow.Next(LoopEvent.NewRunChosen, 0), DialogueTransition.None, false, LoopDestination.NewRunDuel);
 
     [Test]
-    public void Next_EveryEvent_AtMostOneBeat()
+    public void Next_EveryEvent_RunEndIsNeverABeat()
     {
         foreach (LoopEvent e in Enum.GetValues(typeof(LoopEvent)))
             foreach (int n in new[] { 0, 1 })
