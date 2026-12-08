@@ -1,5 +1,5 @@
 {
-    "name": "DieDiceDie.Dialogue.Editor",
+    "name": "DieDiceDie.Localization.Editor",
     "references": ["DieDiceDie"],
     "includePlatforms": ["Editor"]
 }

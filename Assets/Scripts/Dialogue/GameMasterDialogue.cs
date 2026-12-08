@@ -10,10 +10,6 @@ namespace DieDiceDie.Dialogue
     public sealed class GameMasterDialogue : MonoBehaviour
     {
         static GameMasterDialogue _view;
-        static Dictionary<string, List<DialogueTable.Line>> _events;
-        static bool _loadAttempted;
-        static TMP_FontAsset _koreanFont;
-        static string _language = "en";
         static float _textScale = 1f;
 
         public static bool ReactionsEnabled { get; set; } = true;
@@ -25,8 +21,8 @@ namespace DieDiceDie.Dialogue
 
         public static string Language
         {
-            get => _language;
-            set => _language = string.Equals(value, "ko", StringComparison.OrdinalIgnoreCase) ? "ko" : "en";
+            get => Localization.Language;
+            set => Localization.Language = value;
         }
 
         public static bool IsBlocking => _view != null && _view._blocking;
@@ -34,7 +30,8 @@ namespace DieDiceDie.Dialogue
         bool _blocking;
         bool _tutorial;
         Vector2Int _tutorialViewSize;
-        List<DialogueTable.Line> _lines;
+        string _eventId;
+        int _lineCount;
         int _lineIndex;
         float _reactionEnds;
         Action _onComplete;
@@ -50,10 +47,6 @@ namespace DieDiceDie.Dialogue
         static void ResetStatics()
         {
             _view = null;
-            _events = null;
-            _loadAttempted = false;
-            _koreanFont = null;
-            _language = "en";
             _textScale = 1f;
             ReactionsEnabled = true;
         }
@@ -72,7 +65,8 @@ namespace DieDiceDie.Dialogue
 
             _view._tutorial = true;
             _view._blocking = false;
-            _view._lines = null;
+            _view._eventId = null;
+            _view._lineCount = 0;
             _view._onComplete = null;
             Layout(_view._card, new Vector2(0.15f, 0.14f), new Vector2(0.85f, 0.365f));
             _view._card.GetComponent<Image>().raycastTarget = false;
@@ -102,7 +96,7 @@ namespace DieDiceDie.Dialogue
                 return;
             }
             _view.ApplyTheme();
-            if (_view._tutorial || _view._lines != null && _view._lines.Count > 0)
+            if (_view._tutorial || _view._lineCount > 0)
                 _view.ShowLine();
         }
 
@@ -110,21 +104,20 @@ namespace DieDiceDie.Dialogue
         {
             if (IsBlocking || string.IsNullOrWhiteSpace(eventId))
                 return false;
-            if (!_loadAttempted)
-            {
-                _loadAttempted = true;
-                try { _events = DialogueTable.Load(); }
-                catch (Exception exception) { Debug.LogError(exception.Message); }
-            }
-            if (_events == null || !_events.TryGetValue(eventId, out var lines))
+            int lineCount = 0;
+            while (Localization.Has(LineKey(eventId, lineCount + 1)))
+                lineCount++;
+            if (lineCount == 0)
                 return false;
 
             if (!EnsureView())
                 return false;
 
-            _view.Open(lines, block, onComplete);
+            _view.Open(eventId, lineCount, block, onComplete);
             return true;
         }
+
+        static string LineKey(string eventId, int line) => $"dlg.{eventId}.{line}";
 
         static bool EnsureView()
         {
@@ -178,9 +171,10 @@ namespace DieDiceDie.Dialogue
                 _speaker.color = CasinoTheme.Current == CasinoStyle.Contract ? CasinoTheme.Crimson : CasinoTheme.Gold;
         }
 
-        void Open(List<DialogueTable.Line> lines, bool block, Action onComplete)
+        void Open(string eventId, int lineCount, bool block, Action onComplete)
         {
-            _lines = lines;
+            _eventId = eventId;
+            _lineCount = lineCount;
             _tutorial = false;
             _lineIndex = 0;
             _blocking = block;
@@ -208,25 +202,16 @@ namespace DieDiceDie.Dialogue
             _speaker.fontSizeMax = 28f;
             _advanceLabel.fontSizeMin = 15f;
             _advanceLabel.fontSizeMax = 22f;
-            bool korean = Language == "ko";
-            if ((korean || _blocking) && _koreanFont == null)
-            {
-                var source = Resources.Load<Font>("Dialogue/NotoSansKR-Regular");
-                if (source != null)
-                    _koreanFont = CasinoTheme.Font;
-            }
-            var font = CasinoTheme.Font;
-            _line.font = _advanceLabel.font = font;
+            bool korean = Language == Localization.Korean;
+            _line.font = _advanceLabel.font = _languageLabel.font = CasinoTheme.Font;
             _speaker.font = CasinoTheme.TitleFont;
-            _languageLabel.font = korean || _koreanFont == null ? TMP_Settings.defaultFontAsset : _koreanFont;
-            _languageLabel.text = korean ? "EN" : _koreanFont == null ? "KO" : "한국어";
-            bool translated = korean && _koreanFont != null;
+            _languageLabel.text = korean ? "EN" : "한국어";
             _speaker.text = "Null";
-            _line.text = _lines[_lineIndex].Translate(translated ? "ko" : "en");
+            _line.text = Localization.Get(LineKey(_eventId, _lineIndex + 1));
             _line.fontSizeMax = 26f * TextScale;
             _line.fontSizeMin = 15f * TextScale;
-            bool lastLine = _lineIndex == _lines.Count - 1;
-            _advanceLabel.text = translated ? (lastLine ? "닫기" : "다음") : (lastLine ? "Close" : "Next");
+            bool lastLine = _lineIndex == _lineCount - 1;
+            _advanceLabel.text = Localization.Get(lastLine ? "ui.dialogue.close" : "ui.dialogue.next");
         }
 
         void Advance()
@@ -238,7 +223,7 @@ namespace DieDiceDie.Dialogue
             }
             if (!_blocking)
                 return;
-            if (++_lineIndex < _lines.Count)
+            if (++_lineIndex < _lineCount)
             {
                 ShowLine();
                 return;
@@ -257,7 +242,7 @@ namespace DieDiceDie.Dialogue
             if (game == null)
                 return;
 
-            bool korean = Language == "ko";
+            bool korean = Language == Localization.Korean;
             float scale = Mathf.Clamp(Mathf.Min(Screen.width / 1920f, Screen.height / 1080f), 0.8f, 1.5f);
             _tutorialViewSize = new Vector2Int(Screen.width, Screen.height);
             _line.font = _advanceLabel.font = _languageLabel.font = CasinoTheme.Font;
@@ -303,7 +288,7 @@ namespace DieDiceDie.Dialogue
             CasinoTheme.ApplyButton(_languageToggle);
             _languageToggle.onClick.AddListener(() =>
             {
-                Language = Language == "ko" ? "en" : "ko";
+                Language = Language == Localization.Korean ? Localization.English : Localization.Korean;
                 ShowLine();
             });
             _languageLabel = MakeLabel("Label", toggle, Vector2.zero, Vector2.one, 20f);

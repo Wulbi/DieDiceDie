@@ -1,0 +1,44 @@
+{
+    "entries": [
+        {
+            "key": "dlg.duel_intro.1",
+            "ko": "내 테이블에 온 걸 환영해. 여섯 칸을 채워 내 점수를 넘어 봐.",
+            "en": "Welcome to my table. Fill all six boxes and try to beat my score."
+        },
+        {
+            "key": "dlg.duel_intro.2",
+            "ko": "네가 먼저 기록해. 그러면 내가 주사위를 굴릴게.",
+            "en": "You record first, then I answer with a roll of my own."
+        },
+        {
+            "key": "dlg.opponent_scores.1",
+            "ko": "내 점수를 적었어. 다음은 네 차례야.",
+            "en": "My score is on the card. Your turn is next."
+        },
+        {
+            "key": "dlg.round_loss.1",
+            "ko": "이번 판은 내 승리야. 준비되면 새로 도전해.",
+            "en": "That round is mine. Come back for another run when you're ready."
+        },
+        {
+            "key": "dlg.round_tie.1",
+            "ko": "무승부야. 같은 구성으로 점수표를 비우고 다시 해 볼까?",
+            "en": "A draw. Same setup, fresh scorecards. Shall we try again?"
+        },
+        {
+            "key": "dlg.round_win.1",
+            "ko": "이번 판은 네가 이겼어. 다시 겨루기 전에 상점을 둘러봐.",
+            "en": "You won this round. Take a look around the shop before we play again."
+        },
+        {
+            "key": "ui.dialogue.next",
+            "ko": "다음",
+            "en": "Next"
+        },
+        {
+            "key": "ui.dialogue.close",
+            "ko": "닫기",
+            "en": "Close"
+        }
+    ]
+}

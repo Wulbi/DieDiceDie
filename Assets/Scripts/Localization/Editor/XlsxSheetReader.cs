@@ -4,83 +4,49 @@ using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
-using System.Text;
 using System.Xml;
 using System.Xml.Linq;
-using UnityEditor;
-using UnityEngine;
 
-namespace DieDiceDie.Dialogue.Editor
+namespace DieDiceDie.LocalizationTools
 {
-    public sealed class GameMasterDialogueImporter : AssetPostprocessor
+    /// <summary>Minimal .xlsx reader: literal text/number cells only, no formulas.</summary>
+    public static class XlsxSheetReader
     {
-        const string Source = "Assets/Data/Dialogue/GameMaster.xlsx";
-        const string Destination = "Assets/Resources/Dialogue/GameMaster.json";
-
         static readonly XNamespace Main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
         static readonly XNamespace OfficeRelationships = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-        static readonly string[] Header = { "event_id", "line", "en", "ko" };
 
-        static void OnPostprocessAllAssets(string[] imported, string[] deleted, string[] moved, string[] movedFrom)
-        {
-            if (!imported.Contains(Source) && !moved.Contains(Source))
-                return;
-
-            // Run after asset postprocessing to avoid importing a generated asset recursively.
-            EditorApplication.delayCall -= Rebuild;
-            EditorApplication.delayCall += Rebuild;
-        }
-
-        static void Rebuild()
-        {
-            if (!File.Exists(Source))
-                return;
-            try
-            {
-                string json = JsonUtility.ToJson(Read(Source), true) + "\n";
-                if (File.Exists(Destination) && File.ReadAllText(Destination) == json)
-                    return;
-                Directory.CreateDirectory(Path.GetDirectoryName(Destination));
-                File.WriteAllText(Destination, json, new UTF8Encoding(false));
-                AssetDatabase.ImportAsset(Destination);
-            }
-            catch (Exception exception)
-            {
-                Debug.LogError($"Dialogue import failed for {Source}: {exception.Message}");
-            }
-        }
-
-        public static DialogueTable Read(string path)
+        /// <summary>Rows after the header, each with header.Length cells (empty cell = null).</summary>
+        public static List<string[]> ReadRows(string path, string sheetName, string[] header)
         {
             using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
             using var zip = new ZipArchive(file, ZipArchiveMode.Read);
             var workbook = ReadPart(zip, "xl/workbook.xml");
             var sheet = workbook.Descendants(Main + "sheet")
-                .SingleOrDefault(element => (string)element.Attribute("name") == "Dialogue")
-                ?? throw new FormatException("Missing the Dialogue worksheet.");
+                .SingleOrDefault(element => (string)element.Attribute("name") == sheetName)
+                ?? throw new FormatException($"Missing the {sheetName} worksheet.");
             string id = (string)sheet.Attribute(OfficeRelationships + "id");
             var relationship = ReadPart(zip, "xl/_rels/workbook.xml.rels").Root.Elements()
                 .SingleOrDefault(element => (string)element.Attribute("Id") == id);
             if (relationship == null || (string)relationship.Attribute("TargetMode") == "External")
-                throw new FormatException("Missing the Dialogue worksheet relationship.");
+                throw new FormatException($"Missing the {sheetName} worksheet relationship.");
 
             string target = (string)relationship.Attribute("Target")
-                ?? throw new FormatException("Missing the Dialogue worksheet path.");
+                ?? throw new FormatException($"Missing the {sheetName} worksheet path.");
             var baseUri = new Uri("https://workbook.invalid/xl/workbook.xml");
             var sheetUri = new Uri(baseUri, target);
             if (sheetUri.Host != baseUri.Host || !sheetUri.AbsolutePath.StartsWith("/xl/", StringComparison.Ordinal))
-                throw new FormatException("The Dialogue worksheet must be inside the workbook.");
+                throw new FormatException($"The {sheetName} worksheet must be inside the workbook.");
 
             var strings = zip.GetEntry("xl/sharedStrings.xml") == null
                 ? Array.Empty<string>()
                 : ReadPart(zip, "xl/sharedStrings.xml").Root.Elements(Main + "si").Select(ReadText).ToArray();
             var rows = ReadPart(zip, sheetUri.AbsolutePath.TrimStart('/')).Descendants(Main + "row");
-            var lines = new List<DialogueTable.Line>();
+            var result = new List<string[]>();
             bool headerRead = false;
 
             foreach (var row in rows)
             {
-                var cells = new string[Header.Length];
+                var cells = new string[header.Length];
                 foreach (var cell in row.Elements(Main + "c"))
                 {
                     string address = (string)cell.Attribute("r") ?? throw new FormatException("Missing cell address.");
@@ -91,7 +57,7 @@ namespace DieDiceDie.Dialogue.Editor
                         continue;
                     int column = address[0] - 'A';
                     if (address.Length < 2 || column < 0 || column >= cells.Length || !char.IsDigit(address[1]))
-                        throw new FormatException($"Cell {address}: the Dialogue sheet uses columns A through D.");
+                        throw new FormatException($"Cell {address}: the {sheetName} sheet uses columns A through {(char)('A' + header.Length - 1)}.");
                     if (cells[column] != null)
                         throw new FormatException($"Cell {address}: repeated cell.");
                     cells[column] = value;
@@ -101,26 +67,17 @@ namespace DieDiceDie.Dialogue.Editor
                     continue;
                 if (!headerRead)
                 {
-                    if (!Header.SequenceEqual(cells))
-                        throw new FormatException("Expected header: event_id, line, en, ko.");
+                    if (!header.SequenceEqual(cells))
+                        throw new FormatException("Expected header: " + string.Join(", ", header) + ".");
                     headerRead = true;
                     continue;
                 }
-
-                if (!int.TryParse(cells[1], NumberStyles.None, CultureInfo.InvariantCulture, out int order))
-                    throw new FormatException($"Row {(string)row.Attribute("r")}: enter a whole line number.");
-                lines.Add(new DialogueTable.Line
-                {
-                    eventId = cells[0]?.Trim(),
-                    order = order,
-                    en = cells[2]?.Trim() ?? string.Empty,
-                    ko = cells[3]?.Trim() ?? string.Empty
-                });
+                result.Add(cells);
             }
 
-            var table = new DialogueTable { lines = lines.ToArray() };
-            table.BuildIndex();
-            return table;
+            if (!headerRead)
+                throw new FormatException("Expected header: " + string.Join(", ", header) + ".");
+            return result;
         }
 
         static string ReadCell(XElement cell, IReadOnlyList<string> strings)
