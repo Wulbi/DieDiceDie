@@ -919,6 +919,7 @@ GameObject:
   - component: {fileID: 4091915553480321279}
   - component: {fileID: 4824595033181497608}
   - component: {fileID: 171987769782080916}
+  - component: {fileID: 4041742287674452209}
   m_Layer: 5
   m_Name: TotalLabel
   m_TagString: Untagged
@@ -1045,6 +1046,19 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
+--- !u!114 &4041742287674452209
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8112466816666109100}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0cab9ac5a3373ba4785139a848080fe1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: DieDiceDie::DieDiceDie.LocalizedText
+  key: ui.scorecard.total
 --- !u!1 &8639191954170908289
 GameObject:
   m_ObjectHideFlags: 0

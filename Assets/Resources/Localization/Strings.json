@@ -219,6 +219,141 @@
             "key": "category.number",
             "ko": "{0} 칸",
             "en": "{0}s"
+        },
+        {
+            "key": "band.standard",
+            "ko": "스탠더드",
+            "en": "Standard"
+        },
+        {
+            "key": "band.tactical",
+            "ko": "택티컬",
+            "en": "Tactical"
+        },
+        {
+            "key": "band.veteran",
+            "ko": "베테랑",
+            "en": "Veteran"
+        },
+        {
+            "key": "ui.opponent.summary",
+            "ko": "{0} · {1} · 턴당 리롤 {2}",
+            "en": "{0} · {1} · Rerolls: {2}/turn"
+        },
+        {
+            "key": "ui.opponent.last_play",
+            "ko": "{0}   |   {1} +{2}",
+            "en": "{0}   |   {1} +{2}"
+        },
+        {
+            "key": "ui.opponent.last_play_rerolls",
+            "ko": "{0}   |   {1} +{2}   |   리롤 {3}",
+            "en": "{0}   |   {1} +{2}   |   Rerolls: {3}"
+        },
+        {
+            "key": "ui.opponent.heading",
+            "ko": "Null",
+            "en": "Null"
+        },
+        {
+            "key": "ui.opponent.total",
+            "ko": "합계   {0}",
+            "en": "Total   {0}"
+        },
+        {
+            "key": "ui.logo.play",
+            "ko": "시작",
+            "en": "PLAY"
+        },
+        {
+            "key": "ui.logo.tutorial",
+            "ko": "튜토리얼",
+            "en": "TUTORIAL"
+        },
+        {
+            "key": "ui.logo.quit",
+            "ko": "종료",
+            "en": "QUIT"
+        },
+        {
+            "key": "ui.duel.status.your_turn",
+            "ko": "내 차례",
+            "en": "Your turn"
+        },
+        {
+            "key": "ui.duel.status.null_turn",
+            "ko": "Null의 차례",
+            "en": "Null’s turn"
+        },
+        {
+            "key": "ui.duel.status.round_won",
+            "ko": "대결 승리",
+            "en": "Round won"
+        },
+        {
+            "key": "ui.duel.status.run_cleared",
+            "ko": "런 클리어",
+            "en": "Run cleared"
+        },
+        {
+            "key": "ui.duel.status.you_win_round",
+            "ko": "이번 대결 승리",
+            "en": "You win the round"
+        },
+        {
+            "key": "ui.duel.status.draw",
+            "ko": "무승부",
+            "en": "Draw"
+        },
+        {
+            "key": "ui.duel.status.run_ended",
+            "ko": "런 종료",
+            "en": "Run ended"
+        },
+        {
+            "key": "ui.duel.status.interrupted",
+            "ko": "대결 중단",
+            "en": "Round interrupted"
+        },
+        {
+            "key": "ui.duel.header",
+            "ko": "{0}/{1}번째 대결  ·  {2}",
+            "en": "Duel {0}/{1}  ·  {2}"
+        },
+        {
+            "key": "ui.duel.continue.open_shop",
+            "ko": "상점 열기",
+            "en": "Open shop"
+        },
+        {
+            "key": "ui.duel.continue.rematch",
+            "ko": "재대결",
+            "en": "Rematch"
+        },
+        {
+            "key": "ui.duel.continue.new_run",
+            "ko": "새 런",
+            "en": "New run"
+        },
+        {
+            "key": "ui.duel.practice.learn",
+            "ko": "조작법 배우기",
+            "en": "Learn controls"
+        },
+        {
+            "key": "ui.duel.practice.skip",
+            "ko": "연습 건너뛰기",
+            "en": "Skip practice"
+        },
+        {
+            "key": "ui.duel.practice.start_duel",
+            "ko": "본게임 시작",
+            "en": "Start duel"
+        },
+        {
+            "key": "ui.scorecard.total",
+            "ko": "합계",
+            "en": "Total"
         }
     ]
 }

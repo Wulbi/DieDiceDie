@@ -38,7 +38,8 @@ namespace DieDiceDie
             var background = gameObject.AddComponent<UnityEngine.UI.Image>();
             background.color = PalePaper;
             background.raycastTarget = false;
-            AddLabel("Heading", "Null", 34f, 0.06f, 0.90f, 0.94f, 0.97f, TextAlignmentOptions.Left);
+            AddLabel("Heading", "Null", 34f, 0.06f, 0.90f, 0.94f, 0.97f, TextAlignmentOptions.Left)
+                .gameObject.AddComponent<LocalizedText>().SetKey("ui.opponent.heading");
             profileText = AddLabel("Last Play", string.Empty, 18f, 0.06f, 0.16f, 0.94f, 0.23f, TextAlignmentOptions.Left);
             profileText.textWrappingMode = TextWrappingModes.Normal;
             profileText.overflowMode = TextOverflowModes.Ellipsis;
@@ -47,6 +48,7 @@ namespace DieDiceDie
 
         void OnEnable()
         {
+            Localization.Changed += Refresh;
             if (GameManager.Instance == null)
                 return;
             GameManager.Instance.DuelChanged += Refresh;
@@ -55,6 +57,7 @@ namespace DieDiceDie
 
         void OnDisable()
         {
+            Localization.Changed -= Refresh;
             if (GameManager.Instance != null)
                 GameManager.Instance.DuelChanged -= Refresh;
         }
@@ -65,10 +68,11 @@ namespace DieDiceDie
             if (game == null)
                 return;
 
-            profileText.text = string.IsNullOrEmpty(game.OpponentLastPlay)
-                ? game.OpponentProfileSummary
-                : $"Null: {game.OpponentLastPlay}";
-            totalText.text = $"Total   {game.OpponentTotal}";
+            profileText.text = game.OpponentLastPlayInfo.HasPlay
+                ? $"Null: {OpponentText.LastPlay(game.OpponentLastPlayInfo)}"
+                : OpponentText.Summary(game.OpponentProfile);
+            totalText.text = Localization.Get("ui.opponent.total",
+                game.OpponentTotal.ToString(System.Globalization.CultureInfo.InvariantCulture));
             int count = game.OpponentCategories.Count;
             if (rows.Count != count)
                 BuildRows(count);

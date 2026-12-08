@@ -1,3 +1,4 @@
+using System.Globalization;
 using TMPro;
 using UnityEngine;
 using DieDiceDie.UI;
@@ -32,6 +33,7 @@ namespace DieDiceDie
         void OnEnable()
         {
             CasinoTheme.Changed += ApplyTheme;
+            Localization.Changed += RefreshDuel;
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.RerollsChanged += RefreshRerolls;
@@ -51,6 +53,7 @@ namespace DieDiceDie
         {
             GameMasterDialogue.HideTutorial();
             CasinoTheme.Changed -= ApplyTheme;
+            Localization.Changed -= RefreshDuel;
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.RerollsChanged -= RefreshRerolls;
@@ -85,18 +88,18 @@ namespace DieDiceDie
             if (duelStatus == null)
                 BuildDuelStatus();
 
-            string status = game.Phase switch
+            string statusKey = game.Phase switch
             {
-                GameManager.ProgressPhase.OpponentTurn => "Null’s turn",
+                GameManager.ProgressPhase.OpponentTurn => "ui.duel.status.null_turn",
                 GameManager.ProgressPhase.RoundResult => game.Outcome switch
                 {
-                    GameManager.DuelOutcome.Win => game.RunCleared ? "Run cleared" : "You win the round",
-                    GameManager.DuelOutcome.Tie => "Draw",
-                    GameManager.DuelOutcome.Loss => "Run ended",
-                    _ => "Round interrupted"
+                    GameManager.DuelOutcome.Win => game.RunCleared ? "ui.duel.status.run_cleared" : "ui.duel.status.you_win_round",
+                    GameManager.DuelOutcome.Tie => "ui.duel.status.draw",
+                    GameManager.DuelOutcome.Loss => "ui.duel.status.run_ended",
+                    _ => "ui.duel.status.interrupted"
                 },
-                GameManager.ProgressPhase.Shop => "Round won",
-                _ => "Your turn"
+                GameManager.ProgressPhase.Shop => "ui.duel.status.round_won",
+                _ => "ui.duel.status.your_turn"
             };
 
             duelStatus.gameObject.SetActive(!game.TutorialActive);
@@ -106,19 +109,22 @@ namespace DieDiceDie
             else
             {
                 GameMasterDialogue.HideTutorial();
-                duelStatus.text = $"Duel {game.CurrentDuel}/{game.DuelCount}  ·  {status}";
+                duelStatus.text = Localization.Get("ui.duel.header",
+                    game.CurrentDuel.ToString(CultureInfo.InvariantCulture),
+                    game.DuelCount.ToString(CultureInfo.InvariantCulture), Localization.Get(statusKey));
             }
 
             practiceButton.gameObject.SetActive(game.CanStartTutorial);
-            practiceLabel.text = game.TutorialComplete ? "Start duel" : game.TutorialActive ? "Skip practice" : "Learn controls";
+            practiceLabel.text = Localization.Get(game.TutorialComplete ? "ui.duel.practice.start_duel"
+                : game.TutorialActive ? "ui.duel.practice.skip" : "ui.duel.practice.learn");
 
             continueButton.gameObject.SetActive(game.Phase == GameManager.ProgressPhase.RoundResult);
-            continueLabel.text = game.Outcome switch
+            continueLabel.text = Localization.Get(game.Outcome switch
             {
-                GameManager.DuelOutcome.Win => game.RunCleared ? "New run" : "Open shop",
-                GameManager.DuelOutcome.Tie => "Rematch",
-                _ => "New run"
-            };
+                GameManager.DuelOutcome.Win => game.RunCleared ? "ui.duel.continue.new_run" : "ui.duel.continue.open_shop",
+                GameManager.DuelOutcome.Tie => "ui.duel.continue.rematch",
+                _ => "ui.duel.continue.new_run"
+            });
         }
 
         void BuildDuelStatus()

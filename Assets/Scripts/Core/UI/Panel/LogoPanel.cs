@@ -1,3 +1,4 @@
+using DieDiceDie;
 using DieDiceDie.UI;
 using TMPro;
 using UnityEngine;
@@ -7,12 +8,14 @@ public class LogoPanel : BasePanel
     RectTransform menuRoot;
     TMP_Text title;
     RectTransform blackout;
+    readonly System.Collections.Generic.List<(TMP_Text label, string key)> localized = new();
 
     public override UIPanelType TypeOfPanel => UIPanelType.LOGO_PANEL;
 
     void OnEnable()
     {
         CasinoTheme.Changed += RefreshTheme;
+        Localization.Changed += RefreshText;
         if (blackout != null)
             blackout.gameObject.SetActive(true);
     }
@@ -20,6 +23,7 @@ public class LogoPanel : BasePanel
     void OnDisable()
     {
         CasinoTheme.Changed -= RefreshTheme;
+        Localization.Changed -= RefreshText;
         if (blackout != null)
             blackout.gameObject.SetActive(false);
     }
@@ -59,12 +63,23 @@ public class LogoPanel : BasePanel
             "Die\nDice\nDie", 128f, CasinoTheme.Gold, TextAlignmentOptions.Center);
         title.lineSpacing = -28f;
 
-        CasinoUI.Button("Start Game", menuRoot, new Vector2(0.36f, 0.335f), new Vector2(0.64f, 0.435f),
-            "PLAY", () => GameManager.Instance?.StartGame());
-        CasinoUI.Button("Start Tutorial", menuRoot, new Vector2(0.36f, 0.205f), new Vector2(0.64f, 0.305f),
-            "TUTORIAL", () => GameManager.Instance?.StartGame(true));
-        CasinoUI.Button("Quit Game", menuRoot, new Vector2(0.36f, 0.075f), new Vector2(0.64f, 0.175f),
-            "QUIT", Application.Quit);
+        var play = CasinoUI.Button("Start Game", menuRoot, new Vector2(0.36f, 0.335f), new Vector2(0.64f, 0.435f),
+            Localization.Get("ui.logo.play"), () => GameManager.Instance?.StartGame());
+        var tutorial = CasinoUI.Button("Start Tutorial", menuRoot, new Vector2(0.36f, 0.205f), new Vector2(0.64f, 0.305f),
+            Localization.Get("ui.logo.tutorial"), () => GameManager.Instance?.StartGame(true));
+        var quit = CasinoUI.Button("Quit Game", menuRoot, new Vector2(0.36f, 0.075f), new Vector2(0.64f, 0.175f),
+            Localization.Get("ui.logo.quit"), Application.Quit);
+        localized.Clear();
+        localized.Add((play.GetComponentInChildren<TMP_Text>(), "ui.logo.play"));
+        localized.Add((tutorial.GetComponentInChildren<TMP_Text>(), "ui.logo.tutorial"));
+        localized.Add((quit.GetComponentInChildren<TMP_Text>(), "ui.logo.quit"));
+    }
+
+    void RefreshText()
+    {
+        foreach (var (label, key) in localized)
+            if (label != null)
+                label.text = Localization.Get(key);
     }
 
     void RefreshTheme()

@@ -33,6 +33,8 @@ namespace DieDiceDie.Score
             [SerializeField] DiceGroup[] dice = Array.Empty<DiceGroup>();
 
             public string DisplayName => displayName;
+            /// <summary>Translation key for the on-screen band name; <see cref="DisplayName"/> stays the log value.</summary>
+            public string LocalizationKey => "band." + displayName.ToLowerInvariant();
             public int SelectionWeight => selectionWeight;
             public int MinTargetScore => minTargetScore;
             public int MaxTargetScore => maxTargetScore;

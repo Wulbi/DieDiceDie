@@ -54,9 +54,42 @@ public class GameManager : MonoBehaviour
     DieKindCatalog _dieKinds;
     ScorecardState _opponentScorecard;
 
+    /// <summary>Language-neutral facts about the current opponent; screens translate them via <see cref="DieDiceDie.OpponentText"/>.</summary>
+    public readonly struct OpponentProfileInfo
+    {
+        public readonly string BandKey;
+        public readonly IReadOnlyList<(int count, int faces)> Dice;
+        public readonly int RerollsPerTurn;
+
+        public OpponentProfileInfo(string bandKey, IReadOnlyList<(int count, int faces)> dice, int rerollsPerTurn)
+        {
+            BandKey = bandKey;
+            Dice = dice;
+            RerollsPerTurn = rerollsPerTurn;
+        }
+    }
+
+    public readonly struct OpponentPlayInfo
+    {
+        public readonly bool HasPlay;
+        public readonly IReadOnlyList<int> Faces;
+        public readonly YachtPointEnum Category;
+        public readonly int Score;
+        public readonly int RerollsUsed;
+
+        public OpponentPlayInfo(bool hasPlay, IReadOnlyList<int> faces, YachtPointEnum category, int score, int rerollsUsed)
+        {
+            HasPlay = hasPlay;
+            Faces = faces;
+            Category = category;
+            Score = score;
+            RerollsUsed = rerollsUsed;
+        }
+    }
+
     public DuelOutcome Outcome { get; private set; }
     public int RunSeed { get; private set; }
-    public string OpponentProfileSummary { get; private set; } = string.Empty;
+    public OpponentProfileInfo OpponentProfile { get; private set; }
     public IReadOnlyList<YachtPointEnum> OpponentCategories => _opponentCategories;
     public int OpponentTotal => _opponentScorecard?.Total ?? 0;
     public RollResolution LastRoll { get; private set; }
@@ -64,7 +97,7 @@ public class GameManager : MonoBehaviour
     public int CurrentAttempt => _run.Attempt;
     /// <summary>Raised once per logical roll (player roll or each planned Null roll).</summary>
     public event Action<RollResolution> RollResolved;
-    public string OpponentLastPlay { get; private set; } = string.Empty;
+    public OpponentPlayInfo OpponentLastPlayInfo { get; private set; }
     public bool HasStarted { get; private set; }
     public bool IsUiPaused { get; private set; }
     public bool CanUsePlayerControls => HasStarted && !IsUiPaused
@@ -690,7 +723,7 @@ public class GameManager : MonoBehaviour
 
     IEnumerator PlayOpponentTurn()
     {
-        OpponentLastPlay = string.Empty;
+        OpponentLastPlayInfo = default;
         CloseScorecards();
         ClearAllDiceAndTopValues();
         DuelChanged?.Invoke();
@@ -752,12 +785,10 @@ public class GameManager : MonoBehaviour
         if (slot < 0 || !_opponentScorecard.TryRecord(slot, score))
             return false;
 
-        string category = YachtScoreRules.GetDisplayName(OpponentCategories[slot]);
         _playLog?.WriteTurn(new TurnLogEntry(CurrentLogContext(), RollActor.Opponent, slot,
             YachtScoreRules.GetLogName(OpponentCategories[slot]),
             score, score, rerollsUsed));
-        string rerollNote = rerollsUsed == 0 ? string.Empty : $"   |   Rerolls: {rerollsUsed}";
-        OpponentLastPlay = $"{string.Join(" · ", _topValues)}   |   {category} +{score}{rerollNote}";
+        OpponentLastPlayInfo = new OpponentPlayInfo(true, _topValues.ToArray(), OpponentCategories[slot], score, rerollsUsed);
         return true;
     }
 
@@ -920,7 +951,7 @@ public class GameManager : MonoBehaviour
 
         Phase = ProgressPhase.Playing;
         Outcome = DuelOutcome.None;
-        OpponentLastPlay = string.Empty;
+        OpponentLastPlayInfo = default;
         _scorecard?.Reset();
         _opponentScorecard?.Reset();
         ResetTurnState();
@@ -945,9 +976,8 @@ public class GameManager : MonoBehaviour
         diceTray?.PrewarmDice(_opponentTemplates);
 
         var diceGroups = _opponentTemplates.GroupBy(die => die.FaceCount)
-            .Select(group => $"{group.Count()}×D{group.Key}");
-        OpponentProfileSummary = $"{_opponentBand.DisplayName} · "
-            + $"{string.Join(" + ", diceGroups)} · Rerolls: {_opponentBand.RerollsPerTurn}/turn";
+            .Select(group => (group.Count(), group.Key)).ToList();
+        OpponentProfile = new OpponentProfileInfo(_opponentBand.LocalizationKey, diceGroups, _opponentBand.RerollsPerTurn);
         return true;
     }
 
