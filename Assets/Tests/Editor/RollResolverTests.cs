@@ -12,7 +12,15 @@ namespace DieDiceDie.Tests
             readonly Func<double[], bool> body;
             public TestAdjuster(string name, Func<double[], bool> body) { Name = name; this.body = body; }
             public string Name { get; }
-            public bool Adjust(RollRequest request, int dieIndex, double[] weights) => body(weights);
+            public bool Adjust(RollRequest request, int dieIndex, IReadOnlyList<int> resolvedSoFar, double[] weights) => body(weights);
+        }
+
+        sealed class SpyAdjuster : IRollAdjuster
+        {
+            readonly Func<RollRequest, int, IReadOnlyList<int>, double[], bool> body;
+            public SpyAdjuster(Func<RollRequest, int, IReadOnlyList<int>, double[], bool> body) { this.body = body; }
+            public string Name => "spy";
+            public bool Adjust(RollRequest request, int dieIndex, IReadOnlyList<int> resolvedSoFar, double[] weights) => body(request, dieIndex, resolvedSoFar, weights);
         }
 
         static int[] Six() => new[] { 1, 2, 3, 4, 5, 6 };
@@ -22,6 +30,20 @@ namespace DieDiceDie.Tests
 
         static RollResolver With(string name, Func<double[], bool> body) =>
             new RollResolver("test", new IRollAdjuster[] { new TestAdjuster(name, body) });
+
+        [Test]
+        public void Resolve_PassesEarlierDiceToAdjuster()
+        {
+            var seen = new List<int[]>();
+            var spy = new SpyAdjuster((req, d, prior, w) => { seen.Add(System.Linq.Enumerable.ToArray(prior)); return false; });
+            new RollResolver("t", new IRollAdjuster[] { spy }).Resolve(Request(Six(), Six(), Six()), new Random(3));
+            Assert.AreEqual(0, seen[0].Length);
+            Assert.AreEqual(1, seen[1].Length);
+            Assert.AreEqual(2, seen[2].Length);
+        }
+
+        [Test]
+        public void Request_IntentDefaultsToNull() => Assert.IsNull(Request(Six()).Intent);
 
         [Test]
         public void Resolve_SameSeedGivesSameFaces()

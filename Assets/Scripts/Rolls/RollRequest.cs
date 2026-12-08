@@ -25,17 +25,20 @@ namespace DieDiceDie.Rolls
     public sealed class RollRequest
     {
         public RollRequest(RollActor actor, IReadOnlyList<int[]> rollingFaceValues,
-            IReadOnlyList<int> fixedValues, RollState state)
+            IReadOnlyList<int> fixedValues, RollState state, RollIntent intent = null)
         {
             Actor = actor;
             RollingFaceValues = rollingFaceValues;
             FixedValues = fixedValues;
             State = state;
+            Intent = intent;
         }
 
         public RollActor Actor { get; }
         public IReadOnlyList<int[]> RollingFaceValues { get; }
         public IReadOnlyList<int> FixedValues { get; }
         public RollState State { get; }
+        /// <summary>What the player is aiming for; null when not supplied.</summary>
+        public RollIntent Intent { get; }
     }
 }

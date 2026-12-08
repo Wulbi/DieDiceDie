@@ -23,6 +23,7 @@ namespace DieDiceDie.Rolls
             var dice = request.RollingFaceValues;
             var records = new List<DieRollRecord>(dice.Count);
             var indices = new int[dice.Count];
+            var resolved = new List<int>(dice.Count);
 
             for (int d = 0; d < dice.Count; d++)
             {
@@ -33,7 +34,7 @@ namespace DieDiceDie.Rolls
 
                 var modules = new List<string>();
                 foreach (var adjuster in adjusters)
-                    if (adjuster.Adjust(request, d, weights)) modules.Add(adjuster.Name);
+                    if (adjuster.Adjust(request, d, resolved.ToArray(), weights)) modules.Add(adjuster.Name);
 
                 var finalProbs = Normalize(weights);
                 double total = Sum(weights);
@@ -50,6 +51,7 @@ namespace DieDiceDie.Rolls
                 }
 
                 indices[d] = pick;
+                resolved.Add(faces[pick]);
                 records.Add(new DieRollRecord
                 {
                     FaceValues = faces,
