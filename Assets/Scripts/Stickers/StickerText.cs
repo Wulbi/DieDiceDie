@@ -1,4 +1,5 @@
 using System.Globalization;
+using DieDiceDie.Shop.Offers;
 
 namespace DieDiceDie.Stickers
 {
@@ -21,6 +22,8 @@ namespace DieDiceDie.Stickers
                     return Localization.Get("sticker.credit_gain", t.creditGainPercent.ToString(inv));
                 case StickerEffect.DiceReroll:
                     return Localization.Get("sticker.dice_reroll");
+                case StickerEffect.ShopDiscount:
+                    return Localization.Get("sticker.shop_discount", new ShopPricing().discountPercentPerSticker.ToString(inv));
                 default:
                     return Localization.Get("sticker.all_flat", t.allFlatBonus.ToString(inv));
             }

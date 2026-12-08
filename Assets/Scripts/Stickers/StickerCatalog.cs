@@ -11,7 +11,7 @@ namespace DieDiceDie.Stickers
 
         static StickerId[] Build()
         {
-            var list = new List<StickerId>(28);
+            var list = new List<StickerId>(29);
             for (var c = YachtPointEnum.ONES; c <= YachtPointEnum.YACHT; c++)
             {
                 list.Add(StickerId.Flat(c));
@@ -21,11 +21,12 @@ namespace DieDiceDie.Stickers
             list.Add(StickerId.Common(StickerEffect.CreditGain));
             list.Add(StickerId.Common(StickerEffect.DiceReroll));
             list.Add(StickerId.Common(StickerEffect.AllFlat));
+            list.Add(StickerId.Common(StickerEffect.ShopDiscount));
             return list.ToArray();
         }
 
         /// <summary>
-        /// Offer pool: the base 28 plus flat/mult stickers for 7..20 number categories that are reachable
+        /// Offer pool: the base 29 plus flat/mult stickers for 7..20 number categories that are reachable
         /// (a player die has at least that many faces) or already on the scorecard.
         /// With all-D6 dice and no 7+ category on the card this is exactly <see cref="All"/>.
         /// </summary>

@@ -3,7 +3,7 @@ using GameLogic.Enum;
 
 namespace DieDiceDie.Stickers
 {
-    public enum StickerEffect { CategoryFlat, CategoryMult, ShopFreeReprint, CreditGain, DiceReroll, AllFlat }
+    public enum StickerEffect { CategoryFlat, CategoryMult, ShopFreeReprint, CreditGain, DiceReroll, AllFlat, ShopDiscount }
 
     public readonly struct StickerId : IEquatable<StickerId>
     {
@@ -29,6 +29,7 @@ namespace DieDiceDie.Stickers
                     case StickerEffect.ShopFreeReprint: return "common.free_reprint";
                     case StickerEffect.CreditGain: return "common.credit_gain";
                     case StickerEffect.DiceReroll: return "common.dice_reroll";
+                    case StickerEffect.ShopDiscount: return "common.shop_discount";
                     default: return "common.all_flat";
                 }
             }

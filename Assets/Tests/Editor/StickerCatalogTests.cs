@@ -6,9 +6,9 @@ using NUnit.Framework;
 public class StickerCatalogTests
 {
     [Test]
-    public void Catalog_Has28UniqueStickers()
+    public void Catalog_Has29UniqueStickers()
     {
-        Assert.AreEqual(28, StickerCatalog.All.Count);
+        Assert.AreEqual(29, StickerCatalog.All.Count);
         var keys = new HashSet<string>();
         int common = 0;
         foreach (var id in StickerCatalog.All)
@@ -16,11 +16,27 @@ public class StickerCatalogTests
             Assert.IsTrue(keys.Add(id.Key), "duplicate key " + id.Key);
             if (id.IsCommon) common++;
         }
-        Assert.AreEqual(4, common);
+        Assert.AreEqual(5, common);
         Assert.AreEqual("ONES.flat", StickerCatalog.All[0].Key);
         Assert.AreEqual("ONES.mult", StickerCatalog.All[1].Key);
         Assert.AreEqual("common.free_reprint", StickerCatalog.All[24].Key);
         Assert.AreEqual("common.all_flat", StickerCatalog.All[27].Key);
+        Assert.AreEqual("common.shop_discount", StickerCatalog.All[28].Key);
+    }
+
+    [Test]
+    public void Catalog_HasDiscountSticker() => Assert.AreEqual(29, StickerCatalog.All.Count);
+
+    [Test]
+    public void Discount_HasOwnKeyAndText()
+    {
+        var discount = StickerId.Common(StickerEffect.ShopDiscount);
+        var allFlat = StickerId.Common(StickerEffect.AllFlat);
+        Assert.AreEqual("common.shop_discount", discount.Key);
+        Assert.AreNotEqual(allFlat.Key, discount.Key);
+        // Until the table has a sticker.shop_discount row, Localization returns the key itself: still not AllFlat's text.
+        var t = new StickerTuning();
+        Assert.AreNotEqual(StickerText.Describe(allFlat, t), StickerText.Describe(discount, t));
     }
 
     [Test]
@@ -71,9 +87,9 @@ public class StickerCatalogTests
     public void AllD6PoolUnchanged()
     {
         var pool = StickerCatalog.PoolFor(6, StickerTestProfiles.Original);
-        Assert.AreEqual(28, pool.Count);
-        for (int i = 0; i < 28; i++) Assert.AreEqual(StickerCatalog.All[i], pool[i]);
-        Assert.AreEqual(28, StickerCatalog.PoolFor(6, null).Count);
+        Assert.AreEqual(29, pool.Count);
+        for (int i = 0; i < 29; i++) Assert.AreEqual(StickerCatalog.All[i], pool[i]);
+        Assert.AreEqual(29, StickerCatalog.PoolFor(6, null).Count);
     }
 
     [Test]
