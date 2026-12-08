@@ -1,6 +1,6 @@
 # 플레이 루프와 Null 대사 비트 설계
 
-작성일: 2026-12-08 · 상태: 사용자 검토 대기(번역 작업 `2026-12-08-localization-design.md` 다음에 진행) · 수정 2026-12-08(전환마다 대사 하나, 런 종료는 결과 화면, 자체 LocalizedText 번역)
+작성일: 2026-12-08 · 상태: 구현 계획 작성(번역 작업 main 병합 70f7df9 뒤, 사용자 "작업 진행") · 수정 2026-12-08(전환마다 대사 하나, 런 종료는 결과 화면, 자체 LocalizedText 번역; 번역 병합 뒤 현재 상태 갱신)
 
 ## 의도
 
@@ -12,7 +12,7 @@
 
 - `GameManager.ProgressPhase`는 `Playing`, `Shop`, `OpponentTurn`, `RoundResult` 네 가지다.
 - 대사는 `GameMasterDialogue.TryPlay(eventId, onComplete)`로 띄운다. 막는(blocking) 대사는 화면 아래 카드로 나오고, 대사 중에는 `IsBlocking`이 조작을 막는다. 짧은 반응 대사(`TryReact`, 예: `opponent_scores`)는 위쪽에 잠깐 떴다 사라진다.
-- 대사 원본은 `Assets/Data/Dialogue/GameMaster.xlsx`(열: event_id, line, en, ko)이고, 저장하면 `Assets/Resources/Dialogue/GameMaster.json`으로 자동 변환된다. 지금 이벤트는 `duel_intro`(2줄), `round_win`, `round_loss`, `round_tie`, `opponent_scores`다. `run_clear`는 코드에서 부르지만 데이터에 없어서 조용히 건너뛴다.
+- (번역 병합 뒤) 대사는 번역표 `Assets/Data/Localization/Strings.xlsx`(열: key, ko, en)의 `dlg.<event>.<n>` 키다. 저장하면 `Assets/Resources/Localization/Strings.json`이 자동으로 만들어진다. 지금 이벤트는 `duel_intro`(2줄), `round_win`, `round_loss`, `round_tie`, `opponent_scores`다. `run_clear`는 코드에서 부르지만 표에 없어서 조용히 건너뛴다. 대결 HUD의 '계속' 버튼 글자는 `ui.duel.continue.*` 키다.
 - 흐름:
   - 로고 → `StartGame` → `BeginRound` + `duel_intro`(런 시작 때만). 튜토리얼을 고르면 `duel_intro` 없이 연습을 시작한다.
   - 대결이 끝나면 `CompleteRound` → `RoundResult` 단계, 점수표 열기, 결과 대사 → `GamePanel`의 '계속' 버튼(`ContinueFromRoundResult`) → 승리: 상점 / 무승부: 같은 상대 재대결 / 패배·중단·런 클리어: 새 런.
@@ -168,7 +168,7 @@
 - `GameManager`: 단계 전환 함수(`BeginRound`, 상점 들어가기, 새 런)를 진행자가 부를 수 있게 열고, 스스로 대사를 띄우는 코드(`PlayDuelIntroduction`, `CompleteRound` 안의 결과 대사)와 `ContinueFromRoundResult`는 진행자로 옮기거나 없앤다. 점수 계산·로그·크레딧 지급은 지금 자리에 둔다.
 - `DialogueContext`, `DialogueSelector`(순수 C#): EditMode 테스트 대상.
 - `DialogueStage`(가칭, 새 MonoBehaviour): 대사 카메라 켜고 끄기, `NullCameraTarget.Override`, Null `Talk` 트리거, 비트 동안 UI 숨기기. 진행자가 부른다.
-- `RunResultPanel`(새 패널, `UIPanelType`에 추가) + 어두워지는 연출용 오버레이.
+- `RunResultPanel`(새 패널) + 어두워지는 연출용 오버레이. 다른 런타임 화면(설정·대화 카드)처럼 코드로 만드는 오버레이로 두고 `UIPanelType`·프리팹은 추가하지 않아도 된다(계획 단계 판단: 프리팹·패널 스택 연결이 줄고, 진행자가 열고 닫는다).
 - `GameMasterDialogue`(번역 작업 뒤 이미 `dlg.X.n` 키로 읽는다): 대사 ID가 있는지 묻는 함수(`HasEvent(id)`)와 결과 화면에 쓸 문구를 가져오는 함수를 추가한다.
 - UI: `GamePanel`의 '계속' 버튼 제거. `ShopPanel`의 '다음 판'은 그대로 진행자에게 알린다.
 
