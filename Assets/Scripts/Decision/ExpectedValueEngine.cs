@@ -51,15 +51,20 @@ namespace DieDiceDie.Decision
     /// <summary>
     /// Expected value of keep / reroll / record decisions, shared by the Null AI, the player-side
     /// DDA and the simulator bot. Scores only through <see cref="ScoreFunction"/>, which must stay a
-    /// pure function for the engine's lifetime (baselines are cached; build a new engine when
-    /// score modifiers change). Not thread-safe.
+    /// pure function for the engine's lifetime (baselines, scores and search results are cached; build
+    /// a new engine when score modifiers change). Not thread-safe.
     ///
     /// Method: dice with the same faces are interchangeable, so a hand is a multiset per face group.
     /// Rerolls are expanded one die at a time over those multisets (exact) while the rerolled dice
     /// have at most <see cref="EngineSettings.ExactOutcomeLimit"/> distinct outcomes; above that the
     /// expectation is the mean over <see cref="EngineSettings.Samples"/> completions drawn from a
     /// stream seeded by (Seed, rerolls left, kept dice), so results never depend on call order.
-    /// Memos live only for one public call.
+    ///
+    /// Every search value is a pure function of (face groups, target, rerolls left, dice), so search
+    /// states are kept across calls: a call with the same face groups and the same target (one
+    /// category, or the same open categories) reuses the states earlier calls computed, and calls with
+    /// the same face groups share one table of category scores. The least recently used searches are
+    /// dropped past a memory budget.
     /// </summary>
     public sealed class ExpectedValueEngine
     {
@@ -73,6 +78,7 @@ namespace DieDiceDie.Decision
         readonly int _samples;
         readonly int _exactOutcomeLimit;
         readonly Dictionary<YachtPointEnum, double> _baselines = new Dictionary<YachtPointEnum, double>();
+        readonly SolverCache _solvers = new SolverCache();
 
         public ExpectedValueEngine(ScoreFunction score, EngineSettings settings = null)
         {
@@ -102,8 +108,8 @@ namespace DieDiceDie.Decision
             if (n > MaxMaskDice)
                 throw new ArgumentException($"At most {MaxMaskDice} dice are supported.", nameof(values));
 
-            DiceSolver solver = CreateSlotSolver(faces, values, open);
-            double stop = solver.Final(solver.Encode(values, null));
+            Search search = SlotSearch(faces, values, open);
+            double stop = search.Solver.Final(search.Encode(values, null));
             if (rerollsLeft == 0)
                 return new[] { new KeepOption(Filled(n, true), stop) };
 
@@ -116,7 +122,7 @@ namespace DieDiceDie.Decision
                 for (int i = 0; i < n; i++)
                     keep[i] = (mask & (1 << i)) != 0;
 
-                double expected = mask == all ? stop : solver.KeepValue(rerollsLeft, solver.Encode(values, keep));
+                double expected = mask == all ? stop : search.Solver.KeepValue(rerollsLeft, search.Encode(values, keep));
                 options[mask] = new KeepOption(keep, expected);
             }
 
@@ -128,8 +134,8 @@ namespace DieDiceDie.Decision
         {
             ValidateHand(faces, values);
             ValidateRerolls(rerollsLeft);
-            DiceSolver solver = CreateSlotSolver(faces, values, open);
-            return solver.Value(rerollsLeft, solver.Encode(values, null));
+            Search search = SlotSearch(faces, values, open);
+            return search.Solver.Value(rerollsLeft, search.Encode(values, null));
         }
 
         /// <summary>Slot value = score now − <see cref="SlotBaseline"/>. The one approximation all consumers share.</summary>
@@ -203,12 +209,22 @@ namespace DieDiceDie.Decision
                 throw new ArgumentException("Need one known entry per die.", nameof(known));
             ValidateRerolls(rerollsLeft);
 
-            var solver = new DiceSolver(faces, known, values => _score(c, values), _seed, _samples, _exactOutcomeLimit);
+            Layout layout = Layout.Of(faces, known);
+            var key = new SolverKey(TargetKind.Category, new[] { c }, layout);
+            DiceSolver solver = _solvers.Find(key);
+            if (solver == null)
+            {
+                ScoreTable scores = null;
+                solver = _solvers.Add(key, layout, (hand, dice) => scores.Get(hand, dice), _seed, _samples, _exactOutcomeLimit);
+                scores = _solvers.Scores(solver, c, _score);
+            }
+
+            var search = new Search(solver, layout.DieGroup);
             // Rolling the unknown dice now acts as one extra reroll on top of rerollsLeft.
-            return solver.KeepValue(rerollsLeft + 1, solver.EncodeKnown(known));
+            return solver.KeepValue(rerollsLeft + 1, search.EncodeKnown(known));
         }
 
-        DiceSolver CreateSlotSolver(IReadOnlyList<int[]> faces, IReadOnlyList<int> values, IReadOnlyList<YachtPointEnum> open)
+        Search SlotSearch(IReadOnlyList<int[]> faces, IReadOnlyList<int> values, IReadOnlyList<YachtPointEnum> open)
         {
             if (open == null)
                 throw new ArgumentNullException(nameof(open));
@@ -227,19 +243,31 @@ namespace DieDiceDie.Decision
             for (int i = 0; i < categories.Count; i++)
                 baselines[i] = SlotBaseline(categories[i]);
 
-            double Terminal(int[] dice)
-            {
-                double best = double.NegativeInfinity;
-                for (int i = 0; i < categories.Count; i++)
-                    best = Math.Max(best, _score(categories[i], dice) - baselines[i]);
-                return best;
-            }
-
             var shown = new int?[values.Count];
             for (int i = 0; i < shown.Length; i++)
                 shown[i] = values[i];
 
-            return new DiceSolver(faces, shown, Terminal, _seed, _samples, _exactOutcomeLimit);
+            Layout layout = Layout.Of(faces, shown);
+            var key = new SolverKey(TargetKind.BestSlot, categories, layout);
+            DiceSolver solver = _solvers.Find(key);
+            if (solver == null)
+            {
+                var tables = new ScoreTable[categories.Count];
+
+                double Terminal(long hand, int[] dice)
+                {
+                    double best = double.NegativeInfinity;
+                    for (int i = 0; i < tables.Length; i++)
+                        best = Math.Max(best, tables[i].Get(hand, dice) - baselines[i]);
+                    return best;
+                }
+
+                solver = _solvers.Add(key, layout, Terminal, _seed, _samples, _exactOutcomeLimit);
+                for (int i = 0; i < tables.Length; i++)
+                    tables[i] = _solvers.Scores(solver, categories[i], _score);
+            }
+
+            return new Search(solver, layout.DieGroup);
         }
 
         static void ValidateHand(IReadOnlyList<int[]> faces, IReadOnlyList<int> values)
@@ -266,41 +294,77 @@ namespace DieDiceDie.Decision
             return array;
         }
 
-        /// <summary>
-        /// One call's search state. A state key packs, per face group, the index of the multiset of
-        /// known values in that group (mixed radix). Levels count rerolls still to spend.
-        /// </summary>
-        sealed class DiceSolver
+        /// <summary>Terminal value of a full hand: its state key and its dice in group order.</summary>
+        delegate double Terminal(long hand, int[] dice);
+
+        enum TargetKind { Category, BestSlot }
+
+        /// <summary>A cached solver plus this call's die → group map.</summary>
+        readonly struct Search
         {
-            const long DenseMemoLimit = 1L << 20;
-
-            readonly Group[] _groups;
+            public readonly DiceSolver Solver;
             readonly int[] _dieGroup;
-            readonly long[] _strides;
-            readonly long _stateCount;
-            readonly Func<int[], double> _terminal;
-            readonly int _seed;
-            readonly int _samples;
-            readonly int _exactOutcomeLimit;
-            readonly int _diceCount;
 
-            Memo _final;
-            Memo[] _value = new Memo[0];
-            Memo[] _best = new Memo[0];
-            Memo[] _keep = new Memo[0];
-
-            public DiceSolver(IReadOnlyList<int[]> faces, IReadOnlyList<int?> shown, Func<int[], double> terminal, int seed, int samples, int exactOutcomeLimit)
+            public Search(DiceSolver solver, int[] dieGroup)
             {
-                _terminal = terminal;
-                _seed = seed;
-                _samples = samples;
-                _exactOutcomeLimit = exactOutcomeLimit;
-                _diceCount = faces.Count;
+                Solver = solver;
+                _dieGroup = dieGroup;
+            }
 
-                // Group dice by face multiset; order groups by signature so die order does not matter.
+            public long Encode(IReadOnlyList<int> values, bool[] keep)
+            {
+                long key = 0;
+                for (int i = 0; i < _dieGroup.Length; i++)
+                {
+                    if (keep == null || keep[i])
+                        key = Solver.AddDie(key, _dieGroup[i], values[i]);
+                }
+
+                return key;
+            }
+
+            public long EncodeKnown(IReadOnlyList<int?> known)
+            {
+                long key = 0;
+                for (int i = 0; i < _dieGroup.Length; i++)
+                {
+                    if (known[i].HasValue)
+                        key = Solver.AddDie(key, _dieGroup[i], known[i].Value);
+                }
+
+                return key;
+            }
+        }
+
+        /// <summary>
+        /// How one call's dice split into face groups: groups ordered by face signature (so die order
+        /// does not matter), each with its dice count and its values (faces plus shown values).
+        /// </summary>
+        sealed class Layout
+        {
+            public readonly int[] DieGroup;
+            public readonly int[][] Signatures;
+            public readonly int[] Counts;
+            public readonly int[] FaceKinds;
+            public readonly int[][] Values;
+
+            Layout(int[] dieGroup, int[][] signatures, int[] counts, int[] faceKinds, int[][] values)
+            {
+                DieGroup = dieGroup;
+                Signatures = signatures;
+                Counts = counts;
+                FaceKinds = faceKinds;
+                Values = values;
+            }
+
+            public int GroupCount => Signatures.Length;
+
+            public static Layout Of(IReadOnlyList<int[]> faces, IReadOnlyList<int?> shown)
+            {
+                int diceCount = faces.Count;
                 var signatures = new List<int[]>();
-                var dieSignature = new int[_diceCount][];
-                for (int i = 0; i < _diceCount; i++)
+                var dieSignature = new int[diceCount][];
+                for (int i = 0; i < diceCount; i++)
                 {
                     int[] dieFaces = faces[i];
                     if (dieFaces == null || dieFaces.Length == 0)
@@ -315,31 +379,306 @@ namespace DieDiceDie.Decision
 
                 signatures.Sort(CompareSignatures);
 
-                _dieGroup = new int[_diceCount];
-                var groupDice = new List<int>[signatures.Count];
-                for (int g = 0; g < groupDice.Length; g++)
-                    groupDice[g] = new List<int>();
-                for (int i = 0; i < _diceCount; i++)
+                int groupCount = signatures.Count;
+                var dieGroup = new int[diceCount];
+                var counts = new int[groupCount];
+                var valueSets = new SortedSet<int>[groupCount];
+                var faceKinds = new int[groupCount];
+                for (int g = 0; g < groupCount; g++)
                 {
-                    int g = IndexOfSignature(signatures, dieSignature[i]);
-                    _dieGroup[i] = g;
-                    groupDice[g].Add(i);
+                    valueSets[g] = new SortedSet<int>(signatures[g]);
+                    faceKinds[g] = valueSets[g].Count;
                 }
 
-                _groups = new Group[signatures.Count];
-                _strides = new long[signatures.Count];
-                long stride = 1;
-                for (int g = 0; g < _groups.Length; g++)
+                for (int i = 0; i < diceCount; i++)
                 {
-                    var shownValues = new List<int>();
-                    foreach (int die in groupDice[g])
-                    {
-                        if (shown[die].HasValue)
-                            shownValues.Add(shown[die].Value);
-                    }
+                    int g = IndexOfSignature(signatures, dieSignature[i]);
+                    dieGroup[i] = g;
+                    counts[g]++;
+                    if (shown[i].HasValue)
+                        valueSets[g].Add(shown[i].Value);
+                }
 
-                    _groups[g] = new Group(signatures[g], groupDice[g].Count, shownValues);
-                    _strides[g] = stride;
+                var values = new int[groupCount][];
+                for (int g = 0; g < groupCount; g++)
+                {
+                    values[g] = new int[valueSets[g].Count];
+                    valueSets[g].CopyTo(values[g]);
+                }
+
+                return new Layout(dieGroup, signatures.ToArray(), counts, faceKinds, values);
+            }
+
+            static int IndexOfSignature(List<int[]> signatures, int[] signature)
+            {
+                for (int i = 0; i < signatures.Count; i++)
+                {
+                    if (CompareSignatures(signatures[i], signature) == 0)
+                        return i;
+                }
+
+                return -1;
+            }
+
+            static int CompareSignatures(int[] a, int[] b)
+            {
+                if (a.Length != b.Length)
+                    return a.Length.CompareTo(b.Length);
+                for (int i = 0; i < a.Length; i++)
+                {
+                    if (a[i] != b[i])
+                        return a[i].CompareTo(b[i]);
+                }
+
+                return 0;
+            }
+        }
+
+        /// <summary>
+        /// Identifies a search: what it aims at (one category, or the best of the open categories in
+        /// order) and the face groups with their values. Two calls with equal keys share every state.
+        /// </summary>
+        sealed class SolverKey : IEquatable<SolverKey>
+        {
+            readonly int[] _data;
+            readonly int _hash;
+
+            public SolverKey(TargetKind kind, IReadOnlyList<YachtPointEnum> categories, Layout layout)
+                : this(Describe(kind, categories, layout))
+            {
+            }
+
+            SolverKey(int[] data)
+            {
+                _data = data;
+                unchecked
+                {
+                    int hash = (int)2166136261;
+                    foreach (int v in data)
+                        hash = (hash ^ v) * 16777619;
+                    _hash = hash;
+                }
+            }
+
+            /// <summary>Key of the face groups alone (shared score tables).</summary>
+            public static SolverKey Groups(Layout layout) => new SolverKey(Describe(null, null, layout));
+
+            static int[] Describe(TargetKind? kind, IReadOnlyList<YachtPointEnum> categories, Layout layout)
+            {
+                var data = new List<int>();
+                if (kind.HasValue)
+                {
+                    data.Add((int)kind.Value);
+                    data.Add(categories.Count);
+                    foreach (YachtPointEnum c in categories)
+                        data.Add((int)c);
+                }
+
+                data.Add(layout.GroupCount);
+                for (int g = 0; g < layout.GroupCount; g++)
+                {
+                    data.Add(layout.Counts[g]);
+                    data.Add(layout.Signatures[g].Length);
+                    data.AddRange(layout.Signatures[g]);
+                    data.Add(layout.Values[g].Length);
+                    data.AddRange(layout.Values[g]);
+                }
+
+                return data.ToArray();
+            }
+
+            public bool Equals(SolverKey other)
+            {
+                if (other == null || other._hash != _hash || other._data.Length != _data.Length)
+                    return false;
+                for (int i = 0; i < _data.Length; i++)
+                {
+                    if (_data[i] != other._data[i])
+                        return false;
+                }
+
+                return true;
+            }
+
+            public override bool Equals(object obj) => Equals(obj as SolverKey);
+
+            public override int GetHashCode() => _hash;
+        }
+
+        /// <summary>Score of one category for each full hand of one face-group layout, computed on first use.</summary>
+        sealed class ScoreTable
+        {
+            readonly Func<int[], int> _score;
+            readonly Memo _memo;
+
+            public ScoreTable(long stateCount, Func<int[], int> score)
+            {
+                _score = score;
+                _memo = new Memo(stateCount);
+            }
+
+            public long Cells => _memo.Cells;
+
+            public double Get(long hand, int[] dice)
+            {
+                if (_memo.TryGet(hand, out double cached))
+                    return cached;
+
+                double value = _score(dice);
+                _memo.Set(hand, value);
+                return value;
+            }
+        }
+
+        /// <summary>
+        /// Solvers by key, most recently used last, plus score tables by (face groups, category). Least
+        /// recently used solvers go once the cached states pass <see cref="CellBudget"/>; score tables
+        /// go with the last solver of their face groups.
+        /// </summary>
+        sealed class SolverCache
+        {
+            // 4M memo cells = 32 MB of doubles held by cached solvers and score tables.
+            const long CellBudget = 1L << 22;
+            const int MaxSolvers = 64;
+
+            readonly Dictionary<SolverKey, DiceSolver> _solvers = new Dictionary<SolverKey, DiceSolver>();
+            readonly List<SolverKey> _recent = new List<SolverKey>();
+            readonly Dictionary<SolverKey, Dictionary<YachtPointEnum, ScoreTable>> _scores =
+                new Dictionary<SolverKey, Dictionary<YachtPointEnum, ScoreTable>>();
+
+            public DiceSolver Find(SolverKey key)
+            {
+                if (!_solvers.TryGetValue(key, out DiceSolver solver))
+                    return null;
+
+                int at = _recent.IndexOf(key);
+                if (at != _recent.Count - 1)
+                {
+                    _recent.RemoveAt(at);
+                    _recent.Add(key);
+                }
+
+                return solver;
+            }
+
+            /// <summary>Makes room, then builds and caches the solver for a key <see cref="Find"/> did not have.</summary>
+            public DiceSolver Add(SolverKey key, Layout layout, Terminal terminal, int seed, int samples, int exactOutcomeLimit)
+            {
+                Trim();
+                var solver = new DiceSolver(SolverKey.Groups(layout), layout, terminal, seed, samples, exactOutcomeLimit);
+                _solvers[key] = solver;
+                _recent.Add(key);
+                return solver;
+            }
+
+            /// <summary>The score table of category c for the solver's face groups.</summary>
+            public ScoreTable Scores(DiceSolver solver, YachtPointEnum c, ScoreFunction score)
+            {
+                if (!_scores.TryGetValue(solver.GroupsKey, out Dictionary<YachtPointEnum, ScoreTable> byCategory))
+                {
+                    byCategory = new Dictionary<YachtPointEnum, ScoreTable>();
+                    _scores[solver.GroupsKey] = byCategory;
+                }
+
+                if (!byCategory.TryGetValue(c, out ScoreTable table))
+                {
+                    table = new ScoreTable(solver.StateCount, dice => score(c, dice));
+                    byCategory[c] = table;
+                }
+
+                return table;
+            }
+
+            void Trim()
+            {
+                while (_recent.Count > 0 && (_recent.Count >= MaxSolvers || Cells() > CellBudget))
+                {
+                    SolverKey oldest = _recent[0];
+                    _recent.RemoveAt(0);
+                    DiceSolver removed = _solvers[oldest];
+                    _solvers.Remove(oldest);
+                    if (!AnySolverWith(removed.GroupsKey))
+                        _scores.Remove(removed.GroupsKey);
+                }
+            }
+
+            bool AnySolverWith(SolverKey groups)
+            {
+                foreach (DiceSolver solver in _solvers.Values)
+                {
+                    if (solver.GroupsKey.Equals(groups))
+                        return true;
+                }
+
+                return false;
+            }
+
+            long Cells()
+            {
+                long cells = 0;
+                foreach (DiceSolver solver in _solvers.Values)
+                    cells += solver.Cells;
+                foreach (Dictionary<YachtPointEnum, ScoreTable> byCategory in _scores.Values)
+                {
+                    foreach (ScoreTable table in byCategory.Values)
+                        cells += table.Cells;
+                }
+
+                return cells;
+            }
+        }
+
+        /// <summary>
+        /// One search target over one face-group layout. A state key packs, per face group, the index of
+        /// the multiset of known values in that group: in bit fields when they fit in a long (fast to
+        /// decode), else mixed radix. Sampling is always seeded from the mixed-radix key. Levels count
+        /// rerolls still to spend.
+        /// </summary>
+        sealed class DiceSolver
+        {
+            const int MaxPackedBits = 62;
+
+            readonly Group[] _groups;
+            // Key = Σ index_g × _strides[g]; bit fields (_strides[g] = 1 << _shifts[g]) when _packed.
+            readonly long[] _strides;
+            readonly bool _packed;
+            readonly int[] _shifts;
+            readonly long[] _masks;
+            readonly long[] _radixStrides;
+            readonly long _stateCount;
+            readonly Terminal _terminal;
+            readonly int _seed;
+            readonly int _samples;
+            readonly int _exactOutcomeLimit;
+            readonly int _diceCount;
+
+            // Reused for every terminal evaluation: score functions are pure, so they do not keep it.
+            int[] _dice;
+            Memo _final;
+            Memo[] _value = new Memo[0];
+            Memo[] _best = new Memo[0];
+            Memo[] _keep = new Memo[0];
+
+            public DiceSolver(SolverKey groupsKey, Layout layout, Terminal terminal, int seed, int samples, int exactOutcomeLimit)
+            {
+                GroupsKey = groupsKey;
+                _terminal = terminal;
+                _seed = seed;
+                _samples = samples;
+                _exactOutcomeLimit = exactOutcomeLimit;
+
+                int groupCount = layout.GroupCount;
+                _groups = new Group[groupCount];
+                _radixStrides = new long[groupCount];
+                _shifts = new int[groupCount];
+                _masks = new long[groupCount];
+                long stride = 1;
+                int bits = 0;
+                for (int g = 0; g < groupCount; g++)
+                {
+                    _groups[g] = new Group(layout.Signatures[g], layout.Counts[g], layout.FaceKinds[g], layout.Values[g]);
+                    _diceCount += _groups[g].Count;
+                    _radixStrides[g] = stride;
                     try
                     {
                         stride = checked(stride * _groups[g].Table.Count);
@@ -348,33 +687,56 @@ namespace DieDiceDie.Decision
                     {
                         throw new NotSupportedException("Too many distinct dice states for the expected value engine.");
                     }
+
+                    int width = BitWidth(_groups[g].Table.Count - 1);
+                    _shifts[g] = bits;
+                    _masks[g] = (1L << width) - 1;
+                    bits += width;
                 }
 
-                _stateCount = stride;
+                _packed = bits <= MaxPackedBits;
+                if (_packed)
+                {
+                    _strides = new long[groupCount];
+                    for (int g = 0; g < groupCount; g++)
+                        _strides[g] = 1L << _shifts[g];
+                    _stateCount = 1L << bits;
+                }
+                else
+                {
+                    _strides = _radixStrides;
+                    _stateCount = stride;
+                }
             }
 
-            public long Encode(IReadOnlyList<int> values, bool[] keep)
+            static int BitWidth(int maxValue)
             {
-                long key = 0;
-                for (int i = 0; i < _diceCount; i++)
-                {
-                    if (keep == null || keep[i])
-                        key = AddDie(key, i, values[i]);
-                }
-
-                return key;
+                int width = 0;
+                while (maxValue >> width != 0)
+                    width++;
+                return width;
             }
 
-            public long EncodeKnown(IReadOnlyList<int?> known)
-            {
-                long key = 0;
-                for (int i = 0; i < _diceCount; i++)
-                {
-                    if (known[i].HasValue)
-                        key = AddDie(key, i, known[i].Value);
-                }
+            /// <summary>Key of the face groups alone; solvers with equal groups share score tables.</summary>
+            public SolverKey GroupsKey { get; }
 
-                return key;
+            /// <summary>Size of the key space (memo size).</summary>
+            public long StateCount => _stateCount;
+
+            /// <summary>Memo cells this solver holds.</summary>
+            public long Cells
+            {
+                get
+                {
+                    long cells = _final?.Cells ?? 0;
+                    foreach (Memo[] memos in new[] { _value, _best, _keep })
+                    {
+                        foreach (Memo memo in memos)
+                            cells += memo?.Cells ?? 0;
+                    }
+
+                    return cells;
+                }
             }
 
             /// <summary>Terminal value of a full hand (stop now).</summary>
@@ -384,7 +746,7 @@ namespace DieDiceDie.Decision
                 if (memo.TryGet(hand, out double cached))
                     return cached;
 
-                var dice = new int[_diceCount];
+                int[] dice = _dice ??= new int[_diceCount];
                 int at = 0;
                 for (int g = 0; g < _groups.Length; g++)
                 {
@@ -398,7 +760,7 @@ namespace DieDiceDie.Decision
                     }
                 }
 
-                double value = _terminal(dice);
+                double value = _terminal(hand, dice);
                 memo.Set(hand, value);
                 return value;
             }
@@ -423,13 +785,23 @@ namespace DieDiceDie.Decision
             {
                 if (!HasUnknown(partial))
                     return Value(level - 1, partial);
+                return OpenKeepValue(level, partial);
+            }
 
+            public long AddDie(long key, int g, int value)
+            {
+                return AddValue(key, g, Array.BinarySearch(_groups[g].Values, value));
+            }
+
+            // KeepValue of a partial that still has unknown dice.
+            double OpenKeepValue(int level, long partial)
+            {
                 Memo memo = MemoAt(ref _keep, level);
                 if (memo.TryGet(partial, out double cached))
                     return cached;
 
                 double value = OutcomeCount(partial) <= _exactOutcomeLimit
-                    ? ExactKeepValue(level, partial)
+                    ? ExactKeepValue(level, partial, memo)
                     : SampledKeepValue(level, partial);
                 memo.Set(partial, value);
                 return value;
@@ -441,17 +813,28 @@ namespace DieDiceDie.Decision
                 Memo memo = MemoAt(ref _best, level);
                 if (memo.TryGet(partial, out double cached))
                     return cached;
+                return NewBestSub(level, partial, HasUnknown(partial), memo);
+            }
 
-                double best = HasUnknown(partial) ? KeepValue(level, partial) : double.NegativeInfinity;
+            // BestSub of a partial missing from the memo. Every strict sub-multiset has an unknown die.
+            double NewBestSub(int level, long partial, bool hasUnknown, Memo memo)
+            {
+                double best = hasUnknown ? OpenKeepValue(level, partial) : double.NegativeInfinity;
                 for (int g = 0; g < _groups.Length; g++)
                 {
                     Group group = _groups[g];
                     int index = IndexOf(partial, g);
-                    for (int v = 0; v < group.K; v++)
+                    int row = index * group.K;
+                    long stride = _strides[g];
+                    // Values present in this group, ascending: exactly the ones that can be removed.
+                    int[] present = group.Table.Present[index];
+                    for (int p = 0; p < present.Length; p++)
                     {
-                        int smaller = group.Table.Remove[index * group.K + v];
-                        if (smaller >= 0)
-                            best = Math.Max(best, BestSub(level, partial + (smaller - index) * _strides[g]));
+                        int smaller = group.Table.Remove[row + present[p]];
+                        long sub = partial + (smaller - index) * stride;
+                        if (!memo.TryGet(sub, out double value))
+                            value = NewBestSub(level, sub, true, memo);
+                        best = Math.Max(best, value);
                     }
                 }
 
@@ -460,26 +843,53 @@ namespace DieDiceDie.Decision
             }
 
             // Roll one unknown die of the first open group; its children hold fewer outcomes, so stay exact.
-            double ExactKeepValue(int level, long partial)
+            // `memo` is the KeepValue memo of this level.
+            double ExactKeepValue(int level, long partial, Memo memo)
             {
+                int first = -1;
+                int unknown = 0;
                 for (int g = 0; g < _groups.Length; g++)
                 {
-                    if (Unknown(partial, g) == 0)
-                        continue;
-
-                    Group group = _groups[g];
-                    double sum = 0;
-                    for (int v = 0; v < group.K; v++)
-                    {
-                        double weight = group.Weights[v];
-                        if (weight > 0)
-                            sum += weight * KeepValue(level, AddValue(partial, g, v));
-                    }
-
-                    return sum;
+                    int u = Unknown(partial, g);
+                    if (u > 0 && first < 0)
+                        first = g;
+                    unknown += u;
                 }
 
-                return Value(level - 1, partial);
+                if (first < 0)
+                    return Value(level - 1, partial);
+
+                Group group = _groups[first];
+                int index = IndexOf(partial, first);
+                int row = index * group.K;
+                long stride = _strides[first];
+                // Children are full hands when one die is left to roll: look them up in the memo of
+                // Value(level − 1) (Final's memo at level 1) before computing.
+                Memo full = unknown > 1 ? null : level == 1 ? _final ??= new Memo(_stateCount) : MemoAt(ref _value, level - 1);
+                double sum = 0;
+                for (int v = 0; v < group.K; v++)
+                {
+                    double weight = group.Weights[v];
+                    if (weight <= 0)
+                        continue;
+
+                    long child = partial + (group.Table.Add[row + v] - index) * stride;
+                    double value;
+                    if (full != null)
+                    {
+                        if (!full.TryGet(child, out value))
+                            value = Value(level - 1, child);
+                    }
+                    else if (!memo.TryGet(child, out value))
+                    {
+                        value = ExactKeepValue(level, child, memo);
+                        memo.Set(child, value);
+                    }
+
+                    sum += weight * value;
+                }
+
+                return sum;
             }
 
             double SampledKeepValue(int level, long partial)
@@ -527,13 +937,8 @@ namespace DieDiceDie.Decision
 
             int Unknown(long key, int g) => _groups[g].Count - _groups[g].Table.Size[IndexOf(key, g)];
 
-            int IndexOf(long key, int g) => (int)(key / _strides[g] % _groups[g].Table.Count);
-
-            long AddDie(long key, int die, int value)
-            {
-                int g = _dieGroup[die];
-                return AddValue(key, g, Array.BinarySearch(_groups[g].Values, value));
-            }
+            int IndexOf(long key, int g) =>
+                _packed ? (int)((key >> _shifts[g]) & _masks[g]) : (int)(key / _strides[g] % _groups[g].Table.Count);
 
             long AddValue(long key, int g, int valueIndex)
             {
@@ -553,7 +958,18 @@ namespace DieDiceDie.Decision
             ulong SeedFor(int level, long key)
             {
                 ulong seed = Mix64(unchecked((ulong)(uint)_seed + 0x9E3779B97F4A7C15UL * (ulong)(level + 1)));
-                return Mix64(seed ^ unchecked((ulong)key));
+                return Mix64(seed ^ unchecked((ulong)RadixKey(key)));
+            }
+
+            long RadixKey(long key)
+            {
+                if (!_packed)
+                    return key;
+
+                long radix = 0;
+                for (int g = 0; g < _groups.Length; g++)
+                    radix += IndexOf(key, g) * _radixStrides[g];
+                return radix;
             }
 
             static int NextInt(ref ulong state, int bound)
@@ -571,69 +987,69 @@ namespace DieDiceDie.Decision
                     return z ^ (z >> 31);
                 }
             }
-
-            static int IndexOfSignature(List<int[]> signatures, int[] signature)
-            {
-                for (int i = 0; i < signatures.Count; i++)
-                {
-                    if (CompareSignatures(signatures[i], signature) == 0)
-                        return i;
-                }
-
-                return -1;
-            }
-
-            static int CompareSignatures(int[] a, int[] b)
-            {
-                if (a.Length != b.Length)
-                    return a.Length.CompareTo(b.Length);
-                for (int i = 0; i < a.Length; i++)
-                {
-                    if (a[i] != b[i])
-                        return a[i].CompareTo(b[i]);
-                }
-
-                return 0;
-            }
-
-            sealed class Memo
-            {
-                readonly double[] _dense;
-                readonly Dictionary<long, double> _sparse;
-
-                public Memo(long size)
-                {
-                    if (size <= DenseMemoLimit)
-                    {
-                        _dense = new double[size];
-                        for (int i = 0; i < _dense.Length; i++)
-                            _dense[i] = double.NaN;
-                    }
-                    else
-                    {
-                        _sparse = new Dictionary<long, double>();
-                    }
-                }
-
-                public bool TryGet(long key, out double value)
-                {
-                    if (_dense == null)
-                        return _sparse.TryGetValue(key, out value);
-
-                    value = _dense[key];
-                    return !double.IsNaN(value);
-                }
-
-                public void Set(long key, double value)
-                {
-                    if (_dense != null)
-                        _dense[key] = value;
-                    else
-                        _sparse[key] = value;
-                }
-            }
         }
 
+        /// <summary>
+        /// Values by state key, allocated in pages on first write (NaN = not computed yet), or a
+        /// dictionary when the state space is too large to page.
+        /// </summary>
+        sealed class Memo
+        {
+            const int PageBits = 9;
+            const int PageSize = 1 << PageBits;
+            const long PageMask = PageSize - 1;
+            const long PagedLimit = 1L << 26;
+
+            readonly double[][] _pages;
+            readonly Dictionary<long, double> _sparse;
+
+            public Memo(long size)
+            {
+                if (size <= PagedLimit)
+                    _pages = new double[(size + PageSize - 1) >> PageBits][];
+                else
+                    _sparse = new Dictionary<long, double>();
+            }
+
+            public long Cells { get; private set; }
+
+            public bool TryGet(long key, out double value)
+            {
+                if (_pages == null)
+                    return _sparse.TryGetValue(key, out value);
+
+                double[] page = _pages[key >> PageBits];
+                if (page == null)
+                {
+                    value = double.NaN;
+                    return false;
+                }
+
+                value = page[key & PageMask];
+                return !double.IsNaN(value);
+            }
+
+            public void Set(long key, double value)
+            {
+                if (_pages == null)
+                {
+                    _sparse[key] = value;
+                    Cells = _sparse.Count;
+                    return;
+                }
+
+                double[] page = _pages[key >> PageBits];
+                if (page == null)
+                {
+                    page = new double[PageSize];
+                    Array.Fill(page, double.NaN);
+                    _pages[key >> PageBits] = page;
+                    Cells += PageSize;
+                }
+
+                page[key & PageMask] = value;
+            }
+        }
         /// <summary>Dice sharing one face multiset. Values include shown values missing from the faces (weight 0).</summary>
         sealed class Group
         {
@@ -645,16 +1061,10 @@ namespace DieDiceDie.Decision
             public readonly double[] OutcomesByUnknown;
             public readonly MultisetTable Table;
 
-            public Group(int[] sortedFaces, int count, List<int> shownValues)
+            public Group(int[] sortedFaces, int count, int faceKinds, int[] values)
             {
                 Count = count;
-                var values = new SortedSet<int>(sortedFaces);
-                int faceKinds = values.Count;
-                foreach (int v in shownValues)
-                    values.Add(v);
-
-                Values = new int[values.Count];
-                values.CopyTo(Values);
+                Values = values;
                 K = Values.Length;
 
                 Weights = new double[K];
@@ -697,6 +1107,8 @@ namespace DieDiceDie.Decision
             public readonly int[] Counts;
             public readonly int[] Add;
             public readonly int[] Remove;
+            /// <summary>Per multiset, the values it holds at least once, ascending.</summary>
+            public readonly int[][] Present;
 
             public static MultisetTable Get(int n, int k)
             {
@@ -778,6 +1190,20 @@ namespace DieDiceDie.Decision
                 {
                     Add[parent * k + value] = child;
                     Remove[child * k + value] = parent;
+                }
+
+                Present = new int[Count][];
+                var present = new List<int>(k);
+                for (int i = 0; i < Count; i++)
+                {
+                    present.Clear();
+                    for (int v = 0; v < k; v++)
+                    {
+                        if (Counts[i * k + v] > 0)
+                            present.Add(v);
+                    }
+
+                    Present[i] = present.ToArray();
                 }
             }
         }
