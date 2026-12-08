@@ -179,7 +179,7 @@ namespace DieDiceDie
             if (GameManager.Instance == null)
                 return;
 
-            GameManager.Instance.StartNextLoop();
+            GameManager.Instance.FinishShop();
         }
 
         /// <summary>Closes a dice or pencil sub-shop and shows the shop hub again; never starts the next round.

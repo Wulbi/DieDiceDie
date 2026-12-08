@@ -23,7 +23,8 @@ using UnityEngine.InputSystem;
 
 public class GameManager : MonoBehaviour
 {
-    public enum ProgressPhase { Playing, Shop, OpponentTurn, RoundResult }
+    /// <summary>Dialogue: a Null dialogue beat between screens (PlayLoopDirector); no dice or shop controls.</summary>
+    public enum ProgressPhase { Playing, Shop, OpponentTurn, RoundResult, Dialogue }
     public enum DuelOutcome { None, Win, Tie, Loss, Interrupted }
 
     const float OpponentResultSeconds = 0.45f;
@@ -45,6 +46,8 @@ public class GameManager : MonoBehaviour
     PlayLogWriter _playLog;
     string _runEndReason = PlayLogOutcome.Interrupted;
     bool _quitLogged;
+    // Interrupted duels in a row while no PlayLoopDirector listens (the director keeps its own count).
+    int _fallbackInterrupts;
     GameMasterScoreProfile.Band _opponentBand;
     int _opponentTargetScore;
     DieData[] _originalTemplateData;
@@ -105,6 +108,15 @@ public class GameManager : MonoBehaviour
     public bool CanForfeit => CanUsePlayerControls && !_tutorial.Active;
     public bool CanKeepDice => CanUsePlayerControls && (!_tutorial.Active || _tutorial.CanKeep);
     public event Action DuelChanged;
+    /// <summary>Raised by <see cref="StartGame"/> (argument: tutorial chosen). A listener must call <see cref="BeginFirstDuel"/>.</summary>
+    public event Action<bool> GameStarted;
+    /// <summary>Raised when a duel ends (<see cref="Outcome"/>, <see cref="RunCleared"/>, <see cref="LastDuelForfeit"/>);
+    /// a listener decides what comes next (<see cref="EnterShop"/>, <see cref="StartRematch"/>, <see cref="StartNewRun"/>).</summary>
+    public event Action RoundCompleted;
+    /// <summary>Raised when the player leaves the shop (<see cref="FinishShop"/>). A listener must call <see cref="StartNextDuel"/>.</summary>
+    public event Action ShopFinished;
+    /// <summary>Whether the last duel ended by forfeit.</summary>
+    public bool LastDuelForfeit { get; private set; }
 
     public ProgressPhase Phase { get; private set; } = ProgressPhase.Playing;
 
@@ -610,11 +622,32 @@ public class GameManager : MonoBehaviour
         HasStarted = true;
         UIManager.Instance.ClosePanel(UIPanelType.LOGO_PANEL);
         UIManager.Instance.PushPanel(UIPanelType.GAME_PANEL);
+        if (GameStarted != null)
+            GameStarted.Invoke(tutorial);
+        else
+            BeginFirstDuel(tutorial);
+        DuelChanged?.Invoke();
+    }
+
+    /// <summary>Starts the run's first duel, or the practice round when <paramref name="tutorial"/> is set.</summary>
+    public void BeginFirstDuel(bool tutorial)
+    {
+        if (!HasStarted)
+            return;
+
         BeginRound();
         if (tutorial)
             ToggleTutorial();
-        else
-            PlayDuelIntroduction();
+        DuelChanged?.Invoke();
+    }
+
+    /// <summary>Enters a dialogue beat: dice and shop controls stay locked until the next step starts.</summary>
+    public void EnterDialoguePhase()
+    {
+        if (!HasStarted)
+            return;
+
+        Phase = ProgressPhase.Dialogue;
         DuelChanged?.Invoke();
     }
 
@@ -838,6 +871,7 @@ public class GameManager : MonoBehaviour
 
         Phase = ProgressPhase.RoundResult;
         Outcome = outcome;
+        LastDuelForfeit = forfeit;
         ClearAllDiceAndTopValues();
 
         if (outcome == DuelOutcome.Win)
@@ -853,51 +887,69 @@ public class GameManager : MonoBehaviour
         DuelChanged?.Invoke();
         EventManager.Instance.TriggerEvent(GameProgressEventType.LOOP_ENDED);
         OpenScorecards();
-        string dialogue = outcome switch
-        {
-            DuelOutcome.Win => RunCleared ? "run_end.clear" : "after_duel.win",
-            DuelOutcome.Loss => "run_end.loss",
-            DuelOutcome.Tie => "after_duel.tie",
-            _ => null
-        };
-        if (dialogue != null)
-            GameMasterDialogue.TryPlay(dialogue, () => DuelChanged?.Invoke());
+        if (RoundCompleted != null)
+            RoundCompleted.Invoke();
+        else
+            ContinueWithoutDirector();
     }
 
-    public void ContinueFromRoundResult()
+    /// <summary>No PlayLoopDirector in the scene: go straight to the next step, without dialogue.</summary>
+    void ContinueWithoutDirector()
     {
-        if (!HasStarted || IsUiPaused || Phase != ProgressPhase.RoundResult || GameMasterDialogue.IsBlocking)
-            return;
-
         CloseScorecards();
+        if (Outcome != DuelOutcome.Interrupted)
+            _fallbackInterrupts = 0;
         switch (Outcome)
         {
             case DuelOutcome.Win:
                 if (RunCleared)
-                {
                     StartNewRun();
-                    break;
-                }
-
-                Phase = ProgressPhase.Shop;
-                _shopVisit.Reset();
-                ClearGachaOffers();
-                _pencilOffers.Clear();
-                _pencilOffers.AddRange(CategoryOfferDrawer.Draw(PencilRules.SpecialWeights(pencilOfferWeights), _activeYachtPointTypes,
-                    CategoryOfferDrawer.DefaultOfferCount, _shopRandom));
-                _stickerPrinter.BeginVisit(stickerBoard != null ? stickerBoard.Count(StickerEffect.ShopFreeReprint) : 0);
-                UIManager.Instance?.PushPanel(UIPanelType.SHOP_PANEL);
-                DuelChanged?.Invoke();
+                else
+                    EnterShop();
                 break;
             case DuelOutcome.Tie:
-                _run.RecordTie();
-                BeginRound(keepOpponentProfile: true);
+                StartRematch();
                 break;
-            case DuelOutcome.Loss:
             case DuelOutcome.Interrupted:
+                // A second interrupted duel in a row would only fail again: stop instead of looping.
+                if (_fallbackInterrupts++ > 0)
+                {
+                    Debug.LogError("GameManager: the duel was interrupted again right after a new run; stopping.", this);
+                    break;
+                }
+                StartNewRun();
+                break;
+            default:
                 StartNewRun();
                 break;
         }
+    }
+
+    /// <summary>Opens the shop after a won duel that did not clear the run.</summary>
+    public void EnterShop()
+    {
+        if (!HasStarted)
+            return;
+
+        Phase = ProgressPhase.Shop;
+        _shopVisit.Reset();
+        ClearGachaOffers();
+        _pencilOffers.Clear();
+        _pencilOffers.AddRange(CategoryOfferDrawer.Draw(PencilRules.SpecialWeights(pencilOfferWeights), _activeYachtPointTypes,
+            CategoryOfferDrawer.DefaultOfferCount, _shopRandom));
+        _stickerPrinter.BeginVisit(stickerBoard != null ? stickerBoard.Count(StickerEffect.ShopFreeReprint) : 0);
+        UIManager.Instance?.PushPanel(UIPanelType.SHOP_PANEL);
+        DuelChanged?.Invoke();
+    }
+
+    /// <summary>Replays a tied duel against the same opponent band.</summary>
+    public void StartRematch()
+    {
+        if (!HasStarted)
+            return;
+
+        _run.RecordTie();
+        BeginRound(keepOpponentProfile: true);
     }
 
     void WriteDuelLog(string outcome) =>
@@ -908,18 +960,31 @@ public class GameManager : MonoBehaviour
         _playLog?.WriteRun(new RunLogEntry(RunSeed, RollCondition, CurrentDuel, RunCleared, _totalGamePoint,
             endReason));
 
-    void StartNewRun()
+    /// <summary>Logs the ended run and starts a new one at its first duel.</summary>
+    public void StartNewRun()
     {
+        if (!HasStarted)
+            return;
+
         WriteRunLog(_runEndReason);
         ResetPlayerDice();
         ResetGameProgress();
         YachtPointTypesChanged?.Invoke();
         TotalGamePointChanged?.Invoke();
         BeginRound();
-        PlayDuelIntroduction();
     }
 
-    public void StartNextLoop()
+    /// <summary>Starts the next duel of the run (after the shop).</summary>
+    public void StartNextDuel()
+    {
+        if (!HasStarted)
+            return;
+
+        BeginRound();
+    }
+
+    /// <summary>Leaves the shop: ends the visit, closes the shop panels, then raises <see cref="ShopFinished"/>.</summary>
+    public void FinishShop()
     {
         if (!CanUseShop)
             return;
@@ -927,15 +992,14 @@ public class GameManager : MonoBehaviour
         _stickerPrinter.EndVisit();
         StickerPrinterChanged?.Invoke();
         UIManager.Instance?.CloseAllShopPanels();
-        BeginRound();
+        if (ShopFinished != null)
+            ShopFinished.Invoke();
+        else
+            StartNextDuel();
     }
 
-    void PlayDuelIntroduction()
-    {
-        if (Phase == ProgressPhase.Playing)
-            GameMasterDialogue.TryPlay("intro", () => DuelChanged?.Invoke());
-        DuelChanged?.Invoke();
-    }
+    /// <summary>Writes one dialogue.csv row (a played or skipped dialogue beat).</summary>
+    public void LogDialogue(DialogueLogEntry e) => _playLog?.WriteDialogue(e);
 
     void BeginRound(bool keepOpponentProfile = false)
     {
@@ -993,7 +1057,7 @@ public class GameManager : MonoBehaviour
             ui.PushPanel(UIPanelType.OPPONENT_SCORE_PANEL);
     }
 
-    void CloseScorecards()
+    public void CloseScorecards()
     {
         var ui = UIManager.Instance;
         if (ui.IsPanelOpen(UIPanelType.OPPONENT_SCORE_PANEL))
@@ -1139,7 +1203,7 @@ public class GameManager : MonoBehaviour
 
     void ToggleScorecards()
     {
-        if (Phase == ProgressPhase.Shop || (_tutorial.Active && !_tutorial.CanScore))
+        if (Phase == ProgressPhase.Shop || Phase == ProgressPhase.Dialogue || (_tutorial.Active && !_tutorial.CanScore))
             return;
 
         var ui = UIManager.Instance;

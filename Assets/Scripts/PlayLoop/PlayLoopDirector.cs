@@ -1,0 +1,204 @@
+using System.Collections;
+using DieDiceDie.Dialogue;
+using DieDiceDie.Rolls;
+using UnityEngine;
+
+namespace DieDiceDie.PlayLoop
+{
+    /// <summary>
+    /// Runs the play loop between screens: game start → intro beat → duel → (scorecards held) → after-duel beat →
+    /// shop → after-shop beat → next duel. <see cref="GameManager"/> only announces that a step ended
+    /// (<see cref="GameManager.GameStarted"/>, <see cref="GameManager.RoundCompleted"/>,
+    /// <see cref="GameManager.ShopFinished"/>); <see cref="PlayLoopFlow"/> says what comes next, and this component
+    /// plays the Null dialogue beat (through <see cref="DialogueStage"/>) and starts the next step.
+    /// </summary>
+    public sealed class PlayLoopDirector : MonoBehaviour
+    {
+        [SerializeField] DialogueStage stage;
+        [Tooltip("Seconds both scorecards stay open after a duel ends (scaled time: the settings pause stops it).")]
+        [SerializeField, Min(0)] float resultHoldSeconds = 1.5f;
+
+        GameManager _game;
+        int _consecutiveInterrupts;
+        bool _busy;
+
+        void OnEnable()
+        {
+            // The GameManager may not have run Awake yet when this object is enabled first.
+            _game = GameManager.Instance != null ? GameManager.Instance : FindAnyObjectByType<GameManager>();
+            if (_game == null)
+            {
+                Debug.LogError("[PlayLoopDirector] No GameManager in the scene.", this);
+                return;
+            }
+
+            _game.GameStarted += OnGameStarted;
+            _game.RoundCompleted += OnRoundCompleted;
+            _game.ShopFinished += OnShopFinished;
+        }
+
+        void OnDisable()
+        {
+            if (_game != null)
+            {
+                _game.GameStarted -= OnGameStarted;
+                _game.RoundCompleted -= OnRoundCompleted;
+                _game.ShopFinished -= OnShopFinished;
+            }
+
+            StopAllCoroutines();
+            if (stage != null)
+                stage.Exit();
+            _busy = false;
+        }
+
+        void OnGameStarted(bool tutorial) =>
+            Handle(tutorial ? LoopEvent.TutorialStart : LoopEvent.GameStart, afterDuel: false);
+
+        void OnRoundCompleted() => Handle(DuelEvent(_game), afterDuel: true);
+
+        void OnShopFinished() => Handle(LoopEvent.ShopFinished, afterDuel: false);
+
+        void Handle(LoopEvent e, bool afterDuel)
+        {
+            if (_busy)
+            {
+                Debug.LogWarning($"[PlayLoopDirector] Ignored {e}: the previous step is still running.", this);
+                return;
+            }
+
+            LoopStep step = PlayLoopFlow.Next(e, _consecutiveInterrupts);
+            if (e == LoopEvent.DuelInterrupted)
+                _consecutiveInterrupts++;
+            else if (afterDuel)
+                _consecutiveInterrupts = 0;
+
+            _busy = true;
+            StartCoroutine(Run(e, step, afterDuel));
+        }
+
+        IEnumerator Run(LoopEvent e, LoopStep step, bool afterDuel)
+        {
+            if (afterDuel)
+            {
+                // Scaled time, so the settings pause (time scale 0) holds the scorecards too.
+                if (resultHoldSeconds > 0f)
+                    yield return new WaitForSeconds(resultHoldSeconds);
+                _game.CloseScorecards();
+            }
+
+            if (step.Beat != DialogueTransition.None)
+            {
+                _game.EnterDialoguePhase();
+                var context = new DialogueContext(step.Beat, ResultOf(e), _game.CurrentDuel, _game.CurrentAttempt,
+                    _game.TotalPoint, _game.OpponentTotal, afterDuel && _game.LastDuelForfeit);
+                string id = DialogueSelector.Choose(context, GameMasterDialogue.HasEvent);
+                _game.LogDialogue(new DialogueLogEntry(
+                    new LogContext(_game.RunSeed, _game.RollCondition, _game.CurrentDuel, _game.CurrentAttempt, 0),
+                    TransitionName(step.Beat), DialogueSelector.Candidates(context), id));
+
+                if (id == null)
+                {
+                    Debug.LogWarning($"[PlayLoopDirector] No dialogue for the {TransitionName(step.Beat)} beat; skipping it.", this);
+                }
+                else
+                {
+                    bool done = false;
+                    if (stage != null)
+                        stage.Enter();
+                    if (GameMasterDialogue.TryPlay(id, () => done = true))
+                        yield return new WaitUntil(() => done);
+                    else
+                        Debug.LogWarning($"[PlayLoopDirector] Could not show dialogue '{id}'; skipping the beat.", this);
+                    if (stage != null)
+                        stage.Exit();
+                }
+            }
+
+            // Free before moving on: the next step can end at once (an interrupted duel) and raise a new event.
+            _busy = false;
+            GoTo(e, step);
+        }
+
+        void GoTo(LoopEvent e, LoopStep step)
+        {
+            if (step.RunEndEffect)
+            {
+                // Temporary until the run end effect and result screen exist: straight to a new run.
+                _game.StartNewRun();
+                return;
+            }
+
+            switch (step.Next)
+            {
+                case LoopDestination.Duel:
+                    if (e == LoopEvent.ShopFinished)
+                        _game.StartNextDuel();
+                    else
+                        _game.BeginFirstDuel(false);
+                    break;
+                case LoopDestination.Practice:
+                    _game.BeginFirstDuel(true);
+                    break;
+                case LoopDestination.Shop:
+                    _game.EnterShop();
+                    break;
+                case LoopDestination.Rematch:
+                    _game.StartRematch();
+                    break;
+                case LoopDestination.RunResult:
+                case LoopDestination.NewRunDuel:
+                    _game.StartNewRun();
+                    break;
+                case LoopDestination.Halt:
+                    // A second interrupted duel in a row would only fail again; stay here instead of looping.
+                    Debug.LogError($"[PlayLoopDirector] Halted after {e}: the duel was interrupted again right after a new run.", this);
+                    break;
+                default:
+                    Debug.LogError($"[PlayLoopDirector] No step for {e} -> {step.Next}.", this);
+                    break;
+            }
+        }
+
+        static LoopEvent DuelEvent(GameManager game)
+        {
+            switch (game.Outcome)
+            {
+                case GameManager.DuelOutcome.Win:
+                    return game.RunCleared ? LoopEvent.DuelWonRunCleared : LoopEvent.DuelWon;
+                case GameManager.DuelOutcome.Tie:
+                    return LoopEvent.DuelTied;
+                case GameManager.DuelOutcome.Loss:
+                    return game.LastDuelForfeit ? LoopEvent.DuelForfeited : LoopEvent.DuelLost;
+                default:
+                    return LoopEvent.DuelInterrupted;
+            }
+        }
+
+        static DuelResult ResultOf(LoopEvent e)
+        {
+            switch (e)
+            {
+                case LoopEvent.DuelWon: return DuelResult.Win;
+                case LoopEvent.DuelWonRunCleared: return DuelResult.Clear;
+                case LoopEvent.DuelTied: return DuelResult.Tie;
+                case LoopEvent.DuelLost:
+                case LoopEvent.DuelForfeited: return DuelResult.Loss;
+                default: return DuelResult.None;
+            }
+        }
+
+        /// <summary>The dialogue.csv <c>transition</c> value.</summary>
+        static string TransitionName(DialogueTransition t)
+        {
+            switch (t)
+            {
+                case DialogueTransition.Intro: return "intro";
+                case DialogueTransition.AfterDuel: return "after_duel";
+                case DialogueTransition.AfterShop: return "after_shop";
+                case DialogueTransition.RunEnd: return "run_end";
+                default: return string.Empty;
+            }
+        }
+    }
+}

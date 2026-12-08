@@ -321,21 +321,6 @@
             "en": "Duel {0}/{1}  ·  {2}"
         },
         {
-            "key": "ui.duel.continue.open_shop",
-            "ko": "상점 열기",
-            "en": "Open shop"
-        },
-        {
-            "key": "ui.duel.continue.rematch",
-            "ko": "재대결",
-            "en": "Rematch"
-        },
-        {
-            "key": "ui.duel.continue.new_run",
-            "ko": "새 런",
-            "en": "New run"
-        },
-        {
             "key": "ui.duel.practice.learn",
             "ko": "조작법 배우기",
             "en": "Learn controls"

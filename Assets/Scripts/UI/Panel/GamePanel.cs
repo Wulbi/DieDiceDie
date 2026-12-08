@@ -13,8 +13,6 @@ namespace DieDiceDie
 
         TMP_Text duelStatus;
         RerollDiceIcons rerollIcons;
-        TMP_Text continueLabel;
-        UnityEngine.UI.Button continueButton;
         UnityEngine.UI.Button practiceButton;
         TMP_Text practiceLabel;
 
@@ -88,19 +86,23 @@ namespace DieDiceDie
             if (duelStatus == null)
                 BuildDuelStatus();
 
-            string statusKey = game.Phase switch
-            {
-                GameManager.ProgressPhase.OpponentTurn => "ui.duel.status.null_turn",
-                GameManager.ProgressPhase.RoundResult => game.Outcome switch
+            // A dialogue beat hides this HUD; after a duel it keeps the result line, before the first duel "your turn".
+            bool showResult = game.Phase == GameManager.ProgressPhase.RoundResult
+                || (game.Phase == GameManager.ProgressPhase.Dialogue && game.Outcome != GameManager.DuelOutcome.None);
+            string statusKey = showResult
+                ? game.Outcome switch
                 {
                     GameManager.DuelOutcome.Win => game.RunCleared ? "ui.duel.status.run_cleared" : "ui.duel.status.you_win_round",
                     GameManager.DuelOutcome.Tie => "ui.duel.status.draw",
                     GameManager.DuelOutcome.Loss => "ui.duel.status.run_ended",
                     _ => "ui.duel.status.interrupted"
-                },
-                GameManager.ProgressPhase.Shop => "ui.duel.status.round_won",
-                _ => "ui.duel.status.your_turn"
-            };
+                }
+                : game.Phase switch
+                {
+                    GameManager.ProgressPhase.OpponentTurn => "ui.duel.status.null_turn",
+                    GameManager.ProgressPhase.Shop => "ui.duel.status.round_won",
+                    _ => "ui.duel.status.your_turn"
+                };
 
             duelStatus.gameObject.SetActive(!game.TutorialActive);
             duelStatus.transform.parent.GetComponent<UnityEngine.UI.Image>().enabled = !game.TutorialActive;
@@ -117,14 +119,6 @@ namespace DieDiceDie
             practiceButton.gameObject.SetActive(game.CanStartTutorial);
             practiceLabel.text = Localization.Get(game.TutorialComplete ? "ui.duel.practice.start_duel"
                 : game.TutorialActive ? "ui.duel.practice.skip" : "ui.duel.practice.learn");
-
-            continueButton.gameObject.SetActive(game.Phase == GameManager.ProgressPhase.RoundResult);
-            continueLabel.text = Localization.Get(game.Outcome switch
-            {
-                GameManager.DuelOutcome.Win => game.RunCleared ? "ui.duel.continue.new_run" : "ui.duel.continue.open_shop",
-                GameManager.DuelOutcome.Tie => "ui.duel.continue.rematch",
-                _ => "ui.duel.continue.new_run"
-            });
         }
 
         void BuildDuelStatus()
@@ -144,10 +138,8 @@ namespace DieDiceDie
             duelStatus.fontSizeMin = 14f;
             duelStatus.fontSizeMax = 22f;
 
-            // Action buttons sit in the bottom margin (the tray fills the area just below the top line).
+            // The action button sits in the bottom margin (the tray fills the area just below the top line).
             var panelRect = (RectTransform)transform;
-            (continueButton, continueLabel) = CreateAction("Duel Continue", panelRect, 560f,
-                () => GameManager.Instance?.ContinueFromRoundResult());
             (practiceButton, practiceLabel) = CreateAction("Tutorial Action", panelRect, -560f,
                 () => GameManager.Instance?.ToggleTutorial());
 
