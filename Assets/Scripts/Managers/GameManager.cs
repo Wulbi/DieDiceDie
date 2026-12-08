@@ -252,8 +252,8 @@ public class GameManager : MonoBehaviour
 
         YachtPointEnum previous = _activeYachtPointTypes[slotIndex];
         _activeYachtPointTypes[slotIndex] = category;
-        WriteShopLog("pencil_number", slotIndex.ToString(), YachtScoreRules.GetDisplayName(previous),
-            YachtScoreRules.GetDisplayName(category));
+        WriteShopLog("pencil_number", slotIndex.ToString(), YachtScoreRules.GetLogName(previous),
+            YachtScoreRules.GetLogName(category));
         YachtPointTypesChanged?.Invoke();
         return true;
     }
@@ -277,8 +277,8 @@ public class GameManager : MonoBehaviour
 
         YachtPointEnum previousType = _activeYachtPointTypes[slotIndex];
         _activeYachtPointTypes[slotIndex] = newType;
-        WriteShopLog("pencil_special", slotIndex.ToString(), YachtScoreRules.GetDisplayName(previousType),
-            YachtScoreRules.GetDisplayName(newType));
+        WriteShopLog("pencil_special", slotIndex.ToString(), YachtScoreRules.GetLogName(previousType),
+            YachtScoreRules.GetLogName(newType));
         YachtPointTypesChanged?.Invoke();
         return true;
     }
@@ -680,7 +680,7 @@ public class GameManager : MonoBehaviour
             return false;
 
         _playLog?.WriteTurn(new TurnLogEntry(CurrentLogContext(), RollActor.Player, slotIndex,
-            YachtScoreRules.GetDisplayName(category), result.DisplayScore, result.BaseScore,
+            YachtScoreRules.GetLogName(category), result.DisplayScore, result.BaseScore,
             Math.Max(0, _rollIndexThisTurn - 1)));
         Phase = ProgressPhase.OpponentTurn;
         CategoryScoresChanged?.Invoke();
@@ -753,7 +753,8 @@ public class GameManager : MonoBehaviour
             return false;
 
         string category = YachtScoreRules.GetDisplayName(OpponentCategories[slot]);
-        _playLog?.WriteTurn(new TurnLogEntry(CurrentLogContext(), RollActor.Opponent, slot, category,
+        _playLog?.WriteTurn(new TurnLogEntry(CurrentLogContext(), RollActor.Opponent, slot,
+            YachtScoreRules.GetLogName(OpponentCategories[slot]),
             score, score, rerollsUsed));
         string rerollNote = rerollsUsed == 0 ? string.Empty : $"   |   Rerolls: {rerollsUsed}";
         OpponentLastPlay = $"{string.Join(" · ", _topValues)}   |   {category} +{score}{rerollNote}";

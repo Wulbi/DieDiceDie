@@ -45,11 +45,14 @@ namespace DieDiceDie
             if (pointButton != null)
                 pointButton.OnClick += CommitScore;
 
+            Localization.Changed += ApplyCategoryLabel;
             RefreshDisplay();
         }
 
         void OnDisable()
         {
+            Localization.Changed -= ApplyCategoryLabel;
+
             if (pointButton != null)
                 pointButton.OnClick -= CommitScore;
 

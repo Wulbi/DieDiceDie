@@ -122,10 +122,13 @@ public class StickerCatalogTests
     [Test]
     public void Describe_Examples()
     {
+        // Category names follow the language: pin the default (Korean) and the real table.
+        DieDiceDie.Localization.Unload();
+        DieDiceDie.Localization.Language = "ko";
         var t = new StickerTuning();
-        Assert.AreEqual("4 of a Kind +5", StickerText.Describe(StickerId.Flat(YachtPointEnum.FOURKIND), t));
-        Assert.AreEqual("Ones ×4", StickerText.Describe(StickerId.Mult(YachtPointEnum.ONES), t));
-        Assert.AreEqual("Fives ×1.6", StickerText.Describe(StickerId.Mult(YachtPointEnum.FIVES), t));
+        Assert.AreEqual("포 카드 +5", StickerText.Describe(StickerId.Flat(YachtPointEnum.FOURKIND), t));
+        Assert.AreEqual("에이스 ×4", StickerText.Describe(StickerId.Mult(YachtPointEnum.ONES), t));
+        Assert.AreEqual("파이브 ×1.6", StickerText.Describe(StickerId.Mult(YachtPointEnum.FIVES), t));
         Assert.AreEqual("크레딧 획득 +25%", StickerText.Describe(StickerId.Common(StickerEffect.CreditGain), t));
         Assert.AreEqual("상점 무료 다시 뽑기 +1", StickerText.Describe(StickerId.Common(StickerEffect.ShopFreeReprint), t));
     }

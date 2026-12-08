@@ -88,8 +88,59 @@ public class YachtScoreRulesTests
         Assert.That(YachtScoreRules.IsNumberCategory(YachtPointEnum.FULLHOUSE), Is.False);
 
     [Test]
-    public void HighNumberDisplayName() =>
-        Assert.That(YachtScoreRules.GetDisplayName(YachtPointEnum.NUM12), Is.EqualTo("12s"));
+    public void HighNumberLogName() =>
+        Assert.That(YachtScoreRules.GetLogName(YachtPointEnum.NUM12), Is.EqualTo("12s"));
+
+    [Test]
+    public void GetLogName_IgnoresLanguage()
+    {
+        var english = new System.Collections.Generic.Dictionary<YachtPointEnum, string>
+        {
+            { YachtPointEnum.ONES, "Ones" }, { YachtPointEnum.TWOS, "Twos" }, { YachtPointEnum.THREES, "Threes" },
+            { YachtPointEnum.FOURS, "Fours" }, { YachtPointEnum.FIVES, "Fives" }, { YachtPointEnum.SIXES, "Sixes" },
+            { YachtPointEnum.CHOICE, "Choice" }, { YachtPointEnum.FOURKIND, "4 of a Kind" },
+            { YachtPointEnum.FULLHOUSE, "Full House" }, { YachtPointEnum.SSTRAIGHT, "Small Straight" },
+            { YachtPointEnum.LSTRAIGHT, "Large Straight" }, { YachtPointEnum.YACHT, "Yacht" },
+        };
+        try
+        {
+            foreach (YachtPointEnum category in System.Enum.GetValues(typeof(YachtPointEnum)))
+            {
+                Localization.Language = "ko";
+                string ko = YachtScoreRules.GetLogName(category);
+                Localization.Language = "en";
+                string en = YachtScoreRules.GetLogName(category);
+                Assert.That(ko, Is.EqualTo(en), category.ToString());
+                if (english.TryGetValue(category, out string expected))
+                    Assert.That(ko, Is.EqualTo(expected), category.ToString());
+            }
+        }
+        finally
+        {
+            Localization.Language = "ko";
+        }
+    }
+
+    [Test]
+    public void GetDisplayName_FollowsLanguage()
+    {
+        Localization.Unload();
+        try
+        {
+            Localization.Language = "ko";
+            Assert.That(YachtScoreRules.GetDisplayName(YachtPointEnum.THREES), Is.EqualTo("트레이"));
+            Assert.That(YachtScoreRules.GetDisplayName(YachtPointEnum.NUM12), Is.EqualTo("12 칸"));
+            Localization.Language = "en";
+            Assert.That(YachtScoreRules.GetDisplayName(YachtPointEnum.THREES), Is.EqualTo("Threes"));
+            Assert.That(YachtScoreRules.GetDisplayName(YachtPointEnum.NUM12), Is.EqualTo("12s"));
+            Assert.That(YachtScoreRules.GetDisplayName(YachtPointEnum.FOURKIND), Is.EqualTo("4 of a Kind"));
+        }
+        finally
+        {
+            Localization.Unload();
+            Localization.Language = "ko";
+        }
+    }
 
     [Test]
     public void SerializedValuesOfExistingCategoriesAreUnchanged()

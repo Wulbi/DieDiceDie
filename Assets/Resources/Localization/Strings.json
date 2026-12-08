@@ -154,6 +154,71 @@
             "key": "tutorial.complete",
             "ko": "연습으로 9점을 기록했습니다! 이제 Null과 대결해 보세요.",
             "en": "You recorded 9 practice points. Ready to face Null?"
+        },
+        {
+            "key": "category.ones",
+            "ko": "에이스",
+            "en": "Ones"
+        },
+        {
+            "key": "category.twos",
+            "ko": "듀스",
+            "en": "Twos"
+        },
+        {
+            "key": "category.threes",
+            "ko": "트레이",
+            "en": "Threes"
+        },
+        {
+            "key": "category.fours",
+            "ko": "포",
+            "en": "Fours"
+        },
+        {
+            "key": "category.fives",
+            "ko": "파이브",
+            "en": "Fives"
+        },
+        {
+            "key": "category.sixes",
+            "ko": "식스",
+            "en": "Sixes"
+        },
+        {
+            "key": "category.choice",
+            "ko": "초이스",
+            "en": "Choice"
+        },
+        {
+            "key": "category.four_kind",
+            "ko": "포 카드",
+            "en": "4 of a Kind"
+        },
+        {
+            "key": "category.full_house",
+            "ko": "풀 하우스",
+            "en": "Full House"
+        },
+        {
+            "key": "category.small_straight",
+            "ko": "스몰 스트레이트",
+            "en": "Small Straight"
+        },
+        {
+            "key": "category.large_straight",
+            "ko": "라지 스트레이트",
+            "en": "Large Straight"
+        },
+        {
+            "key": "category.yacht",
+            "ko": "요트",
+            "en": "Yacht"
+        },
+        {
+            "key": "category.number",
+            "ko": "{0} 칸",
+            "en": "{0}s"
         }
     ]
 }

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 using GameLogic.Enum;
 
 namespace DieDiceDie
@@ -49,7 +50,8 @@ namespace DieDiceDie
             YachtPointEnum.SIXES,
         };
 
-        public static string GetDisplayName(YachtPointEnum pointType)
+        // Language-independent English name: what play-log CSVs and persisted records store.
+        public static string GetLogName(YachtPointEnum pointType)
         {
             return pointType switch
             {
@@ -65,8 +67,38 @@ namespace DieDiceDie
                 YachtPointEnum.SSTRAIGHT => "Small Straight",
                 YachtPointEnum.LSTRAIGHT => "Large Straight",
                 YachtPointEnum.YACHT => "Yacht",
-                _ => TryGetNumberFace(pointType, out int face) ? $"{face}s" : string.Empty,
+                _ => TryGetNumberFace(pointType, out int face) ? $"{face.ToString(CultureInfo.InvariantCulture)}s" : string.Empty,
             };
+        }
+
+        // Translation key (+ format args) for the on-screen name; pass to LocalizedText.SetKey.
+        public static (string key, object[] args) GetDisplayText(YachtPointEnum pointType)
+        {
+            switch (pointType)
+            {
+                case YachtPointEnum.ONES: return ("category.ones", System.Array.Empty<object>());
+                case YachtPointEnum.TWOS: return ("category.twos", System.Array.Empty<object>());
+                case YachtPointEnum.THREES: return ("category.threes", System.Array.Empty<object>());
+                case YachtPointEnum.FOURS: return ("category.fours", System.Array.Empty<object>());
+                case YachtPointEnum.FIVES: return ("category.fives", System.Array.Empty<object>());
+                case YachtPointEnum.SIXES: return ("category.sixes", System.Array.Empty<object>());
+                case YachtPointEnum.CHOICE: return ("category.choice", System.Array.Empty<object>());
+                case YachtPointEnum.FOURKIND: return ("category.four_kind", System.Array.Empty<object>());
+                case YachtPointEnum.FULLHOUSE: return ("category.full_house", System.Array.Empty<object>());
+                case YachtPointEnum.SSTRAIGHT: return ("category.small_straight", System.Array.Empty<object>());
+                case YachtPointEnum.LSTRAIGHT: return ("category.large_straight", System.Array.Empty<object>());
+                case YachtPointEnum.YACHT: return ("category.yacht", System.Array.Empty<object>());
+            }
+
+            if (TryGetNumberFace(pointType, out int face))
+                return ("category.number", new object[] { face.ToString(CultureInfo.InvariantCulture) });
+            return (null, System.Array.Empty<object>());
+        }
+
+        public static string GetDisplayName(YachtPointEnum pointType)
+        {
+            var (key, args) = GetDisplayText(pointType);
+            return key == null ? string.Empty : Localization.Get(key, args);
         }
 
         public static bool RequiresFullHand(YachtPointEnum pointType)
