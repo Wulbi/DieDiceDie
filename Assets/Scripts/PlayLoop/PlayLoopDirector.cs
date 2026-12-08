@@ -7,19 +7,26 @@ namespace DieDiceDie.PlayLoop
 {
     /// <summary>
     /// Runs the play loop between screens: game start → intro beat → duel → (scorecards held) → after-duel beat →
-    /// shop → after-shop beat → next duel. <see cref="GameManager"/> only announces that a step ended
-    /// (<see cref="GameManager.GameStarted"/>, <see cref="GameManager.RoundCompleted"/>,
-    /// <see cref="GameManager.ShopFinished"/>); <see cref="PlayLoopFlow"/> says what comes next, and this component
-    /// plays the Null dialogue beat (through <see cref="DialogueStage"/>) and starts the next step.
+    /// shop → after-shop beat → next duel; a lost, forfeited or cleared run ends in the run end effect and the
+    /// result screen (<see cref="RunResultPanel"/>), whose "start new run" button starts the next run without a beat.
+    /// <see cref="GameManager"/> only announces that a step ended (<see cref="GameManager.GameStarted"/>,
+    /// <see cref="GameManager.RoundCompleted"/>, <see cref="GameManager.ShopFinished"/>); <see cref="PlayLoopFlow"/>
+    /// says what comes next, and this component plays the Null dialogue beat (through <see cref="DialogueStage"/>)
+    /// or the run end, and starts the next step.
     /// </summary>
     public sealed class PlayLoopDirector : MonoBehaviour
     {
         [SerializeField] DialogueStage stage;
         [Tooltip("Seconds both scorecards stay open after a duel ends (scaled time: the settings pause stops it).")]
         [SerializeField, Min(0)] float resultHoldSeconds = 1.5f;
+        [Tooltip("Seconds the screen darkens at the end of a run before the result screen (scaled time).")]
+        [SerializeField, Min(0)] float runEndFadeSeconds = 1f;
 
         GameManager _game;
+        RunResultPanel _resultPanel;
         int _consecutiveInterrupts;
+        // True from an event until its next step starts. The run end keeps it set while the result screen waits
+        // for "start new run", so events raised meanwhile are ignored; it is cleared right before the new run.
         bool _busy;
 
         void OnEnable()
@@ -49,6 +56,8 @@ namespace DieDiceDie.PlayLoop
             StopAllCoroutines();
             if (stage != null)
                 stage.Exit();
+            if (_resultPanel != null)
+                _resultPanel.Hide();
             _busy = false;
         }
 
@@ -115,20 +124,59 @@ namespace DieDiceDie.PlayLoop
                 }
             }
 
+            if (step.RunEndEffect)
+            {
+                yield return RunEnd(e);
+                // The player pressed "start new run" on the result screen.
+                e = LoopEvent.NewRunChosen;
+                step = PlayLoopFlow.Next(e, _consecutiveInterrupts);
+            }
+
             // Free before moving on: the next step can end at once (an interrupted duel) and raise a new event.
             _busy = false;
             GoTo(e, step);
         }
 
-        void GoTo(LoopEvent e, LoopStep step)
+        /// <summary>
+        /// Run end after a loss, forfeit or cleared run (the scorecards are already closed): the screen darkens,
+        /// the values and Null's line are taken, and the result screen waits for "start new run".
+        /// </summary>
+        IEnumerator RunEnd(LoopEvent e)
         {
-            if (step.RunEndEffect)
+            if (_resultPanel == null)
+                _resultPanel = RunResultPanel.Create();
+            if (_resultPanel == null)
             {
-                // Temporary until the run end effect and result screen exist: straight to a new run.
-                _game.StartNewRun();
-                return;
+                Debug.LogError("[PlayLoopDirector] No UI Canvas for the run result screen; starting a new run.", this);
+                yield break;
             }
 
+            DuelResult result = ResultOf(e);
+            bool cleared = result == DuelResult.Clear;
+            yield return _resultPanel.FadeIn(cleared, runEndFadeSeconds);
+
+            // Taken now, while the game still holds the ended run (StartNewRun resets these values).
+            var context = new DialogueContext(DialogueTransition.RunEnd, result, _game.CurrentDuel, _game.CurrentAttempt,
+                _game.TotalPoint, _game.OpponentTotal, _game.LastDuelForfeit);
+            string id = DialogueSelector.Choose(context, GameMasterDialogue.HasEvent);
+            _game.LogDialogue(new DialogueLogEntry(
+                new LogContext(_game.RunSeed, _game.RollCondition, _game.CurrentDuel, _game.CurrentAttempt, 0),
+                TransitionName(DialogueTransition.RunEnd), DialogueSelector.Candidates(context), id));
+            if (id == null)
+                Debug.LogWarning("[PlayLoopDirector] No dialogue for the run_end result screen; Null's line stays empty.", this);
+            var summary = new RunResultSummary(cleared, _game.CurrentDuel, _game.DuelCount, _game.TotalPoint,
+                _game.OpponentTotal, _game.TotalGamePoint, id);
+
+            bool chosen = false;
+            _resultPanel.Show(summary, () => chosen = true);
+            yield return new WaitUntil(() => chosen);
+            _resultPanel.Hide();
+            // Shift can toggle the (hidden) scorecards while the result screen is open; start the run with them shut.
+            _game.CloseScorecards();
+        }
+
+        void GoTo(LoopEvent e, LoopStep step)
+        {
             switch (step.Next)
             {
                 case LoopDestination.Duel:
@@ -146,7 +194,6 @@ namespace DieDiceDie.PlayLoop
                 case LoopDestination.Rematch:
                     _game.StartRematch();
                     break;
-                case LoopDestination.RunResult:
                 case LoopDestination.NewRunDuel:
                     _game.StartNewRun();
                     break;

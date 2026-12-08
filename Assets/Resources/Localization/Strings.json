@@ -569,6 +569,41 @@
             "key": "dlg.run_end.clear.1",
             "ko": "전부 이겼네. 이번 판은 인정할게. 오늘은 내가 졌어.",
             "en": "I concede. You won every round, so tonight the loss is mine."
+        },
+        {
+            "key": "ui.run_result.title.loss",
+            "ko": "패배",
+            "en": "DEFEAT"
+        },
+        {
+            "key": "ui.run_result.title.clear",
+            "ko": "승리",
+            "en": "VICTORY"
+        },
+        {
+            "key": "ui.run_result.reached",
+            "ko": "도달한 판  {0} / {1}",
+            "en": "Duel reached  {0} / {1}"
+        },
+        {
+            "key": "ui.run_result.this_duel",
+            "ko": "이번 판  내 점수 {0} · Null {1}",
+            "en": "This duel  You {0} · Null {1}"
+        },
+        {
+            "key": "ui.run_result.total",
+            "ko": "총 점수  {0}",
+            "en": "Total score  {0}"
+        },
+        {
+            "key": "ui.run_result.null_says",
+            "ko": "Null: \"{0}\"",
+            "en": "Null: \"{0}\""
+        },
+        {
+            "key": "ui.run_result.new_run",
+            "ko": "새 런 시작",
+            "en": "Start new run"
         }
     ]
 }
