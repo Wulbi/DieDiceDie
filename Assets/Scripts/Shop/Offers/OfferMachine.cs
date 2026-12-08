@@ -86,6 +86,9 @@ namespace DieDiceDie.Shop.Offers
             Pity = 0;
         }
 
+        /// <summary>Starts the pity counter at a given value (Monte Carlo curves). Clamped to 0 or more.</summary>
+        internal void SetPity(int pity) => Pity = Math.Max(0, pity);
+
         CategoryAffinity Affinity(T item) => _affinity(item) ?? CategoryAffinity.None;
     }
 }

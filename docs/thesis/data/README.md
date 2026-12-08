@@ -16,6 +16,16 @@
 - none, strategy, reject 행은 Pity 모듈이 꺼져 있어 `start_pity` 값과 관계없이 동일하다.
 - 재생성: `StickerHitCurveTests.RegenerateThesisCsv`(Explicit)를 Unity Test Runner에서 실행한다.
 
+## shop_hit_curves.csv
+
+열: `machine,scenario,condition,start_pity,k,hit_rate,mean_credits`
+
+- 기계 3종과 시나리오(전략): `gacha`/`same_value`(D4를 한 번 고름), `special_pencil`/`straights`(SSTRAIGHT를 칸에 씀), `printer`/`fourkind_yacht`(FOURKIND·YACHT를 칸에 씀).
+- 가상 플레이어는 한 번의 방문 안에서 top 항목(가장 강한 전략 카테고리에 닿는 항목)이 나올 때까지 고르지 않고 계속 이용한다. 크레딧 무제한, 무료 이용 0회, 할인 0, 가격은 방문 안의 가격 사다리대로 오른다. `start_pity`는 이전 방문에서 쌓인 Pity를 대신한다.
+- `hit_rate`: 첫 적중이 k번째 이용 이내인 시행의 누적 비율. `mean_credits`: 1..min(k, 적중 이용)번째 이용에 쓴 크레딧의 시행 평균(적중한 시행은 그 뒤로 내지 않는다).
+- 게임과 같은 `OfferMachine`·`ShopOfferDrawer`·`ShopVisitLedger` 코드로 계산한다. 시행 20000회, 시드 12345, 시행마다 (시드, 시행 번호)에서 파생한 난수열(조건과 무관).
+- 재생성: `ShopHitCurvesTests.RegenerateThesisCsv`(Explicit).
+
 ## stickers.csv
 
 런마다 `Application.persistentDataPath/PlayLogs/<run>/`에 기록된다.
