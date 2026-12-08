@@ -15,6 +15,24 @@ namespace DieDiceDie.Tests
             Assert.AreEqual(0.0, PlayerSafety.SafeScale(basew, boosted, u, 4));
         }
 
+        [Test] public void Safety_OnlySignedExpectationFails()
+        {
+            // c gains on 5 and 6 but loses 3 on face 1; c′ loves face 1. Boosting 1, 5, 6 raises c's success
+            // probability (.333 → .358) and Σ P·max(0,g) (.500 → .547), yet Σ P·g drops 0 → −0.125/6.625.
+            var c = new double[] { -3, 0, 0, 0, 1, 2 };
+            var cPrime = new double[] { 1, 0, 0, 0, 0, 0 };
+            var basew = new double[] { 1, 1, 1, 1, 1, 1 };
+            var boosted = new[] { 1.25, 1, 1, 1, 1.125, 1.25 };
+
+            // Checks (a) and (b) alone, which see only the positive part, pass ...
+            var positiveOnly = new List<double[]> { FaceUsefulness.PositivePart(c), FaceUsefulness.PositivePart(cPrime) };
+            Assert.IsTrue(PlayerSafety.IsSafe(basew, boosted, positiveOnly));
+            // ... but the signed gains expose the expected-score loss, at every scale.
+            var signed = new List<double[]> { c, cPrime };
+            Assert.IsFalse(PlayerSafety.IsSafe(basew, boosted, signed));
+            Assert.AreEqual(0.0, PlayerSafety.SafeScale(basew, boosted, signed, 4));
+        }
+
         // Extra edges: a boost that only raises useful faces is kept whole; unchanged weights are safe.
 
         [Test] public void SafeScale_HelpfulBoost_KeepsFullScale()

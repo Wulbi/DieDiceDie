@@ -4,52 +4,62 @@ using System.Collections.Generic;
 namespace DieDiceDie.Rolls.Adjust
 {
     /// <summary>
-    /// "Never worse for the player" (spec §5.3.4): a player-side adjustment may not lower any candidate
-    /// category's success probability (P of faces with u &gt; 0) or expected gain (Σ P·u).
+    /// "Never worse for the player" (spec §2, §5.3.4): a player-side adjustment may not lower any candidate
+    /// category's success probability or expected score. Each candidate is given as its signed gains g per
+    /// face index (<see cref="FaceUsefulness.Gains"/>), so the checks see faces that hurt it, not only
+    /// faces that help it.
     /// </summary>
     public static class PlayerSafety
     {
         const double Tolerance = 1e-12;
 
         /// <summary>
-        /// True when, for every candidate, both measures under <paramref name="after"/> are at least those
-        /// under <paramref name="before"/> (within 1e-12). Weights need not be normalized.
+        /// True when, for every candidate, each of these under <paramref name="after"/> is at least its value
+        /// under <paramref name="before"/> (within 1e-12): (a) P(faces with g &gt; 0) — success probability,
+        /// (b) Σ P·max(0, g) — expected usefulness, (c) Σ P·g — the change in the candidate's expected score.
+        /// Weights need not be normalized.
         /// </summary>
-        public static bool IsSafe(double[] before, double[] after, IReadOnlyList<double[]> usefulnessByCandidate)
+        public static bool IsSafe(double[] before, double[] after, IReadOnlyList<double[]> gainsByCandidate)
         {
             if (before == null)
                 throw new ArgumentNullException(nameof(before));
             if (after == null)
                 throw new ArgumentNullException(nameof(after));
-            if (usefulnessByCandidate == null)
-                throw new ArgumentNullException(nameof(usefulnessByCandidate));
+            if (gainsByCandidate == null)
+                throw new ArgumentNullException(nameof(gainsByCandidate));
             if (before.Length != after.Length)
                 throw new ArgumentException("Need one weight per face in both vectors.", nameof(after));
 
             double beforeSum = Sum(before);
             double afterSum = Sum(after);
 
-            foreach (double[] u in usefulnessByCandidate)
+            foreach (double[] g in gainsByCandidate)
             {
-                if (u.Length != before.Length)
-                    throw new ArgumentException("Need one usefulness per face.", nameof(usefulnessByCandidate));
+                if (g.Length != before.Length)
+                    throw new ArgumentException("Need one gain per face.", nameof(gainsByCandidate));
 
-                double successBefore = 0, successAfter = 0, gainBefore = 0, gainAfter = 0;
-                for (int f = 0; f < u.Length; f++)
+                double successBefore = 0, successAfter = 0;
+                double usefulBefore = 0, usefulAfter = 0;
+                double expectedBefore = 0, expectedAfter = 0;
+                for (int f = 0; f < g.Length; f++)
                 {
                     double pBefore = before[f] / beforeSum;
                     double pAfter = after[f] / afterSum;
-                    if (u[f] > 0)
+                    if (g[f] > 0)
                     {
                         successBefore += pBefore;
                         successAfter += pAfter;
+                        usefulBefore += pBefore * g[f];
+                        usefulAfter += pAfter * g[f];
                     }
 
-                    gainBefore += pBefore * u[f];
-                    gainAfter += pAfter * u[f];
+                    expectedBefore += pBefore * g[f];
+                    expectedAfter += pAfter * g[f];
                 }
 
-                if (successAfter < successBefore - Tolerance || gainAfter < gainBefore - Tolerance)
+                if (successAfter < successBefore - Tolerance
+                    || usefulAfter < usefulBefore - Tolerance
+                    || expectedAfter < expectedBefore - Tolerance)
                     return false;
             }
 
@@ -58,9 +68,9 @@ namespace DieDiceDie.Rolls.Adjust
 
         /// <summary>
         /// The first of 1, 1/2, 1/4 … (<paramref name="halvings"/> halvings) for which
-        /// base + scale·(boosted − base) is safe against base; 0 if none is.
+        /// base + scale·(boosted − base) passes <see cref="IsSafe"/> against base; 0 if none does.
         /// </summary>
-        public static double SafeScale(double[] baseWeights, double[] boosted, IReadOnlyList<double[]> u, int halvings)
+        public static double SafeScale(double[] baseWeights, double[] boosted, IReadOnlyList<double[]> gainsByCandidate, int halvings)
         {
             if (baseWeights == null)
                 throw new ArgumentNullException(nameof(baseWeights));
@@ -75,7 +85,7 @@ namespace DieDiceDie.Rolls.Adjust
             {
                 for (int f = 0; f < mixed.Length; f++)
                     mixed[f] = baseWeights[f] + scale * (boosted[f] - baseWeights[f]);
-                if (IsSafe(baseWeights, mixed, u))
+                if (IsSafe(baseWeights, mixed, gainsByCandidate))
                     return scale;
             }
 

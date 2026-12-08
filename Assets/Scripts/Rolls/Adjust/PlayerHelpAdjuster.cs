@@ -39,13 +39,14 @@ namespace DieDiceDie.Rolls.Adjust
             if (candidates.Count == 0)
                 return false;
 
-            // One usefulness vector per candidate, reused by the safety check.
-            var usefulness = new List<double[]>(candidates.Count);
+            // Signed gains once per candidate: their positive part drives the boost, the whole goes to the safety check.
+            var gains = new List<double[]>(candidates.Count);
             var v = new double[weights.Length];
             foreach (YachtPointEnum c in candidates)
             {
-                double[] u = FaceUsefulness.For(request, dieIndex, resolvedSoFar, c);
-                usefulness.Add(u);
+                double[] g = FaceUsefulness.Gains(request, dieIndex, resolvedSoFar, c);
+                gains.Add(g);
+                double[] u = FaceUsefulness.PositivePart(g);
 
                 double max = 0;
                 foreach (double x in u)
@@ -69,7 +70,7 @@ namespace DieDiceDie.Rolls.Adjust
             if (!any)
                 return false;
 
-            double scale = PlayerSafety.SafeScale(weights, boosted, usefulness, _tuning.safetyHalvings);
+            double scale = PlayerSafety.SafeScale(weights, boosted, gains, _tuning.safetyHalvings);
             if (scale <= 0)
                 return false;
 

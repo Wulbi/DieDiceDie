@@ -106,7 +106,8 @@ namespace DieDiceDie.Tests
             CollectionAssert.AreEqual(Uniform(6), w);
         }
 
-        // Extra edges: no intent means no help; the spec's 3·4 example (Threes + small straight) never hurts.
+        // Extra edges: no intent means no help; multi-candidate cases are checked against expected scores
+        // computed straight from the engine (not via PlayerSafety).
 
         [Test] public void Help_NoIntent_NoChange()
         {
@@ -116,12 +117,56 @@ namespace DieDiceDie.Tests
             CollectionAssert.AreEqual(Uniform(6), w);
         }
 
-        [Test] public void Help_ThreeFourHeld_NeverHurtsEitherCandidate()
+        [Test] public void Help_TwoThreeHeld_BoostsWithoutLoweringAnyCandidate()
         {
-            var open = new[] { YachtPointEnum.THREES, YachtPointEnum.SSTRAIGHT };
-            var request = Request(new[] { 3, 4 }, open, -30, rerollsRemaining: 2);
-            double[] w = Run(request, out _);
-            Assert.IsTrue(PlayerSafety.IsSafe(Uniform(6), w, UsefulnessList(request, 0, new int[0])));
+            // held 2,3 with Full House and both straights open: 3, 4 and 5 are each some candidate's best face
+            // (×1.25), 6 helps none (×1). The boost passes every check, so it applies in full.
+            var open = new[] { YachtPointEnum.SSTRAIGHT, YachtPointEnum.LSTRAIGHT, YachtPointEnum.FULLHOUSE };
+            var request = Request(new[] { 2, 3 }, open, -30, rerollsRemaining: 2);
+            double[] w = Run(request, out bool changed);
+
+            Assert.IsTrue(changed);
+            for (int f = 2; f <= 4; f++)
+                Assert.AreEqual(1.25, w[f], 1e-12, $"face {f + 1}");
+            Assert.AreEqual(1.0, w[5], 1e-12, "face 6");
+
+            foreach (YachtPointEnum c in open)
+            {
+                double[] given = Conditionals(request, 0, new int[0], c);
+                Assert.GreaterOrEqual(Weighted(given, w), Weighted(given, Uniform(6)) - 1e-9, c.ToString());
+            }
+        }
+
+        [Test] public void Help_BoostWouldLowerFullHouseExpectation_NoChange()
+        {
+            // held 1, Full House and large straight open, the first rolling die already showed 3. Full help
+            // would raise both candidates' success probability and expected usefulness, yet lower Full
+            // House's expected score (its faces 2, 4, 5, 6 lose). No smaller scale fixes that, so: no-op.
+            var open = new[] { YachtPointEnum.FULLHOUSE, YachtPointEnum.LSTRAIGHT };
+            var request = Request(new[] { 1 }, open, -30, rerollsRemaining: 2);
+            int[] soFar = { 3 };
+
+            double[] w = Run(request, out bool changed, 1, soFar);
+            Assert.IsFalse(changed);
+            CollectionAssert.AreEqual(Uniform(6), w);
+
+            // The boost the adjuster declined, rebuilt from the spec formula, does hurt Full House.
+            var v = new double[6];
+            var positive = new List<double[]>();
+            foreach (YachtPointEnum c in open)
+            {
+                double[] u = FaceUsefulness.For(request, 1, soFar, c);
+                positive.Add(u);
+                double max = 0;
+                foreach (double x in u) max = Math.Max(max, x);
+                for (int f = 0; f < 6; f++) v[f] = Math.Max(v[f], u[f] / max);
+            }
+
+            var boosted = new double[6];
+            for (int f = 0; f < 6; f++) boosted[f] = 1 + 0.25 * v[f];
+            Assert.IsTrue(PlayerSafety.IsSafe(Uniform(6), boosted, positive), "positive-part checks alone pass");
+            double[] fullHouse = Conditionals(request, 1, soFar, YachtPointEnum.FULLHOUSE);
+            Assert.Less(Weighted(fullHouse, boosted), Weighted(fullHouse, Uniform(6)) - 1e-6);
         }
 
         [Test] public void Help_ResultAlwaysSafe()
@@ -161,8 +206,17 @@ namespace DieDiceDie.Tests
                     int[] soFar = resolved.ToArray();
                     if (adjuster.Adjust(request, d, soFar, weights))
                         changedCount++;
-                    Assert.IsTrue(PlayerSafety.IsSafe(Uniform(6), weights, UsefulnessList(request, d, soFar)),
-                        $"seed {seed} die {d}: held [{string.Join(",", held)}] open [{string.Join(",", open)}]");
+                    string where = $"seed {seed} die {d}: held [{string.Join(",", held)}] open [{string.Join(",", open)}]";
+                    Assert.IsTrue(PlayerSafety.IsSafe(Uniform(6), weights, GainsList(request, d, soFar)), where);
+
+                    // Independent check (c) for one candidate: its expected score straight from the engine.
+                    List<YachtPointEnum> candidates = IntentReader.Candidates(held, open);
+                    if (candidates.Count > 0)
+                    {
+                        double[] given = Conditionals(request, d, soFar, candidates[0]);
+                        Assert.GreaterOrEqual(Weighted(given, weights), Weighted(given, Uniform(6)) - 1e-9, where);
+                    }
+
                     resolved.Add(rng.Next(1, 7));
                 }
             }
@@ -170,12 +224,55 @@ namespace DieDiceDie.Tests
             Assert.Greater(changedCount, 0, "the random cases should exercise the boost");
         }
 
-        static List<double[]> UsefulnessList(RollRequest request, int dieIndex, int[] resolvedSoFar)
+        static List<double[]> GainsList(RollRequest request, int dieIndex, int[] resolvedSoFar)
         {
             var list = new List<double[]>();
             foreach (YachtPointEnum c in IntentReader.Candidates(request.FixedValues, request.Intent.OpenCategories))
-                list.Add(FaceUsefulness.For(request, dieIndex, resolvedSoFar, c));
+                list.Add(FaceUsefulness.Gains(request, dieIndex, resolvedSoFar, c));
             return list;
+        }
+
+        /// <summary>E[c | rolling die dieIndex shows face f] per face index, straight from the engine.</summary>
+        static double[] Conditionals(RollRequest request, int dieIndex, int[] resolvedSoFar, YachtPointEnum c)
+        {
+            IReadOnlyList<int> held = request.FixedValues;
+            IReadOnlyList<int[]> rolling = request.RollingFaceValues;
+            var faces = new List<int[]>();
+            var known = new List<int?>();
+            foreach (int h in held)
+            {
+                faces.Add(new[] { h });
+                known.Add(h);
+            }
+
+            for (int d = 0; d < rolling.Count; d++)
+            {
+                faces.Add(rolling[d]);
+                known.Add(d < resolvedSoFar.Length ? resolvedSoFar[d] : (int?)null);
+            }
+
+            int self = held.Count + dieIndex;
+            int rerollsLeft = Math.Max(0, request.State.RerollsRemaining - 1);
+            var given = new double[rolling[dieIndex].Length];
+            for (int f = 0; f < given.Length; f++)
+            {
+                known[self] = rolling[dieIndex][f];
+                given[f] = request.Intent.Engine.CategoryExpectation(c, faces, known, rerollsLeft);
+            }
+
+            return given;
+        }
+
+        static double Weighted(double[] given, double[] w)
+        {
+            double sum = 0, acc = 0;
+            for (int f = 0; f < w.Length; f++)
+            {
+                sum += w[f];
+                acc += w[f] * given[f];
+            }
+
+            return acc / sum;
         }
     }
 }

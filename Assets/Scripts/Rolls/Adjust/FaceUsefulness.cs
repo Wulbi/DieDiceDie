@@ -6,7 +6,7 @@ namespace DieDiceDie.Rolls.Adjust
 {
     /// <summary>
     /// How much each face of a rolling die helps one category (spec §5.3.4):
-    /// u_f = max(0, E[c | this die shows face f] − E[c | this die random]).
+    /// signed gain g_f = E[c | this die shows face f] − E[c | this die random], usefulness u_f = max(0, g_f).
     /// </summary>
     public static class FaceUsefulness
     {
@@ -14,12 +14,32 @@ namespace DieDiceDie.Rolls.Adjust
         const double Tolerance = 1e-9;
 
         /// <summary>
-        /// One u ≥ 0 per face index of rolling die <paramref name="dieIndex"/>; faces with equal values get
-        /// equal u. Known while computing: the held dice (<see cref="RollRequest.FixedValues"/>, never
-        /// rerolled later) and the earlier rolling dice of this roll (<paramref name="resolvedSoFar"/>).
-        /// The later rolling dice are random; afterwards RerollsRemaining − 1 rerolls aim only at the category.
+        /// One u ≥ 0 per face index of rolling die <paramref name="dieIndex"/>: the positive part of
+        /// <see cref="Gains"/>. Faces with equal values get equal u.
         /// </summary>
-        public static double[] For(RollRequest request, int dieIndex, IReadOnlyList<int> resolvedSoFar, YachtPointEnum category)
+        public static double[] For(RollRequest request, int dieIndex, IReadOnlyList<int> resolvedSoFar, YachtPointEnum category) =>
+            PositivePart(Gains(request, dieIndex, resolvedSoFar, category));
+
+        /// <summary>u_f = max(0, g_f) for each signed gain.</summary>
+        public static double[] PositivePart(double[] gains)
+        {
+            if (gains == null)
+                throw new ArgumentNullException(nameof(gains));
+            var usefulness = new double[gains.Length];
+            for (int f = 0; f < gains.Length; f++)
+                usefulness[f] = Math.Max(0.0, gains[f]);
+            return usefulness;
+        }
+
+        /// <summary>
+        /// One signed gain g per face index of rolling die <paramref name="dieIndex"/>; faces with equal
+        /// values get equal g, and gains within rounding of 0 are exactly 0. Under face probabilities P,
+        /// Σ P·g is how far the category's expected score sits above its value with this die uniform.
+        /// Known while computing: the held dice (<see cref="RollRequest.FixedValues"/>, never rerolled
+        /// later) and the earlier rolling dice of this roll (<paramref name="resolvedSoFar"/>). The later
+        /// rolling dice are random; afterwards RerollsRemaining − 1 rerolls aim only at the category.
+        /// </summary>
+        public static double[] Gains(RollRequest request, int dieIndex, IReadOnlyList<int> resolvedSoFar, YachtPointEnum category)
         {
             if (request == null)
                 throw new ArgumentNullException(nameof(request));
@@ -80,14 +100,15 @@ namespace DieDiceDie.Rolls.Adjust
                 random += e;
             random /= given.Length;
 
-            var usefulness = new double[given.Length];
+            double noise = Tolerance * Math.Max(1.0, Math.Abs(random));
+            var gains = new double[given.Length];
             for (int f = 0; f < given.Length; f++)
             {
                 double gain = given[f] - random;
-                usefulness[f] = gain > Tolerance * Math.Max(1.0, Math.Abs(random)) ? gain : 0.0;
+                gains[f] = Math.Abs(gain) > noise ? gain : 0.0;
             }
 
-            return usefulness;
+            return gains;
         }
     }
 }

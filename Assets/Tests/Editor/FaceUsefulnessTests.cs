@@ -103,6 +103,25 @@ namespace DieDiceDie.Tests
                 Assert.AreEqual(0.0, u[f], 1e-9);
         }
 
+        [Test] public void Gains_SignedAndForIsTheirPositivePart()
+        {
+            // held 5,5,5 FOURKIND: only a 5 is above average, so every other face has a negative gain;
+            // the gains average to 0 over the faces (they are measured from the face-average).
+            var request = Request(new[] { 5, 5, 5 }, YachtPointEnum.FOURKIND);
+            double[] g = FaceUsefulness.Gains(request, 0, new int[0], YachtPointEnum.FOURKIND);
+            double sum = 0;
+            for (int f = 0; f < g.Length; f++)
+            {
+                sum += g[f];
+                if (f != 4) Assert.Less(g[f], 0.0, $"face {f + 1}");
+            }
+
+            Assert.Greater(g[4], 0.0);
+            Assert.AreEqual(0.0, sum, 1e-9);
+            CollectionAssert.AreEqual(FaceUsefulness.PositivePart(g),
+                FaceUsefulness.For(request, 0, new int[0], YachtPointEnum.FOURKIND));
+        }
+
         [Test] public void MissingIntent_Throws()
         {
             var request = new RollRequest(RollActor.Player, new[] { D6 }, new[] { 6 }, new RollState(1, 1, 1, 0, 0));
