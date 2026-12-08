@@ -71,7 +71,7 @@ namespace DieDiceDie.Decision
                 for (int i = 0; i < options.Count; i++)
                 {
                     KeepOption o = options[i];
-                    if (best - o.Expected > input.Tolerance + 1e-12)
+                    if (best - o.Expected > Math.Max(0, input.Tolerance) + 1e-12)
                         continue;
                     if (chosen < 0 || o.KeptCount > options[chosen].KeptCount
                         || (o.KeptCount == options[chosen].KeptCount && o.Expected > options[chosen].Expected))

@@ -34,7 +34,9 @@ namespace DieDiceDie.Decision
             int gap = Math.Abs(playerMinusNull);
             if (gap <= t.deadZone)
                 return new DdaReading(0, 0);
-            double s = Math.Min(1.0, (double)(gap - t.deadZone) / (t.fullAt - t.deadZone));
+            double s = t.fullAt <= t.deadZone
+                ? 1.0
+                : Math.Min(1.0, (double)(gap - t.deadZone) / (t.fullAt - t.deadZone));
             return new DdaReading(s, playerMinusNull < 0 ? -1 : 1);
         }
     }

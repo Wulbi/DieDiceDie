@@ -40,16 +40,40 @@ namespace DieDiceDie.Tests
             }
         }
 
-        [Test] public void Plan_EveryChoiceWithinTolerance()
+        [Test] public void Plan_HugeTolerance_StopsImmediately()
         {
             for (int seed = 0; seed < 50; seed++)
             {
+                var rolls = new List<RollResolution>();
+                var r = Run(seed, 1000, rolls);
+                Assert.AreEqual(0, r.RerollsUsed, $"seed {seed}");
+                Assert.AreEqual(1, rolls.Count, $"seed {seed}");
+            }
+        }
+
+        [Test] public void Plan_NegativeTolerance_ActsAsZero()
+        {
+            for (int seed = 0; seed < 10; seed++)
+            {
+                var r = Run(seed, -5, new List<RollResolution>());
+                Assert.AreEqual(0, r.SubOptimalDecisions, $"seed {seed}");
+            }
+        }
+
+        [Test] public void Plan_EveryChoiceWithinTolerance()
+        {
+            int slackUsed = 0;
+            for (int seed = 0; seed < 50; seed++)
+            {
                 var r = Run(seed, 2, new List<RollResolution>());
+                slackUsed += r.SubOptimalDecisions;
                 Assert.LessOrEqual(r.EvLoss, r.Decisions * 2 + 1e-9, $"seed {seed}");
                 Assert.AreEqual(r.Decisions, r.DecisionLosses.Count);
                 foreach (double loss in r.DecisionLosses)
                     Assert.LessOrEqual(loss, 2 + 1e-9, $"seed {seed}");
             }
+
+            Assert.Greater(slackUsed, 0, "tolerance 2 never produced a sub-optimal choice");
         }
 
         [Test] public void Plan_LogsOneRollPerLogicalRoll()
@@ -59,6 +83,8 @@ namespace DieDiceDie.Tests
                 var rolls = new List<RollResolution>();
                 var r = Run(seed, 2, rolls);
                 Assert.AreEqual(1 + r.RerollsUsed, rolls.Count, $"seed {seed}");
+                for (int k = 1; k <= rolls.Count; k++)
+                    Assert.AreEqual(3 - k + 1, rolls[k - 1].Request.State.RerollsRemaining, $"seed {seed} roll {k}");
             }
         }
 
