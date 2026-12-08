@@ -132,7 +132,8 @@ namespace DieDiceDie.Sim
             }
         }
 
-        static void VisitShop(IShopPolicy policy, SimShop shop, PlayerLoadout loadout, RunGrowthState growth,
+        /// <summary>One shop visit: open, let the policy shop, spend what it spent, close, record credits left and W.</summary>
+        internal static void VisitShop(IShopPolicy policy, SimShop shop, PlayerLoadout loadout, RunGrowthState growth,
             Random policyRandom, RunRecord record)
         {
             shop.BeginVisit(loadout);

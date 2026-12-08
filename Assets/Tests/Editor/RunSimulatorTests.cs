@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
 using DieDiceDie.Decision;
 using DieDiceDie.Growth;
@@ -14,7 +13,7 @@ namespace DieDiceDie.Tests
 {
     public class RunSimulatorTests
     {
-        static RunSetup Setup(int seed, IShopPolicy policy, string condition = "none")
+        static RunSetup Setup(int seed, IShopPolicy policy, string condition = "none", SimBand[] bands = null)
         {
             var dda = new DdaTuning();
             return new RunSetup
@@ -24,11 +23,33 @@ namespace DieDiceDie.Tests
                 Dda = dda,
                 Strategy = new StrategyTuning(),
                 Pricing = new ShopPricing(),
-                Bands = SimBands.Default(),
+                Bands = bands ?? SimBands.Default(),
                 Bot = new EvBot(),
                 Policy = policy,
                 Seed = seed,
             };
+        }
+
+        /// <summary>
+        /// Every default band twice under different names, equal weights: two eligible bands per duel number, so a
+        /// band re-picked on a tie would differ about half the time.
+        /// </summary>
+        static SimBand[] TwinBands()
+        {
+            var twins = new List<SimBand>();
+            foreach (SimBand b in SimBands.Default())
+            {
+                foreach (string suffix in new[] { "A", "B" })
+                {
+                    twins.Add(new SimBand
+                    {
+                        Name = b.Name + suffix, MinDuel = b.MinDuel, MaxDuel = b.MaxDuel, SelectionWeight = 50,
+                        Rerolls = b.Rerolls, Epsilon = b.Epsilon, Dice = b.Dice, Categories = b.Categories,
+                    });
+                }
+            }
+
+            return twins.ToArray();
         }
 
         /// <summary>Numbers of the won duels that open a shop (every win except the run-clearing one).</summary>
@@ -130,28 +151,39 @@ namespace DieDiceDie.Tests
             Assert.That(visits, Is.GreaterThan(0), "some run should reach the shop");
         }
 
-        // 300 runs as the brief asks; runs whose loadout grows to 7 mixed dice (D8..D20) cost seconds each in the EV engine.
-        [Test, Timeout(1800000)] public void Shop_CreditsNeverNegative()
+        [Test] public void Shop_CreditsNeverNegative()
         {
-            int paidUses = 0, visits = 0;
-            var watch = Stopwatch.StartNew();
+            // 300 seeded runs of the follow policy straight against the shop (no duels): 4 visits each, with income
+            // between visits drawn from 40..300, through the same visit path RunSimulator uses.
+            int paidUses = 0;
             for (int seed = 0; seed < 300; seed++)
             {
-                RunRecord r = RunSimulator.Run(Setup(seed, new StrategyFollowPolicy()));
-                Assert.AreEqual(ShopDuels(r).Count, r.CreditsLeftPerVisit.Count, $"seed {seed}");
-                foreach (int credits in r.CreditsLeftPerVisit)
-                    Assert.That(credits, Is.GreaterThanOrEqualTo(0), $"seed {seed}");
-                foreach (ShopEvent e in r.ShopEvents)
+                var random = new Random(seed);
+                var shop = new SimShop(new OfferTuning(), new StrategyTuning(), new ShopPricing(), new Random(random.Next()));
+                var policyRandom = new Random(random.Next());
+                PlayerLoadout loadout = PlayerLoadout.Start();
+                var growth = new RunGrowthState();
+                var record = new RunRecord { ShopEvents = shop.Events };
+
+                for (int visit = 1; visit < RunProgress.DefaultDuelCount; visit++)
+                {
+                    growth.AwardCredits(random.Next(40, 301));
+                    RunSimulator.VisitShop(new StrategyFollowPolicy(), shop, loadout, growth, policyRandom, record);
+
+                    Assert.AreEqual(visit, record.CreditsLeftPerVisit.Count, $"seed {seed}");
+                    Assert.That(growth.Credits, Is.GreaterThanOrEqualTo(0), $"seed {seed} visit {visit}");
+                    Assert.AreEqual(growth.Credits, record.CreditsLeftPerVisit[visit - 1], $"seed {seed} visit {visit}");
+                }
+
+                foreach (ShopEvent e in record.ShopEvents)
                 {
                     Assert.That(e.Cost, Is.GreaterThanOrEqualTo(0), $"seed {seed}");
+                    Assert.That(e.Visit, Is.InRange(1, RunProgress.DefaultDuelCount - 1), $"seed {seed}");
                     if (e.Cost > 0)
                         paidUses++;
                 }
-
-                visits += r.CreditsLeftPerVisit.Count;
             }
 
-            TestContext.WriteLine($"300 StrategyFollow runs: {visits} visits, {paidUses} paid uses ({watch.ElapsedMilliseconds} ms)");
             Assert.That(paidUses, Is.GreaterThan(0), "the follow policy should spend credits");
         }
 
@@ -183,10 +215,13 @@ namespace DieDiceDie.Tests
 
         [Test] public void LossEndsRun_TieRematchesSameBand()
         {
+            // Twin bands: a band re-picked on a tie would change about half the time, so 10 ties all keeping their
+            // band rule that out (a re-picking implementation passes with probability ~1/1024).
+            const int wantedTies = 10;
             int ties = 0, losses = 0;
-            for (int seed = 0; seed < 400 && (seed < 30 || ties == 0); seed++)
+            for (int seed = 0; seed < 1000 && (seed < 30 || ties < wantedTies); seed++)
             {
-                RunRecord r = RunSimulator.Run(Setup(seed, new NoShopPolicy()));
+                RunRecord r = RunSimulator.Run(Setup(seed, new NoShopPolicy(), bands: TwinBands()));
                 DuelRecord last = r.Duels[r.Duels.Count - 1];
                 Assert.AreEqual(last.Duel, r.ReachedDuel, $"seed {seed}");
 
@@ -221,17 +256,24 @@ namespace DieDiceDie.Tests
                 }
             }
 
-            Assert.That(ties, Is.GreaterThan(0), "some run should tie");
+            TestContext.WriteLine($"{ties} ties, {losses} losses");
+            Assert.That(ties, Is.GreaterThanOrEqualTo(wantedTies), "enough runs should tie");
             Assert.That(losses, Is.GreaterThan(0), "some run should be lost");
         }
 
         [Test] public void Flow_FollowsPlayLoopFlow()
         {
-            int visits = 0;
+            int visits = 0, ties = 0;
             for (int seed = 0; seed < 20; seed++)
             {
-                RunRecord r = RunSimulator.Run(Setup(seed, new StrategyFollowPolicy()));
+                RunRecord r = RunSimulator.Run(Setup(seed, new StrategyFollowPolicy(), bands: TwinBands()));
                 Assert.AreEqual(1, r.Duels[0].Duel, $"seed {seed}");
+
+                // Integration coverage of the credit rules: the shop never overspends.
+                foreach (int credits in r.CreditsLeftPerVisit)
+                    Assert.That(credits, Is.GreaterThanOrEqualTo(0), $"seed {seed}");
+                foreach (ShopEvent e in r.ShopEvents)
+                    Assert.That(e.Cost, Is.GreaterThanOrEqualTo(0), $"seed {seed}");
                 Assert.AreEqual(1, r.Duels[0].Attempt, $"seed {seed}");
 
                 // A visit only after a won duel that does not clear the run; its number is that duel's.
@@ -244,11 +286,12 @@ namespace DieDiceDie.Tests
                 for (int i = 1; i < r.ShopEvents.Count; i++)
                     Assert.That(r.ShopEvents[i].Visit, Is.GreaterThanOrEqualTo(r.ShopEvents[i - 1].Visit), $"seed {seed}");
 
-                // After a tie: same duel number, same band.
+                // After a tie: same duel number, same band (twin bands, so a re-pick would show).
                 for (int i = 0; i + 1 < r.Duels.Count; i++)
                 {
                     if (r.Duels[i].Outcome != 0)
                         continue;
+                    ties++;
                     Assert.AreEqual(r.Duels[i].Duel, r.Duels[i + 1].Duel, $"seed {seed}");
                     Assert.AreEqual(r.Duels[i].Band, r.Duels[i + 1].Band, $"seed {seed}");
                 }
@@ -257,6 +300,7 @@ namespace DieDiceDie.Tests
             }
 
             Assert.That(visits, Is.GreaterThan(0), "some run should reach the shop");
+            TestContext.WriteLine($"20 StrategyFollow runs: {visits} visits, {ties} ties");
         }
     }
 }
