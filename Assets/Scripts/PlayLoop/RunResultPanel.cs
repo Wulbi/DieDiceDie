@@ -22,6 +22,8 @@ namespace DieDiceDie.PlayLoop
         const float DimAlpha = 0.75f;
         static readonly Color LossTint = new Color(0.32f, 0.015f, 0.03f);
         static readonly Color ClearTint = new Color(0.42f, 0.29f, 0.05f);
+        // CasinoTheme.Gold is too light on the cream paper card (Contract style); this darker gold reads on it.
+        static readonly Color PaperGold = new Color(0.48f, 0.31f, 0.06f);
 
         RectTransform _view;
         Image _dim;
@@ -131,7 +133,8 @@ namespace DieDiceDie.PlayLoop
         void Redraw()
         {
             _title.text = RunResultText.Title(_summary);
-            _title.color = _summary.Cleared ? CasinoTheme.Gold : CasinoTheme.Crimson;
+            _title.color = !_summary.Cleared ? CasinoTheme.Crimson
+                : CasinoTheme.Current == CasinoStyle.Contract ? PaperGold : CasinoTheme.Gold;
             _reached.text = RunResultText.Reached(_summary);
             _thisDuel.text = RunResultText.ThisDuel(_summary);
             _total.text = RunResultText.Total(_summary);
