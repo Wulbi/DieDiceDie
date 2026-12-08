@@ -136,7 +136,7 @@ public class GameManager : MonoBehaviour
     public bool RunCleared => _run.IsCleared;
     public bool TutorialActive => _tutorial.Active;
     public bool TutorialComplete => _tutorial.Complete;
-    public string TutorialInstruction => _tutorial.GetInstruction(GameMasterDialogue.Language);
+    public string TutorialInstruction => _tutorial.Instruction;
     public bool CanStartTutorial => !_tutorialFinished && !_tutorial.Active && CanUsePlayerControls
         && _currentTurn == startingTurn && _scorecard?.RecordedCount == 0 && _totalGamePoint == 0
         && diceTray != null && !diceTray.HasActiveDice && _activeYachtPointTypes.Contains(YachtPointEnum.THREES)

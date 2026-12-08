@@ -12,6 +12,7 @@ namespace DieDiceDie.UI
     public sealed class CasinoShell : MonoBehaviour
     {
         const string PreferencePrefix = "DieDiceDie.UI.";
+        public const string LanguagePreferenceKey = PreferencePrefix + "Language";
         public static CasinoShell Instance { get; private set; }
 
         RectTransform shell;
@@ -54,6 +55,7 @@ namespace DieDiceDie.UI
             if (Instance != this)
                 return;
             CasinoTheme.Changed += RefreshTheme;
+            Localization.Changed += RefreshControlLabels;
             subscribed = true;
         }
 
@@ -62,6 +64,7 @@ namespace DieDiceDie.UI
             if (subscribed)
             {
                 CasinoTheme.Changed -= RefreshTheme;
+                Localization.Changed -= RefreshControlLabels;
                 subscribed = false;
             }
             if (Instance == this)
@@ -144,7 +147,7 @@ namespace DieDiceDie.UI
                 sound.GlobalMusicVolume = LoadUnit("MusicVolume", 1f);
                 sound.GlobalSfxVolume = LoadUnit("SfxVolume", 1f);
             }
-            GameMasterDialogue.Language = PlayerPrefs.GetString(PreferencePrefix + "Language", "ko");
+            Localization.Language = PlayerPrefs.GetString(LanguagePreferenceKey, Localization.Korean);
             GameMasterDialogue.ReactionsEnabled = PlayerPrefs.GetInt(PreferencePrefix + "Reactions", 1) != 0;
             GameMasterDialogue.TextScale = Mathf.Clamp(PlayerPrefs.GetFloat(PreferencePrefix + "TextScale", 1f), 0.8f, 1.35f);
             if (PlayerPrefs.HasKey(PreferencePrefix + "Fullscreen"))
@@ -186,7 +189,8 @@ namespace DieDiceDie.UI
             shell.gameObject.AddComponent<GraphicRaycaster>();
 
             settingsButton = CasinoUI.Button("Settings", shell, new Vector2(0.885f, 0.915f), new Vector2(0.985f, 0.98f),
-                "설정", OpenSettings);
+                string.Empty, OpenSettings);
+            Localize(settingsButton.GetComponentInChildren<TMP_Text>(), "ui.settings.title");
             settingsButton.gameObject.SetActive(false);
             modal = CasinoUI.Rect("Settings Modal", shell, Vector2.zero, Vector2.one);
             var dimmer = modal.gameObject.AddComponent<Image>();
@@ -194,42 +198,50 @@ namespace DieDiceDie.UI
             dimmer.raycastTarget = true;
 
             card = CasinoUI.Panel("Settings Card", modal, new Vector2(0.23f, 0.10f), new Vector2(0.77f, 0.90f));
-            CasinoUI.Label("Settings Title", card, new Vector2(0.07f, 0.90f), new Vector2(0.93f, 0.98f),
-                "설정", 36f, CasinoTheme.Gold, TextAlignmentOptions.Center);
-            CasinoUI.Label("Sound Heading", card, new Vector2(0.07f, 0.83f), new Vector2(0.93f, 0.89f), "소리", 24f, CasinoTheme.Gold);
+            Localize(CasinoUI.Label("Settings Title", card, new Vector2(0.07f, 0.90f), new Vector2(0.93f, 0.98f),
+                string.Empty, 36f, CasinoTheme.Gold, TextAlignmentOptions.Center), "ui.settings.title");
+            Localize(CasinoUI.Label("Sound Heading", card, new Vector2(0.07f, 0.83f), new Vector2(0.93f, 0.89f),
+                string.Empty, 24f, CasinoTheme.Gold), "ui.settings.sound");
 
-            AddSlider("Master Volume", "전체 음량", 0.755f, LoadUnit("MasterVolume", 1f), 0f, 1f, value => SetVolume("MasterVolume", value));
-            AddSlider("Music Volume", "배경음", 0.665f, LoadUnit("MusicVolume", 1f), 0f, 1f, value => SetVolume("MusicVolume", value));
-            AddSlider("Sfx Volume", "효과음", 0.575f, LoadUnit("SfxVolume", 1f), 0f, 1f, value => SetVolume("SfxVolume", value));
+            AddSlider("Master Volume", "ui.settings.master_volume", 0.755f, LoadUnit("MasterVolume", 1f), 0f, 1f, value => SetVolume("MasterVolume", value));
+            AddSlider("Music Volume", "ui.settings.music_volume", 0.665f, LoadUnit("MusicVolume", 1f), 0f, 1f, value => SetVolume("MusicVolume", value));
+            AddSlider("Sfx Volume", "ui.settings.sfx_volume", 0.575f, LoadUnit("SfxVolume", 1f), 0f, 1f, value => SetVolume("SfxVolume", value));
 
-            fullscreenButton = AddOption("Fullscreen", "화면 모드", 0.475f, ToggleFullscreen);
+            fullscreenButton = AddOption("Fullscreen", "ui.settings.display_mode", 0.475f, ToggleFullscreen);
             fullscreenLabel = fullscreenButton.GetComponentInChildren<TMP_Text>();
-            languageButton = AddOption("Dialogue Language", "대사 언어", 0.385f, ToggleLanguage);
+            languageButton = AddOption("Dialogue Language", "ui.settings.language", 0.385f, ToggleLanguage);
             languageLabel = languageButton.GetComponentInChildren<TMP_Text>();
-            reactionsButton = AddOption("Dialogue Reactions", "짧은 대사 표시", 0.295f, ToggleReactions);
+            reactionsButton = AddOption("Dialogue Reactions", "ui.settings.reactions", 0.295f, ToggleReactions);
             reactionsLabel = reactionsButton.GetComponentInChildren<TMP_Text>();
-            AddSlider("Dialogue Text Size", "대사 글자 크기", 0.205f, GameMasterDialogue.TextScale, 0.8f, 1.35f, value =>
+            AddSlider("Dialogue Text Size", "ui.settings.text_size", 0.205f, GameMasterDialogue.TextScale, 0.8f, 1.35f, value =>
             {
                 GameMasterDialogue.TextScale = value;
                 PlayerPrefs.SetFloat(PreferencePrefix + "TextScale", value);
                 GameMasterDialogue.RefreshAppearance();
             });
 
-            CasinoUI.Button("Close Settings", card, new Vector2(0.28f, 0.045f), new Vector2(0.72f, 0.13f), "닫기", CloseSettings);
+            var close = CasinoUI.Button("Close Settings", card, new Vector2(0.28f, 0.045f), new Vector2(0.72f, 0.13f),
+                string.Empty, CloseSettings);
+            Localize(close.GetComponentInChildren<TMP_Text>(), "ui.settings.close");
             RefreshControlLabels();
             RefreshTheme();
             modal.gameObject.SetActive(false);
         }
 
-        Button AddOption(string name, string caption, float bottom, UnityEngine.Events.UnityAction onClick)
+        static void Localize(TMP_Text label, string key)
+            => label.gameObject.AddComponent<LocalizedText>().SetKey(key);
+
+        Button AddOption(string name, string captionKey, float bottom, UnityEngine.Events.UnityAction onClick)
         {
-            CasinoUI.Label(name + " Caption", card, new Vector2(0.07f, bottom), new Vector2(0.46f, bottom + 0.065f), caption, 23f);
+            Localize(CasinoUI.Label(name + " Caption", card, new Vector2(0.07f, bottom), new Vector2(0.46f, bottom + 0.065f),
+                string.Empty, 23f), captionKey);
             return CasinoUI.Button(name, card, new Vector2(0.49f, bottom), new Vector2(0.93f, bottom + 0.065f), string.Empty, onClick);
         }
 
-        void AddSlider(string name, string caption, float bottom, float value, float min, float max, UnityEngine.Events.UnityAction<float> changed)
+        void AddSlider(string name, string captionKey, float bottom, float value, float min, float max, UnityEngine.Events.UnityAction<float> changed)
         {
-            CasinoUI.Label(name + " Caption", card, new Vector2(0.07f, bottom), new Vector2(0.36f, bottom + 0.065f), caption, 23f);
+            Localize(CasinoUI.Label(name + " Caption", card, new Vector2(0.07f, bottom), new Vector2(0.36f, bottom + 0.065f),
+                string.Empty, 23f), captionKey);
             var area = CasinoUI.Rect(name, card, new Vector2(0.40f, bottom), new Vector2(0.81f, bottom + 0.065f));
             area.gameObject.AddComponent<Image>().color = Color.clear;
             var track = CasinoUI.Rect("Track", area, new Vector2(0f, 0.40f), new Vector2(1f, 0.60f));
@@ -281,15 +293,13 @@ namespace DieDiceDie.UI
             bool fullscreen = !Screen.fullScreen;
             Screen.fullScreen = fullscreen;
             PlayerPrefs.SetInt(PreferencePrefix + "Fullscreen", fullscreen ? 1 : 0);
-            fullscreenLabel.text = fullscreen ? "전체 화면" : "창 모드";
+            fullscreenLabel.text = Localization.Get(fullscreen ? "ui.settings.fullscreen" : "ui.settings.windowed");
         }
 
         void ToggleLanguage()
         {
-            GameMasterDialogue.Language = GameMasterDialogue.Language == "ko" ? "en" : "ko";
-            PlayerPrefs.SetString(PreferencePrefix + "Language", GameMasterDialogue.Language);
-            GameMasterDialogue.RefreshAppearance();
-            RefreshControlLabels();
+            Localization.Language = Localization.Language == Localization.Korean ? Localization.English : Localization.Korean;
+            PlayerPrefs.SetString(LanguagePreferenceKey, Localization.Language);
         }
 
         void ToggleReactions()
@@ -302,9 +312,11 @@ namespace DieDiceDie.UI
 
         void RefreshControlLabels()
         {
-            fullscreenLabel.text = Screen.fullScreen ? "전체 화면" : "창 모드";
-            languageLabel.text = GameMasterDialogue.Language == "ko" ? "한국어" : "English";
-            reactionsLabel.text = GameMasterDialogue.ReactionsEnabled ? "표시" : "숨김";
+            if (fullscreenLabel == null || languageLabel == null || reactionsLabel == null)
+                return;
+            fullscreenLabel.text = Localization.Get(Screen.fullScreen ? "ui.settings.fullscreen" : "ui.settings.windowed");
+            languageLabel.text = Localization.Language == Localization.Korean ? "한국어" : "English";
+            reactionsLabel.text = Localization.Get(GameMasterDialogue.ReactionsEnabled ? "ui.settings.shown" : "ui.settings.hidden");
         }
 
         void RefreshTheme()

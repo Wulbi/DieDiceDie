@@ -39,6 +39,121 @@
             "key": "ui.dialogue.close",
             "ko": "닫기",
             "en": "Close"
+        },
+        {
+            "key": "ui.settings.title",
+            "ko": "설정",
+            "en": "Settings"
+        },
+        {
+            "key": "ui.settings.sound",
+            "ko": "소리",
+            "en": "Sound"
+        },
+        {
+            "key": "ui.settings.master_volume",
+            "ko": "전체 음량",
+            "en": "Master volume"
+        },
+        {
+            "key": "ui.settings.music_volume",
+            "ko": "배경음",
+            "en": "Music"
+        },
+        {
+            "key": "ui.settings.sfx_volume",
+            "ko": "효과음",
+            "en": "Sound effects"
+        },
+        {
+            "key": "ui.settings.display_mode",
+            "ko": "화면 모드",
+            "en": "Display mode"
+        },
+        {
+            "key": "ui.settings.language",
+            "ko": "언어",
+            "en": "Language"
+        },
+        {
+            "key": "ui.settings.reactions",
+            "ko": "짧은 대사 표시",
+            "en": "Short lines"
+        },
+        {
+            "key": "ui.settings.text_size",
+            "ko": "대사 글자 크기",
+            "en": "Dialogue text size"
+        },
+        {
+            "key": "ui.settings.close",
+            "ko": "닫기",
+            "en": "Close"
+        },
+        {
+            "key": "ui.settings.fullscreen",
+            "ko": "전체 화면",
+            "en": "Fullscreen"
+        },
+        {
+            "key": "ui.settings.windowed",
+            "ko": "창 모드",
+            "en": "Windowed"
+        },
+        {
+            "key": "ui.settings.shown",
+            "ko": "표시",
+            "en": "Shown"
+        },
+        {
+            "key": "ui.settings.hidden",
+            "ko": "숨김",
+            "en": "Hidden"
+        },
+        {
+            "key": "ui.dialogue.tutorial_title",
+            "ko": "튜토리얼",
+            "en": "TUTORIAL"
+        },
+        {
+            "key": "ui.dialogue.skip",
+            "ko": "연습 건너뛰기",
+            "en": "SKIP"
+        },
+        {
+            "key": "ui.dialogue.start_duel",
+            "ko": "본게임 시작",
+            "en": "START DUEL"
+        },
+        {
+            "key": "tutorial.first_roll",
+            "ko": "Space를 눌러 주사위 다섯 개를 굴려 보세요.",
+            "en": "Practice roll. Press Space to roll five dice."
+        },
+        {
+            "key": "tutorial.rolling",
+            "ko": "주사위가 멈출 때까지 기다려 주세요.",
+            "en": "Watch the dice settle."
+        },
+        {
+            "key": "tutorial.keep",
+            "ko": "3이 나온 주사위 두 개를 클릭해서 고정하세요.",
+            "en": "Click the two dice showing 3 to keep them."
+        },
+        {
+            "key": "tutorial.reroll",
+            "ko": "Space를 다시 누르세요. 고정한 주사위 두 개는 그대로 남습니다.",
+            "en": "Press Space again. The two kept dice will stay."
+        },
+        {
+            "key": "tutorial.score",
+            "ko": "Shift로 점수표를 열고 {0}에 기록하세요. 3 세 개는 9점입니다.",
+            "en": "Press Shift, then record {0}. Three 3s are worth 9 points."
+        },
+        {
+            "key": "tutorial.complete",
+            "ko": "연습으로 9점을 기록했습니다! 이제 Null과 대결해 보세요.",
+            "en": "You recorded 9 practice points. Ready to face Null?"
         }
     ]
 }

@@ -18,28 +18,31 @@ namespace DieDiceDie.LocalizationTools
             if (!imported.Contains(Source) && !moved.Contains(Source))
                 return;
 
-            // Run after asset postprocessing to avoid importing a generated asset recursively.
-            EditorApplication.delayCall -= Rebuild;
-            EditorApplication.delayCall += Rebuild;
+            // Write the JSON right here: EditorApplication.delayCall only runs when the editor ticks,
+            // which an unfocused editor may never do. Only the import of the generated file is deferred
+            // (it must not happen inside this callback); a later refresh also picks it up.
+            if (Rebuild())
+                EditorApplication.delayCall += () => AssetDatabase.ImportAsset(Destination);
         }
 
-        static void Rebuild()
+        static bool Rebuild()
         {
             if (!File.Exists(Source))
-                return;
+                return false;
             try
             {
                 string json = JsonUtility.ToJson(Read(Source), true) + "\n";
                 if (File.Exists(Destination) && File.ReadAllText(Destination) == json)
-                    return;
+                    return false;
                 Directory.CreateDirectory(Path.GetDirectoryName(Destination));
                 File.WriteAllText(Destination, json, new UTF8Encoding(false));
-                AssetDatabase.ImportAsset(Destination);
                 Localization.Unload();
+                return true;
             }
             catch (Exception exception)
             {
                 Debug.LogError($"Localization import failed for {Source}: {exception.Message}");
+                return false;
             }
         }
 

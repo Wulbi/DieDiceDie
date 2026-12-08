@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using DieDiceDie.Dice;
+using GameLogic.Enum;
 
 namespace DieDiceDie.Tutorial
 {
@@ -20,31 +21,14 @@ namespace DieDiceDie.Tutorial
 
         public string Instruction => Current switch
         {
-            Step.FirstRoll => "Practice roll. Press Space to roll five dice.",
-            Step.RollingFirst or Step.RollingAgain => "Watch the dice settle.",
-            Step.Keep => "Click the two dice showing 3 to keep them.",
-            Step.Reroll => "Press Space again. The two kept dice will stay.",
-            Step.Score => "Press Shift, then record Threes. Three 3s are worth 9 points.",
-            Step.Complete => "You recorded 9 practice points. Ready to face Null?",
+            Step.FirstRoll => Localization.Get("tutorial.first_roll"),
+            Step.RollingFirst or Step.RollingAgain => Localization.Get("tutorial.rolling"),
+            Step.Keep => Localization.Get("tutorial.keep"),
+            Step.Reroll => Localization.Get("tutorial.reroll"),
+            Step.Score => Localization.Get("tutorial.score", YachtScoreRules.GetDisplayName(YachtPointEnum.THREES)),
+            Step.Complete => Localization.Get("tutorial.complete"),
             _ => string.Empty
         };
-
-        public string GetInstruction(string language)
-        {
-            if (!string.Equals(language, "ko", StringComparison.OrdinalIgnoreCase))
-                return Instruction;
-
-            return Current switch
-            {
-                Step.FirstRoll => "Space를 눌러 주사위 다섯 개를 굴려 보세요.",
-                Step.RollingFirst or Step.RollingAgain => "주사위가 멈출 때까지 기다려 주세요.",
-                Step.Keep => "3이 나온 주사위 두 개를 클릭해서 고정하세요.",
-                Step.Reroll => "Space를 다시 누르세요. 고정한 주사위 두 개는 그대로 남습니다.",
-                Step.Score => "Shift로 점수표를 열고 Threes에 기록하세요. 3 세 개는 9점입니다.",
-                Step.Complete => "연습으로 9점을 기록했습니다! 이제 Null과 대결해 보세요.",
-                _ => string.Empty
-            };
-        }
 
         public bool CanUseTemplates(IReadOnlyList<Die> templates)
         {
