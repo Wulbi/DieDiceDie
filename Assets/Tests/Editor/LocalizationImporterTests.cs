@@ -1,3 +1,4 @@
+using System.IO;
 using System.Linq;
 using DieDiceDie.LocalizationTools;
 using NUnit.Framework;
@@ -34,9 +35,9 @@ namespace DieDiceDie.Tests
         [Test]
         public void ProjectJson_MatchesWorkbook()
         {
-            var asset = Resources.Load<TextAsset>("Localization/Strings");
-            Assert.IsNotNull(asset, "Strings.json was not generated.");
-            var fromJson = JsonUtility.FromJson<LocalizationTable>(asset.text);
+            const string json = "Assets/Resources/Localization/Strings.json";
+            Assert.IsTrue(File.Exists(json), "Strings.json was not generated.");
+            var fromJson = JsonUtility.FromJson<LocalizationTable>(File.ReadAllText(json));
             var fromXlsx = LocalizationImporter.Read(Workbook);
             Assert.AreEqual(fromXlsx.entries.Length, fromJson.entries.Length);
             foreach (var pair in fromXlsx.entries.Zip(fromJson.entries, (a, b) => (a, b)))

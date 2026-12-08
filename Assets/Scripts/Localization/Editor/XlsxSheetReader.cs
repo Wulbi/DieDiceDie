@@ -56,8 +56,11 @@ namespace DieDiceDie.LocalizationTools
                     if (string.IsNullOrEmpty(value))
                         continue;
                     int column = address[0] - 'A';
-                    if (address.Length < 2 || column < 0 || column >= cells.Length || !char.IsDigit(address[1]))
-                        throw new FormatException($"Cell {address}: the {sheetName} sheet uses columns A through {(char)('A' + header.Length - 1)}.");
+                    if (address.Length < 2 || column < 0 || !char.IsLetterOrDigit(address[1]))
+                        throw new FormatException($"Cell {address}: invalid cell address.");
+                    // Columns to the right of the header (e.g. translator notes, AA and beyond) are ignored.
+                    if (column >= cells.Length || char.IsLetter(address[1]))
+                        continue;
                     if (cells[column] != null)
                         throw new FormatException($"Cell {address}: repeated cell.");
                     cells[column] = value;

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace DieDiceDie
 {
@@ -39,8 +40,11 @@ namespace DieDiceDie
                 if (entry.key.StartsWith(DialoguePrefix, StringComparison.Ordinal))
                 {
                     int dot = entry.key.LastIndexOf('.');
+                    string suffix = entry.key.Substring(dot + 1);
+                    int n = 0;
                     if (dot < DialoguePrefix.Length + 1 ||
-                        !int.TryParse(entry.key.Substring(dot + 1), out int n) || n < 1)
+                        !int.TryParse(suffix, NumberStyles.None, CultureInfo.InvariantCulture, out n) || n < 1 ||
+                        n.ToString(CultureInfo.InvariantCulture) != suffix)
                         throw new FormatException($"Dialogue key '{entry.key}' must look like dlg.<event>.<n>.");
                     string eventId = entry.key.Substring(0, dot);
                     if (!dialogue.TryGetValue(eventId, out var list))

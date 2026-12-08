@@ -136,6 +136,27 @@ namespace DieDiceDie.Tests
         }
 
         [Test]
+        public void BuildIndex_RejectsLeadingZeroDialogueIndex()
+        {
+            var ex = Assert.Throws<FormatException>(() => Table(E("dlg.x.01", "가", "")).BuildIndex());
+            StringAssert.Contains("dlg.x.01", ex.Message);
+        }
+
+        [Test]
+        public void BuildIndex_RejectsEmptyDialogueEvent()
+        {
+            var ex = Assert.Throws<FormatException>(() => Table(E("dlg..1", "가", "")).BuildIndex());
+            StringAssert.Contains("dlg..1", ex.Message);
+        }
+
+        [Test]
+        public void BuildIndex_RejectsSignedDialogueIndex()
+        {
+            var ex = Assert.Throws<FormatException>(() => Table(E("dlg.x.+1", "가", "")).BuildIndex());
+            StringAssert.Contains("dlg.x.+1", ex.Message);
+        }
+
+        [Test]
         public void BuildIndex_RejectsEmptyTable()
             => Assert.Throws<FormatException>(() => Table().BuildIndex());
 
