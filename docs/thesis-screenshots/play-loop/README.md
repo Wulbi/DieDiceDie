@@ -1,0 +1,11 @@
+- 01_before_intro.png — 변경 전: 게임 시작 직후 대사 없이 바로 대결 화면
+- 02_before_result_button.png — 변경 전: 대결이 끝난 뒤 '계속' 버튼이 뜬 결과 단계 화면
+- 03_before_shop_to_duel.png — 변경 전: 상점에서 다음 대결로 넘어가는 화면(대사 없음)
+- 04_null_top_down.png — 대결 시점(위에서 내려다봄)에 보이는 Null의 손
+- 05_dialogue_camera.png — 대사용 Presentation Camera가 Null을 비춘 화면
+- 06_intro_beat.png — 소개 비트: Null 카메라와 대화 카드(HUD 숨김)
+- 07_after_duel_beat.png — 대결 뒤 비트: 승리 후 Null 대사 카드
+- 08_after_shop_beat.png — 상점 뒤 비트: 다음 판 전 Null 대사 카드
+- 09_run_end_loss.png — 패배 결과 화면: 붉게 어두워진 배경, 도달한 판·점수·Null 문구·'새 런 시작'
+- 10_run_end_clear.png — 런 클리어 결과 화면: 금빛 배경, 승리 제목과 총 점수
+- 11_run_result_en.png — 결과 화면을 영어로 전환한 모습
