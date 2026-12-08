@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using DieDiceDie.Dice;
 
 namespace DieDiceDie.Shop
@@ -11,26 +12,39 @@ namespace DieDiceDie.Shop
             if (random == null)
                 throw new ArgumentNullException(nameof(random));
 
+            var weights = new double[ShopTuning.GachaWeights.Count];
             int total = 0;
-            foreach (var (_, weight) in ShopTuning.GachaWeights)
+            for (int i = 0; i < weights.Length; i++)
+            {
+                int weight = ShopTuning.GachaWeights[i].Weight;
+                weights[i] = weight;
                 total += Math.Max(0, weight);
+            }
 
             var offers = new DieKind[ShopTuning.GachaOfferCount];
             for (int i = 0; i < offers.Length; i++)
-                offers[i] = Pick(random, total);
+            {
+                int index = PickIndex(random, weights, total);
+                offers[i] = ShopTuning.GachaWeights[index < 0 ? 0 : index].Kind;
+            }
             return offers;
         }
 
-        static DieKind Pick(Random random, int total)
+        /// <summary>
+        /// One weighted pick, shared with ShopOfferDrawer: ticket = NextDouble() x total, then cumulative
+        /// subtraction over the positive weights. Always consumes exactly one NextDouble().
+        /// Returns the last positive index on rounding overrun, or -1 when no weight is positive.
+        /// </summary>
+        internal static int PickIndex(Random random, IReadOnlyList<double> weights, double total)
         {
             double roll = random.NextDouble() * total;
-            DieKind last = ShopTuning.GachaWeights[0].Kind;
-            foreach (var (kind, weight) in ShopTuning.GachaWeights)
+            int last = -1;
+            for (int i = 0; i < weights.Count; i++)
             {
-                if (weight <= 0) continue;
-                last = kind;
-                roll -= weight;
-                if (roll < 0) return kind;
+                if (weights[i] <= 0) continue;
+                last = i;
+                roll -= weights[i];
+                if (roll < 0) return i;
             }
             return last;
         }
