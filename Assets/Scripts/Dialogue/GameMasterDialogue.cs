@@ -90,7 +90,8 @@ namespace DieDiceDie.Dialogue
                 return;
             }
             _view.ApplyTheme();
-            if (_view._tutorial || _view._lineCount > 0)
+            // A finished dialogue has stepped past its last line; there is nothing left to redraw.
+            if (_view._tutorial || (_view._lineCount > 0 && _view._lineIndex < _view._lineCount))
                 _view.ShowLine();
         }
 
