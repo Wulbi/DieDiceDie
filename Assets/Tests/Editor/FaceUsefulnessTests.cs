@@ -36,9 +36,10 @@ namespace DieDiceDie.Tests
             Assert.AreEqual(6, u.Length);
             for (int f = 0; f < u.Length; f++)
                 if (f != 4) Assert.Greater(u[4], u[f], $"face {f + 1}");
-            // Spec §5.3.4 asks for 6 > 1. With u = max(0, E_f − E_random) and FOURKIND alone both are 0
-            // (E_6 = 26/6, E_1 = 21/6, E_random ≈ 7.14), so only the non-strict order can hold here.
-            Assert.GreaterOrEqual(u[5], u[0]);
+            // Spec §5.3.4's example says 6 > 1, but under u = max(0, E_f − E_random) with FOURKIND alone both
+            // are 0 (E_6 = 26/6, E_1 = 21/6, E_random ≈ 7.14): the formula governs, so 6 and 1 tie at 0.
+            Assert.AreEqual(0.0, u[5], 1e-9);
+            Assert.AreEqual(0.0, u[0], 1e-9);
         }
 
         [Test] public void SmallStraight_OneAndFiveHighest()
@@ -92,7 +93,7 @@ namespace DieDiceDie.Tests
                     Assert.GreaterOrEqual(v, 0.0, c.ToString());
         }
 
-        [Test] public void LaterRerolls_RaiseNothingBelowZero_AndKeepBestFace()
+        [Test] public void WithLaterReroll_SixIsOnlyUsefulFaceForSixes()
         {
             // With one reroll after this roll, a 6 is still the best face for Sixes.
             var request = Request(new[] { 6, 6, 6 }, YachtPointEnum.SIXES, rerollsRemaining: 2);
@@ -106,6 +107,19 @@ namespace DieDiceDie.Tests
         {
             var request = new RollRequest(RollActor.Player, new[] { D6 }, new[] { 6 }, new RollState(1, 1, 1, 0, 0));
             Assert.Throws<ArgumentException>(() => FaceUsefulness.For(request, 0, new int[0], YachtPointEnum.SIXES));
+        }
+
+        [Test] public void DieIndexOutOfRange_Throws()
+        {
+            var request = Request(new[] { 6 }, YachtPointEnum.SIXES);
+            Assert.Throws<ArgumentOutOfRangeException>(() => FaceUsefulness.For(request, 2, new int[0], YachtPointEnum.SIXES));
+            Assert.Throws<ArgumentOutOfRangeException>(() => FaceUsefulness.For(request, -1, new int[0], YachtPointEnum.SIXES));
+        }
+
+        [Test] public void ResolvedBeyondDieIndex_Throws()
+        {
+            var request = Request(new[] { 6 }, YachtPointEnum.SIXES);
+            Assert.Throws<ArgumentException>(() => FaceUsefulness.For(request, 0, new[] { 5 }, YachtPointEnum.SIXES));
         }
     }
 }
