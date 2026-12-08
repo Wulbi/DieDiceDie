@@ -1,12 +1,12 @@
 {
     "entries": [
         {
-            "key": "dlg.duel_intro.1",
+            "key": "dlg.intro.2",
             "ko": "내 테이블에 온 걸 환영해. 여섯 칸을 채워 내 점수를 넘어 봐.",
             "en": "Welcome to my table. Fill all six boxes and try to beat my score."
         },
         {
-            "key": "dlg.duel_intro.2",
+            "key": "dlg.intro.3",
             "ko": "네가 먼저 기록해. 그러면 내가 주사위를 굴릴게.",
             "en": "You record first, then I answer with a roll of my own."
         },
@@ -16,17 +16,17 @@
             "en": "My score is on the card. Your turn is next."
         },
         {
-            "key": "dlg.round_loss.1",
+            "key": "dlg.run_end.loss.1",
             "ko": "이번 판은 내 승리야. 준비되면 새로 도전해.",
             "en": "That round is mine. Come back for another run when you're ready."
         },
         {
-            "key": "dlg.round_tie.1",
+            "key": "dlg.after_duel.tie.1",
             "ko": "무승부야. 같은 구성으로 점수표를 비우고 다시 해 볼까?",
             "en": "A draw. Same setup, fresh scorecards. Shall we try again?"
         },
         {
-            "key": "dlg.round_win.1",
+            "key": "dlg.after_duel.win.1",
             "ko": "이번 판은 네가 이겼어. 다시 겨루기 전에 상점을 둘러봐.",
             "en": "You won this round. Take a look around the shop before we play again."
         },
@@ -569,6 +569,21 @@
             "key": "ui.shop.pencil.to_face",
             "ko": "D{0} 면 {1} → ?",
             "en": "D{0} face {1} → ?"
+        },
+        {
+            "key": "dlg.intro.1",
+            "ko": "여기는 아자엘의 블랙박스야. 영혼이 판돈이 되는 악마들의 도박장이지.",
+            "en": "Welcome to Azael's Blackbox, a demons' casino where souls are the stakes."
+        },
+        {
+            "key": "dlg.after_shop.1",
+            "ko": "준비는 끝났지? 다시 앉아.",
+            "en": "All set? Take your seat again."
+        },
+        {
+            "key": "dlg.run_end.clear.1",
+            "ko": "전부 이겼네. 이번 판은 인정할게. 오늘은 내가 졌어.",
+            "en": "I concede. You won every round, so tonight the loss is mine."
         }
     ]
 }

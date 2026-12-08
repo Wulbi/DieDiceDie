@@ -855,9 +855,9 @@ public class GameManager : MonoBehaviour
         OpenScorecards();
         string dialogue = outcome switch
         {
-            DuelOutcome.Win => RunCleared ? "run_clear" : "round_win",
-            DuelOutcome.Loss => "round_loss",
-            DuelOutcome.Tie => "round_tie",
+            DuelOutcome.Win => RunCleared ? "run_end.clear" : "after_duel.win",
+            DuelOutcome.Loss => "run_end.loss",
+            DuelOutcome.Tie => "after_duel.tie",
             _ => null
         };
         if (dialogue != null)
@@ -933,7 +933,7 @@ public class GameManager : MonoBehaviour
     void PlayDuelIntroduction()
     {
         if (Phase == ProgressPhase.Playing)
-            GameMasterDialogue.TryPlay("duel_intro", () => DuelChanged?.Invoke());
+            GameMasterDialogue.TryPlay("intro", () => DuelChanged?.Invoke());
         DuelChanged?.Invoke();
     }
 

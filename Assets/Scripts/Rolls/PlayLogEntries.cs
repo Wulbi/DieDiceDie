@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace DieDiceDie.Rolls
 {
     public readonly struct LogContext
@@ -182,5 +184,21 @@ namespace DieDiceDie.Rolls
         public static bool DuelInProgressOnQuit(bool inDuelPhase, int playerRecorded, int opponentRecorded,
             int playerRollsThisTurn) =>
             inDuelPhase && (playerRecorded > 0 || opponentRecorded > 0 || playerRollsThisTurn > 0);
+    }
+
+    public readonly struct DialogueLogEntry
+    {
+        public DialogueLogEntry(LogContext context, string transition, IReadOnlyList<string> candidates, string chosenId)
+        {
+            Context = context;
+            Transition = transition;
+            Candidates = candidates;
+            ChosenId = chosenId;
+        }
+
+        public LogContext Context { get; }
+        public string Transition { get; }
+        public IReadOnlyList<string> Candidates { get; }
+        public string ChosenId { get; }
     }
 }

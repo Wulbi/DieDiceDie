@@ -229,5 +229,25 @@ namespace DieDiceDie.Tests
             Assert.DoesNotThrow(() => writer.WriteRun(new RunLogEntry(1, "uniform", 1, true, 5, "clear")));
             Assert.AreEqual(1, Lines(_runs).Length);
         }
+
+        [Test]
+        public void WriteDialogue_WritesHeaderAndRow()
+        {
+            var dialogue = new StringWriter();
+            using var writer = new PlayLogWriter(new StringWriter(), new StringWriter(), new StringWriter(), new StringWriter(), null, null, dialogue);
+            writer.WriteDialogue(new DialogueLogEntry(Ctx(), "after_duel", new[] { "after_duel.win", "after_duel" }, "after_duel.win"));
+            var lines = Lines(dialogue);
+            Assert.AreEqual("run_seed,condition,duel,attempt,transition,candidates,chosen_id", lines[0]);
+            Assert.AreEqual("42,uniform,2,1,after_duel,after_duel.win;after_duel,after_duel.win", lines[1]);
+        }
+
+        [Test]
+        public void WriteDialogue_SkippedBeatHasEmptyChosenId()
+        {
+            var dialogue = new StringWriter();
+            using var writer = new PlayLogWriter(new StringWriter(), new StringWriter(), new StringWriter(), new StringWriter(), null, null, dialogue);
+            writer.WriteDialogue(new DialogueLogEntry(Ctx(), "intro", new[] { "intro" }, null));
+            Assert.AreEqual("42,uniform,2,1,intro,intro,", Lines(dialogue)[1]);
+        }
     }
 }

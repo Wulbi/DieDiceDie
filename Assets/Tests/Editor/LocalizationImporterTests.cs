@@ -51,9 +51,11 @@ namespace DieDiceDie.Tests
         [Test]
         public void Dialogue_AllCurrentEventsExist()
         {
-            foreach (string id in new[] { "duel_intro", "round_win", "round_loss", "round_tie", "opponent_scores" })
+            foreach (string id in new[] { "intro", "after_duel.win", "after_duel.tie", "after_shop", "run_end.loss", "run_end.clear", "opponent_scores" })
                 Assert.IsTrue(Localization.Has($"dlg.{id}.1"), id);
-            Assert.IsTrue(Localization.Has("dlg.duel_intro.2"));
+            Assert.IsTrue(Localization.Has("dlg.intro.2"));
+            foreach (string old in new[] { "duel_intro", "round_win", "round_tie", "round_loss" })
+                Assert.IsFalse(Localization.Has($"dlg.{old}.1"), old);
         }
     }
 }

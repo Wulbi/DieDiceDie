@@ -53,6 +53,19 @@ namespace DieDiceDie.Dialogue
         public static bool TryReact(string eventId) => ReactionsEnabled
             && (_view == null || !_view._tutorial) && TryShow(eventId, false, null);
 
+        public static bool HasEvent(string eventId) =>
+            !string.IsNullOrEmpty(eventId) && Localization.Has(LineKey(eventId, 1));
+
+        public static string GetEventText(string eventId)
+        {
+            if (!HasEvent(eventId))
+                return string.Empty;
+            var lines = new List<string>();
+            for (int n = 1; Localization.Has(LineKey(eventId, n)); n++)
+                lines.Add(Localization.Get(LineKey(eventId, n)));
+            return string.Join("\n", lines);
+        }
+
         public static void ShowTutorial()
         {
             var game = GameManager.Instance;
