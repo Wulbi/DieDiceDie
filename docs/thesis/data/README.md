@@ -36,3 +36,9 @@
 - `pity_before`는 Pity 모듈이 없는 조건에서도 계속 증가한다. 그 조건에서는 효과가 없는 반사실적 카운터이므로, 분석할 때는 `modules`에 `pity`가 포함된 행만 걸러서 쓴다.
 - stickers.csv의 `condition`은 스티커 조건이고, rolls, turns, duels, runs의 `condition`은 주사위 조건이다. 파일을 합칠 때는 `condition`이 아니라 `run_seed`로 조인한다.
 - `visit_print_index` 0은 첫 인쇄이며 `cost_type=free`로 기록된다.
+
+## 런 시뮬레이터의 상점 방문 번호
+
+- 런 시뮬레이터(`RunSimulator`)의 상점 기록(`ShopEvent.Visit`, `RunRecord.CreditsLeftPerVisit`·`WeightsPerVisit`의 순서)에서 **방문 번호는 방금 이긴 대결 번호**다(게임의 `LastDuelNumber`와 같음, 1..4). 다섯 번째 대결 승리는 런 클리어라 상점이 없다.
+- 게임 로그 `shops.csv`의 `duel` 열은 승리로 이미 올라간 **다음 대결 번호**(`CurrentDuel`)다. 따라서 같은 방문이 게임 로그에서는 시뮬레이터 번호 + 1로 찍힌다(1번 대결을 이기고 들른 상점: 시뮬레이터 1, `shops.csv` 2). 두 자료를 나란히 놓을 때는 `shops.csv`의 `duel`에서 1을 뺀다.
+- 무승부 뒤에는 상점 없이 같은 대결 번호·같은 밴드로 다시 붙는다(게임의 `PlayLoopFlow`와 같은 규칙).

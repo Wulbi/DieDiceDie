@@ -26,6 +26,12 @@ namespace DieDiceDie.Sim
 
     public sealed class DuelRecord
     {
+        /// <summary>The duel number played (<see cref="DuelSetup.Duel"/>).</summary>
+        public int Duel;
+        /// <summary>Name of Null's band.</summary>
+        public string Band;
+        /// <summary>1 = first try of this duel number, +1 per tie rematch. Set by <see cref="RunSimulator"/> (1 for a lone duel).</summary>
+        public int Attempt = 1;
         public int PlayerTotal, NullTotal;
         /// <summary>1 player wins, 0 tie, -1 player loses.</summary>
         public int Outcome;
@@ -65,6 +71,8 @@ namespace DieDiceDie.Sim
             int turns = player.Categories.Count;
             var record = new DuelRecord
             {
+                Duel = s.Duel,
+                Band = band.Name,
                 PlayerSheet = new ScorecardState(turns),
                 NullSheet = new ScorecardState(turns),
             };
