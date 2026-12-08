@@ -296,7 +296,10 @@ namespace DieDiceDie.UI
             fullscreenLabel.text = Localization.Get(fullscreen ? "ui.settings.fullscreen" : "ui.settings.windowed");
         }
 
-        void ToggleLanguage()
+        void ToggleLanguage() => ToggleSavedLanguage();
+
+        /// <summary>Switches between Korean and English and remembers the choice.</summary>
+        public static void ToggleSavedLanguage()
         {
             Localization.Language = Localization.Language == Localization.Korean ? Localization.English : Localization.Korean;
             PlayerPrefs.SetString(LanguagePreferenceKey, Localization.Language);

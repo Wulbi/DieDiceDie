@@ -48,6 +48,12 @@ namespace DieDiceDie.Tests
             StringAssert.Contains("Rerolls: 2/turn", en);
         }
 
+        [Test]
+        public void Summary_EmptyWhenNoBand()
+        {
+            Assert.AreEqual(string.Empty, OpponentText.Summary(default));
+        }
+
         static GameManager.OpponentPlayInfo Play(int rerolls) => new GameManager.OpponentPlayInfo(
             true, new List<int> { 6, 6, 6, 2, 1 }, YachtPointEnum.SIXES, 18, rerolls);
 

@@ -8,6 +8,8 @@ namespace DieDiceDie
     {
         public static string Summary(GameManager.OpponentProfileInfo p)
         {
+            if (string.IsNullOrEmpty(p.BandKey))
+                return string.Empty;
             string dice = p.Dice == null ? string.Empty
                 : string.Join(" + ", p.Dice.Select(group => $"{group.count}×D{group.faces}"));
             return Localization.Get("ui.opponent.summary", Localization.Get(p.BandKey), dice,

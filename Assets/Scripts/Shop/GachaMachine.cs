@@ -127,7 +127,7 @@ namespace DieDiceDie.Shop
 
         void OnEnable()
         {
-            Localization.Changed += OnLanguageChanged;
+            Localization.Changed += RedrawOpenCard;
             Subscribe();
             Sync();
         }
@@ -135,7 +135,7 @@ namespace DieDiceDie.Shop
         protected override void OnDisable()
         {
             base.OnDisable();
-            Localization.Changed -= OnLanguageChanged;
+            Localization.Changed -= RedrawOpenCard;
             Unsubscribe();
             StopAnimation();
             ClearTable();
@@ -243,7 +243,7 @@ namespace DieDiceDie.Shop
             _visit = _game.ShopVisit;
             _game.GachaOffersChanged += Sync;
             _game.PlayerDiceChanged += OnPlayerDiceChanged;
-            _game.DuelChanged += OnDuelChanged;
+            _game.DuelChanged += RedrawOpenCard;
             _visit.Changed += Sync;
         }
 
@@ -253,7 +253,7 @@ namespace DieDiceDie.Shop
             {
                 _game.GachaOffersChanged -= Sync;
                 _game.PlayerDiceChanged -= OnPlayerDiceChanged;
-                _game.DuelChanged -= OnDuelChanged;
+                _game.DuelChanged -= RedrawOpenCard;
             }
 
             if (_visit != null)
@@ -319,15 +319,9 @@ namespace DieDiceDie.Shop
             _flow.Restore(false, 0);
         }
 
-        // The language changed while a card is open: draw it again in the new language.
-        void OnLanguageChanged()
-        {
-            if (_flow.Step == GachaStep.Card || _flow.Step == GachaStep.PickReplace)
-                ShowChoice();
-        }
-
-        // The settings window pauses the game: the card's buttons were drawn disabled then, so draw them again on resume.
-        void OnDuelChanged()
+        // The language changed while a card is open, or the settings window paused/resumed the game (the card's
+        // buttons were drawn disabled then): draw the open card again.
+        void RedrawOpenCard()
         {
             if (_flow.Step == GachaStep.Card || _flow.Step == GachaStep.PickReplace)
                 ShowChoice();

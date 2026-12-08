@@ -285,12 +285,7 @@ namespace DieDiceDie.Dialogue
             _languageToggle = toggle.gameObject.AddComponent<Button>();
             _languageToggle.targetGraphic = toggleImage;
             CasinoTheme.ApplyButton(_languageToggle);
-            _languageToggle.onClick.AddListener(() =>
-            {
-                Localization.Language = Localization.Language == Localization.Korean
-                    ? Localization.English : Localization.Korean;
-                PlayerPrefs.SetString(CasinoShell.LanguagePreferenceKey, Localization.Language);
-            });
+            _languageToggle.onClick.AddListener(CasinoShell.ToggleSavedLanguage);
             _languageLabel = MakeLabel("Label", toggle, Vector2.zero, Vector2.one, 20f);
             _languageLabel.alignment = TextAlignmentOptions.Center;
             ApplyTheme();
