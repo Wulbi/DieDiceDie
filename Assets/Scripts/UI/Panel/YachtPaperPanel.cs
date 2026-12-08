@@ -175,7 +175,7 @@ namespace DieDiceDie
             {
                 TMP_Text heading = Instantiate(totalPointText, transform, false);
                 heading.name = "Player Heading";
-                heading.text = "Your Scorecard";
+                heading.gameObject.AddComponent<LocalizedText>().SetKey("ui.scorecard.heading");
                 heading.alignment = TextAlignmentOptions.Center;
                 heading.raycastTarget = false;
                 heading.enableAutoSizing = true;
@@ -195,7 +195,10 @@ namespace DieDiceDie
 
             foreach (TMP_Text label in gameEndButton.GetComponentsInChildren<TMP_Text>(true))
             {
-                label.text = "Forfeit Run";
+                var localized = label.GetComponent<LocalizedText>();
+                if (localized == null)
+                    localized = label.gameObject.AddComponent<LocalizedText>();
+                localized.SetKey("ui.duel.forfeit");
                 label.raycastTarget = false;
             }
         }

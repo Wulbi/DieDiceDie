@@ -354,6 +354,16 @@
             "key": "ui.scorecard.total",
             "ko": "합계",
             "en": "Total"
+        },
+        {
+            "key": "ui.scorecard.heading",
+            "ko": "내 점수표",
+            "en": "Your Scorecard"
+        },
+        {
+            "key": "ui.duel.forfeit",
+            "ko": "런 포기",
+            "en": "Forfeit Run"
         }
     ]
 }
