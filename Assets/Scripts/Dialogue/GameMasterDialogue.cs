@@ -11,6 +11,7 @@ namespace DieDiceDie.Dialogue
     {
         static GameMasterDialogue _view;
         static float _textScale = 1f;
+        static Sprite _popupSprite;
 
         public static bool ReactionsEnabled { get; set; } = true;
         public static float TextScale
@@ -41,6 +42,7 @@ namespace DieDiceDie.Dialogue
         static void ResetStatics()
         {
             _view = null;
+            _popupSprite = null;
             _textScale = 1f;
             ReactionsEnabled = true;
         }
@@ -168,8 +170,34 @@ namespace DieDiceDie.Dialogue
             if (_card == null)
                 return;
             CasinoTheme.Apply(_card);
+            bool popup = !_blocking && !_tutorial;
+            var background = _card.GetComponent<Image>();
+            if (popup)
+            {
+                if (_popupSprite == null)
+                    _popupSprite = Resources.Load<Sprite>("UI/Art/Toon/brush-popup");
+                background.sprite = _popupSprite;
+                background.type = Image.Type.Simple;
+                background.color = _popupSprite != null ? new Color(1f, 1f, 1f, 0.86f)
+                    : new Color(0.07f, 0.025f, 0.035f, 0.86f);
+            }
+            var outline = _card.GetComponent<Outline>();
+            if (outline != null)
+                outline.enabled = !popup;
+            if (_line != null)
+            {
+                Layout(_line.rectTransform, popup ? new Vector2(0.12f, 0.22f) : new Vector2(0.05f, 0.13f),
+                    popup ? new Vector2(0.88f, 0.59f) : new Vector2(0.80f, 0.67f));
+                _line.color = popup ? CasinoTheme.Text
+                    : CasinoTheme.Current == CasinoStyle.Contract ? CasinoTheme.Ink : CasinoTheme.Text;
+            }
             if (_speaker != null)
-                _speaker.color = CasinoTheme.Current == CasinoStyle.Contract ? CasinoTheme.Crimson : CasinoTheme.Gold;
+            {
+                Layout(_speaker.rectTransform, popup ? new Vector2(0.12f, 0.60f) : new Vector2(0.05f, 0.68f),
+                    popup ? new Vector2(0.88f, 0.82f) : new Vector2(0.80f, 0.94f));
+                _speaker.color = popup ? CasinoTheme.Gold
+                    : CasinoTheme.Current == CasinoStyle.Contract ? CasinoTheme.Crimson : CasinoTheme.Gold;
+            }
         }
 
         void Open(string eventId, int lineCount, bool block, Action onComplete)
@@ -181,13 +209,14 @@ namespace DieDiceDie.Dialogue
             _blocking = block;
             _onComplete = onComplete;
             _reactionEnds = Time.unscaledTime + 2.6f;
-            Layout(_card, block ? new Vector2(0.20f, 0.14f) : new Vector2(0.35f, 0.76f),
-                block ? new Vector2(0.80f, 0.33f) : new Vector2(0.65f, 0.91f));
+            Layout(_card, block ? new Vector2(0.20f, 0.14f) : new Vector2(0.32f, 0.74f),
+                block ? new Vector2(0.80f, 0.33f) : new Vector2(0.68f, 0.92f));
             _card.GetComponent<Image>().raycastTarget = block;
             _advance.gameObject.SetActive(block);
             _languageToggle.gameObject.SetActive(block);
             transform.SetAsLastSibling();
             _card.gameObject.SetActive(true);
+            ApplyTheme();
             ShowLine();
         }
 

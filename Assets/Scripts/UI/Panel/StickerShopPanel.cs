@@ -133,6 +133,17 @@ namespace DieDiceDie
             _creditsLabel = DieDiceDie.UI.CasinoUI.Label("StickerCredits", panel, new Vector2(0.40f, 0.05f),
                 new Vector2(0.60f, 0.16f), string.Empty, 28f,
                 DieDiceDie.UI.CasinoTheme.Ink, TextAlignmentOptions.Center);
+            var creditIconRect = DieDiceDie.UI.CasinoUI.Rect("Credit Icon", _creditsLabel.transform,
+                new Vector2(0f, 0.5f), new Vector2(0f, 0.5f));
+            creditIconRect.pivot = new Vector2(0f, 0.5f);
+            creditIconRect.sizeDelta = new Vector2(40f, 40f);
+            creditIconRect.anchoredPosition = Vector2.zero;
+            var creditIcon = creditIconRect.gameObject.AddComponent<UnityEngine.UI.Image>();
+            creditIcon.sprite = Resources.Load<Sprite>("UI/Art/Toon/credit");
+            creditIcon.preserveAspect = true;
+            creditIcon.raycastTarget = false;
+            _creditsLabel.margin = new Vector4(48f, 0f, 0f, 0f);
+            _creditsLabel.alignment = TextAlignmentOptions.MidlineLeft;
             DieDiceDie.UI.CasinoUI.Button("BackToShop", panel, new Vector2(0.62f, 0.05f),
                 new Vector2(0.95f, 0.16f), "돌아가기", OnClose);
         }

@@ -18,6 +18,16 @@ namespace DieDiceDie.Growth
             this.font = CasinoTheme.Font != null ? CasinoTheme.Font : font;
             bank = AddText(parent, "Run Credits", "", 33f, TextAlignmentOptions.Center,
                 new Vector2(0.23f, 0.85f), new Vector2(0.77f, 0.92f));
+            var iconRect = AddRect(bank.transform, "Credit Icon", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f));
+            iconRect.pivot = new Vector2(0f, 0.5f);
+            iconRect.sizeDelta = new Vector2(40f, 40f);
+            iconRect.anchoredPosition = Vector2.zero;
+            var icon = iconRect.gameObject.AddComponent<UnityEngine.UI.Image>();
+            icon.sprite = Resources.Load<Sprite>("UI/Art/Toon/credit");
+            icon.preserveAspect = true;
+            icon.raycastTarget = false;
+            bank.margin = new Vector4(48f, 0f, 0f, 0f);
+            bank.alignment = TextAlignmentOptions.MidlineLeft;
         }
 
         RunGrowthState _last;
