@@ -312,13 +312,13 @@ namespace DieDiceDie.UI
             if (card == null)
                 return;
             CasinoTheme.ApplyButton(settingsButton);
-            Color carnivalGold = new Color(1f, 0.76f, 0.25f);
-            Color carnivalCrimson = new Color(0.66f, 0.055f, 0.14f);
+            Color carnivalGold = new Color(0.95f, 0.70f, 0.26f);
+            Color carnivalCrimson = new Color(0.55f, 0.025f, 0.07f);
             var background = card.GetComponent<Image>();
             background.sprite = CasinoTheme.PanelSprite;
             background.type = background.sprite != null && background.sprite.border.sqrMagnitude > 0f
                 ? Image.Type.Sliced : Image.Type.Simple;
-            background.color = background.sprite != null ? new Color(1f, 0.84f, 0.96f) : new Color(0.12f, 0.04f, 0.10f);
+            background.color = background.sprite != null ? Color.white : new Color(0.07f, 0.025f, 0.025f);
             var border = card.GetComponent<Outline>();
             if (border == null)
                 border = card.gameObject.AddComponent<Outline>();
@@ -345,7 +345,7 @@ namespace DieDiceDie.UI
             foreach (var slider in card.GetComponentsInChildren<Slider>(true))
             {
                 slider.fillRect.GetComponent<Image>().color = carnivalGold;
-                slider.handleRect.GetComponent<Image>().color = new Color(0.99f, 0.89f, 0.68f);
+                slider.handleRect.GetComponent<Image>().color = new Color(0.92f, 0.89f, 0.80f);
             }
         }
     }
