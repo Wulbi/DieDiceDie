@@ -10,6 +10,8 @@ namespace DieDiceDie.Rolls.Adjust
         public string Name;
         public RollResolver Resolver;
         public bool NullBehavior;
+        /// <summary>The near-miss adjuster in <see cref="Resolver"/>'s chain, or null; the simulator reads its counts.</summary>
+        public NearMissAdjuster NearMiss;
     }
 
     public static class RollConditions
@@ -37,13 +39,15 @@ namespace DieDiceDie.Rolls.Adjust
             var adjusters = new List<IRollAdjuster>();
             if (tilt) adjusters.Add(new NullTiltAdjuster(t));
             if (player) adjusters.Add(new PlayerHelpAdjuster(t));
-            if (nearMiss) adjusters.Add(new NearMissAdjuster(t));
+            NearMissAdjuster nearMissAdjuster = nearMiss ? new NearMissAdjuster(t) : null;
+            if (nearMissAdjuster != null) adjusters.Add(nearMissAdjuster);
 
             return new RollConditionSetup
             {
                 Name = name,
                 Resolver = new RollResolver(name, adjusters),
                 NullBehavior = behavior,
+                NearMiss = nearMissAdjuster,
             };
         }
     }
