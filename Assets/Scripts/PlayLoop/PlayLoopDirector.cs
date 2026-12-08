@@ -99,11 +99,14 @@ namespace DieDiceDie.PlayLoop
             if (step.Beat != DialogueTransition.None)
             {
                 _game.EnterDialoguePhase();
-                var context = new DialogueContext(step.Beat, ResultOf(e), _game.CurrentDuel, _game.CurrentAttempt,
+                // After a duel, the finished duel's number and attempt: a win has already reset the attempt to 1.
+                int duel = afterDuel ? _game.LastDuelNumber : _game.CurrentDuel;
+                int attempt = afterDuel ? _game.LastDuelAttempt : _game.CurrentAttempt;
+                var context = new DialogueContext(step.Beat, ResultOf(e), duel, attempt,
                     _game.TotalPoint, _game.OpponentTotal, afterDuel && _game.LastDuelForfeit);
                 string id = DialogueSelector.Choose(context, GameMasterDialogue.HasEvent);
                 _game.LogDialogue(new DialogueLogEntry(
-                    new LogContext(_game.RunSeed, _game.RollCondition, _game.CurrentDuel, _game.CurrentAttempt, 0),
+                    new LogContext(_game.RunSeed, _game.RollCondition, duel, attempt, 0),
                     TransitionName(step.Beat), DialogueSelector.Candidates(context), id));
 
                 if (id == null)
@@ -143,6 +146,20 @@ namespace DieDiceDie.PlayLoop
         /// </summary>
         IEnumerator RunEnd(LoopEvent e)
         {
+            DuelResult result = ResultOf(e);
+            bool cleared = result == DuelResult.Clear;
+
+            // Chosen and logged first, so dialogue.csv has the run_end row even without a result screen. The game
+            // still holds the ended run until StartNewRun; a cleared run's attempt was already reset by the win.
+            var context = new DialogueContext(DialogueTransition.RunEnd, result, _game.LastDuelNumber,
+                _game.LastDuelAttempt, _game.TotalPoint, _game.OpponentTotal, _game.LastDuelForfeit);
+            string id = DialogueSelector.Choose(context, GameMasterDialogue.HasEvent);
+            _game.LogDialogue(new DialogueLogEntry(
+                new LogContext(_game.RunSeed, _game.RollCondition, _game.LastDuelNumber, _game.LastDuelAttempt, 0),
+                TransitionName(DialogueTransition.RunEnd), DialogueSelector.Candidates(context), id));
+            if (id == null)
+                Debug.LogWarning("[PlayLoopDirector] No dialogue for the run_end result screen; Null's line stays empty.", this);
+
             if (_resultPanel == null)
                 _resultPanel = RunResultPanel.Create();
             if (_resultPanel == null)
@@ -151,20 +168,8 @@ namespace DieDiceDie.PlayLoop
                 yield break;
             }
 
-            DuelResult result = ResultOf(e);
-            bool cleared = result == DuelResult.Clear;
             yield return _resultPanel.FadeIn(cleared, runEndFadeSeconds);
-
-            // Taken now, while the game still holds the ended run (StartNewRun resets these values).
-            var context = new DialogueContext(DialogueTransition.RunEnd, result, _game.CurrentDuel, _game.CurrentAttempt,
-                _game.TotalPoint, _game.OpponentTotal, _game.LastDuelForfeit);
-            string id = DialogueSelector.Choose(context, GameMasterDialogue.HasEvent);
-            _game.LogDialogue(new DialogueLogEntry(
-                new LogContext(_game.RunSeed, _game.RollCondition, _game.CurrentDuel, _game.CurrentAttempt, 0),
-                TransitionName(DialogueTransition.RunEnd), DialogueSelector.Candidates(context), id));
-            if (id == null)
-                Debug.LogWarning("[PlayLoopDirector] No dialogue for the run_end result screen; Null's line stays empty.", this);
-            var summary = new RunResultSummary(cleared, _game.CurrentDuel, _game.DuelCount, _game.TotalPoint,
+            var summary = new RunResultSummary(cleared, _game.LastDuelNumber, _game.DuelCount, _game.TotalPoint,
                 _game.OpponentTotal, _game.TotalGamePoint, id);
 
             bool chosen = false;
@@ -199,7 +204,7 @@ namespace DieDiceDie.PlayLoop
                     break;
                 case LoopDestination.Halt:
                     // A second interrupted duel in a row would only fail again; stay here instead of looping.
-                    Debug.LogError($"[PlayLoopDirector] Halted after {e}: the duel was interrupted again right after a new run.", this);
+                    Debug.LogError($"[PlayLoopDirector] Halted after {e}: two duels in a row were interrupted.", this);
                     break;
                 default:
                     Debug.LogError($"[PlayLoopDirector] No step for {e} -> {step.Next}.", this);

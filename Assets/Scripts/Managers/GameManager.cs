@@ -117,6 +117,10 @@ public class GameManager : MonoBehaviour
     public event Action ShopFinished;
     /// <summary>Whether the last duel ended by forfeit.</summary>
     public bool LastDuelForfeit { get; private set; }
+    /// <summary>Duel number of the last finished duel, taken before a win advances the run.</summary>
+    public int LastDuelNumber { get; private set; }
+    /// <summary>Attempt of the last finished duel, taken before a win resets the attempt to 1.</summary>
+    public int LastDuelAttempt { get; private set; }
 
     public ProgressPhase Phase { get; private set; } = ProgressPhase.Playing;
 
@@ -872,6 +876,8 @@ public class GameManager : MonoBehaviour
         Phase = ProgressPhase.RoundResult;
         Outcome = outcome;
         LastDuelForfeit = forfeit;
+        LastDuelNumber = CurrentDuel;
+        LastDuelAttempt = CurrentAttempt;
         ClearAllDiceAndTopValues();
 
         if (outcome == DuelOutcome.Win)
