@@ -243,6 +243,7 @@ namespace DieDiceDie.Shop
             _visit = _game.ShopVisit;
             _game.GachaOffersChanged += Sync;
             _game.PlayerDiceChanged += OnPlayerDiceChanged;
+            _game.DuelChanged += OnDuelChanged;
             _visit.Changed += Sync;
         }
 
@@ -252,6 +253,7 @@ namespace DieDiceDie.Shop
             {
                 _game.GachaOffersChanged -= Sync;
                 _game.PlayerDiceChanged -= OnPlayerDiceChanged;
+                _game.DuelChanged -= OnDuelChanged;
             }
 
             if (_visit != null)
@@ -319,6 +321,13 @@ namespace DieDiceDie.Shop
 
         // The language changed while a card is open: draw it again in the new language.
         void OnLanguageChanged()
+        {
+            if (_flow.Step == GachaStep.Card || _flow.Step == GachaStep.PickReplace)
+                ShowChoice();
+        }
+
+        // The settings window pauses the game: the card's buttons were drawn disabled then, so draw them again on resume.
+        void OnDuelChanged()
         {
             if (_flow.Step == GachaStep.Card || _flow.Step == GachaStep.PickReplace)
                 ShowChoice();
