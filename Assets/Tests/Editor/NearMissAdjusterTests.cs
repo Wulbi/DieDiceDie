@@ -41,10 +41,10 @@ namespace DieDiceDie.Tests
         }
 
         static double[] Run(RollRequest request, out bool changed, int dieIndex = 0, int[] resolvedSoFar = null,
-            double[] incoming = null)
+            double[] incoming = null, NearMissAdjuster adjuster = null)
         {
             double[] weights = incoming ?? Uniform(request.RollingFaceValues[dieIndex].Length);
-            changed = new NearMissAdjuster(new DdaTuning()).Adjust(request, dieIndex, resolvedSoFar ?? new int[0], weights);
+            changed = (adjuster ?? new NearMissAdjuster(new DdaTuning())).Adjust(request, dieIndex, resolvedSoFar ?? new int[0], weights);
             return weights;
         }
 
@@ -130,6 +130,53 @@ namespace DieDiceDie.Tests
 
         [Test] public void K_StaysBaseWhenRiseDisabled() =>
             Assert.AreEqual(2.0, NearMissAdjuster.K(DdaStrength.Of(30, new DdaTuning()), new DdaTuning(), false), 1e-9);
+
+        [Test] public void LargeStraight_AheadFull_RaisesWithMaxK()
+        {
+            // gap +30 → s = 1, k = 3: A = [1,1,1,3,·,3] → rest 9, S rescaled 1 → 9/5 = 1.8, total 10.8.
+            double[] w = Run(Request(new[] { 1, 2, 3, 4 }, new[] { YachtPointEnum.LSTRAIGHT }, 30), out bool changed);
+            Assert.IsTrue(changed);
+            Assert.AreEqual(1.0 / 6, Probability(w, 5), 1e-12);
+            Assert.AreEqual(3 / 10.8, Probability(w, 4), 1e-12);
+            Assert.AreEqual(3 / 10.8, Probability(w, 6), 1e-12);
+        }
+
+        [Test] public void LargeStraight_AheadFull_RiseDisabled_KeepsBaseK()
+        {
+            var adjuster = new NearMissAdjuster(new DdaTuning(), riseWhenAhead: false);
+            var request = Request(new[] { 1, 2, 3, 4 }, new[] { YachtPointEnum.LSTRAIGHT }, 30);
+            double[] w = Run(request, out bool changed, adjuster: adjuster);
+            Assert.IsTrue(changed);
+            Assert.AreEqual(1.0 / 6, Probability(w, 5), 1e-12);
+            Assert.AreEqual(2 / 8.4, Probability(w, 4), 1e-12);
+            Assert.AreEqual(2 / 8.4, Probability(w, 6), 1e-12);
+        }
+
+        [Test] public void Outcome_ReportsAppliedRefusedAndNotApplicable()
+        {
+            var adjuster = new NearMissAdjuster(new DdaTuning());
+
+            Run(Request(new[] { 2, 2, 2 }, new[] { YachtPointEnum.FOURKIND }), out bool refused, adjuster: adjuster);
+            Assert.IsFalse(refused);
+            Assert.AreEqual(NearMissOutcome.RefusedUnsafe, adjuster.LastOutcome);
+
+            Run(Request(new[] { 1, 2, 3, 4 }, new[] { YachtPointEnum.LSTRAIGHT }), out bool applied, adjuster: adjuster);
+            Assert.IsTrue(applied);
+            Assert.AreEqual(NearMissOutcome.Applied, adjuster.LastOutcome);
+
+            var twoCandidates = new[] { YachtPointEnum.SSTRAIGHT, YachtPointEnum.LSTRAIGHT };
+            Run(Request(new[] { 2, 3, 4 }, twoCandidates), out bool notApplicable, adjuster: adjuster);
+            Assert.IsFalse(notApplicable);
+            Assert.AreEqual(NearMissOutcome.NotApplicable, adjuster.LastOutcome);
+
+            Run(Request(new[] { 2, 2, 2 }, new[] { YachtPointEnum.FOURKIND }), out _, adjuster: adjuster);
+            Assert.AreEqual(1, adjuster.AppliedCount);
+            Assert.AreEqual(2, adjuster.RefusedCount);
+
+            adjuster.ResetCounts();
+            Assert.AreEqual(0, adjuster.AppliedCount);
+            Assert.AreEqual(0, adjuster.RefusedCount);
+        }
 
         [Test] public void AfterHelp_PreservesHelpedProbability()
         {

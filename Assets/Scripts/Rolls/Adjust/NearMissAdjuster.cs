@@ -5,11 +5,21 @@ using GameLogic.Enum;
 
 namespace DieDiceDie.Rolls.Adjust
 {
+    public enum NearMissOutcome
+    {
+        /// <summary>Not the player's roll, no single candidate, or no S/A faces to work with.</summary>
+        NotApplicable,
+        Applied,
+        /// <summary>S and A existed and a change was computed, but it failed PlayerSafety; weights restored.</summary>
+        RefusedUnsafe,
+    }
+
     /// <summary>
     /// Near-miss (spec §5.3.5): when the player's held dice point at exactly one open category, the
     /// "almost" faces A (values next to the most useful faces S) get ×k, then S is rescaled so its total
     /// probability stays what it was coming in (DDA player help runs first, §5.3.6). If the result would
-    /// lower the candidate's success probability or expected score (PlayerSafety), nothing changes.
+    /// lower the candidate's success probability or expected score (PlayerSafety), nothing changes and the
+    /// call counts as <see cref="NearMissOutcome.RefusedUnsafe"/>.
     /// </summary>
     public sealed class NearMissAdjuster : IRollAdjuster
     {
@@ -37,7 +47,32 @@ namespace DieDiceDie.Rolls.Adjust
                 : t.nearMissBaseK;
         }
 
+        /// <summary>What the last <see cref="Adjust"/> call did; a refusal is a no-op the logs should count.</summary>
+        public NearMissOutcome LastOutcome { get; private set; } = NearMissOutcome.NotApplicable;
+
+        /// <summary>Adjust calls that applied near-miss since construction or <see cref="ResetCounts"/>.</summary>
+        public int AppliedCount { get; private set; }
+
+        /// <summary>Adjust calls refused by the safety check since construction or <see cref="ResetCounts"/>.</summary>
+        public int RefusedCount { get; private set; }
+
+        public void ResetCounts()
+        {
+            AppliedCount = 0;
+            RefusedCount = 0;
+        }
+
         public bool Adjust(RollRequest request, int dieIndex, IReadOnlyList<int> resolvedSoFar, double[] weights)
+        {
+            LastOutcome = Apply(request, dieIndex, resolvedSoFar, weights);
+            if (LastOutcome == NearMissOutcome.Applied)
+                AppliedCount++;
+            else if (LastOutcome == NearMissOutcome.RefusedUnsafe)
+                RefusedCount++;
+            return LastOutcome == NearMissOutcome.Applied;
+        }
+
+        NearMissOutcome Apply(RollRequest request, int dieIndex, IReadOnlyList<int> resolvedSoFar, double[] weights)
         {
             if (request == null)
                 throw new ArgumentNullException(nameof(request));
@@ -45,11 +80,11 @@ namespace DieDiceDie.Rolls.Adjust
                 throw new ArgumentNullException(nameof(weights));
 
             if (request.Actor != RollActor.Player || request.Intent?.Engine == null)
-                return false;
+                return NearMissOutcome.NotApplicable;
 
             List<YachtPointEnum> candidates = IntentReader.Candidates(request.FixedValues, request.Intent.OpenCategories);
             if (candidates.Count != 1)
-                return false;
+                return NearMissOutcome.NotApplicable;
 
             double[] gains = FaceUsefulness.Gains(request, dieIndex, resolvedSoFar, candidates[0]);
             int[] faces = request.RollingFaceValues[dieIndex];
@@ -58,7 +93,7 @@ namespace DieDiceDie.Rolls.Adjust
             foreach (double g in gains)
                 best = Math.Max(best, g);
             if (best <= 0)
-                return false; // no face helps the candidate, so nothing is "almost" it
+                return NearMissOutcome.NotApplicable; // no face helps the candidate, so nothing is "almost" it
 
             // S and A by face value: faces sharing a value share their role.
             var useful = new HashSet<int>();
@@ -82,7 +117,7 @@ namespace DieDiceDie.Rolls.Adjust
             }
 
             if (almost.Count == 0)
-                return false;
+                return NearMissOutcome.NotApplicable;
 
             double k = K(DdaStrength.Of(request.State.PlayerTotal - request.State.OpponentTotal, _tuning), _tuning, _riseWhenAhead);
             var incoming = (double[])weights.Clone();
@@ -121,11 +156,14 @@ namespace DieDiceDie.Rolls.Adjust
             for (int f = 0; f < weights.Length; f++)
                 changed |= weights[f] != incoming[f];
 
-            if (changed && PlayerSafety.IsSafe(incoming, weights, new[] { gains }))
-                return true;
+            if (!changed)
+                return NearMissOutcome.NotApplicable; // A had no weight to raise
+
+            if (PlayerSafety.IsSafe(incoming, weights, new[] { gains }))
+                return NearMissOutcome.Applied;
 
             Array.Copy(incoming, weights, weights.Length);
-            return false;
+            return NearMissOutcome.RefusedUnsafe;
         }
     }
 }
