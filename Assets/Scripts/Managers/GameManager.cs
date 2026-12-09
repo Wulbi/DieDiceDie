@@ -1110,7 +1110,12 @@ public class GameManager : MonoBehaviour
         Die.SettleStateChanged -= HandleDieSettleStateChanged;
     }
 
-    void OnApplicationQuit()
+    /// <summary>Closes the current play log before a confirmed main-menu return reloads this scene.</summary>
+    public void EndSessionForMainMenu() => ClosePlayLog();
+
+    void OnApplicationQuit() => ClosePlayLog();
+
+    void ClosePlayLog()
     {
         if (instance != this || _quitLogged)
             return;

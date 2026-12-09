@@ -11,21 +11,24 @@ namespace DieDiceDie
 {
     public class YachtPointContainer : MonoBehaviour
     {
-        static readonly Color CommittedScoreColor = new(0.1f, 0.1f, 0.1f, 1f);
+        // Null's scorecard (GameMasterScorePanel) uses the same score marks.
+        internal const string EmptyScoreText = "-";
+        internal static readonly Color CommittedScoreColor = new(0.1f, 0.1f, 0.1f, 1f);
         static readonly Color PreviewScoreColor = new(0.35f, 0.35f, 0.35f, 1f);
-        static readonly Color EmptyScoreColor = new(0.35f, 0.35f, 0.35f, 0.5f);
-        // Applied category stickers: small icons in the gap between the name and the score box.
-        static readonly Vector2 StickerIconsMin = new(0.64f, 0.24f);
-        static readonly Vector2 StickerIconsMax = new(0.74f, 0.76f);
+        internal static readonly Color EmptyScoreColor = new(0.35f, 0.35f, 0.35f, 0.5f);
 
         [SerializeField] YachtPointEnum pointType;
         [SerializeField] TMP_Text nameText;
         [SerializeField] TMP_Text pointText;
         [SerializeField] SimpleButton pointButton;
 
+        // In the prefab: the row art (off until the row has a sprite) and the strip for applied category stickers
+        // (small icons in the gap between the name and the score box) with its icon prefab.
+        [SerializeField] Image categoryArt;
+        [SerializeField] RectTransform stickerIcons;
+        [SerializeField] RawImage stickerIconPrefab;
+
         int slotIndex = -1;
-        Image categoryArt;
-        RectTransform stickerIcons;
         readonly List<RawImage> stickerIconImages = new();
 
         public YachtPointEnum PointType => pointType;
@@ -99,16 +102,8 @@ namespace DieDiceDie
             if (sprite == null)
                 return;
 
-            if (categoryArt == null)
-            {
-                var rect = CasinoUI.Rect("Category Art", transform, Vector2.zero, Vector2.one);
-                rect.SetAsFirstSibling();
-                categoryArt = rect.gameObject.AddComponent<Image>();
-                categoryArt.raycastTarget = false;
-                categoryArt.preserveAspect = true;
-                categoryArt.type = Image.Type.Simple;
-            }
             categoryArt.sprite = sprite;
+            categoryArt.enabled = true;
             if (TryGetComponent(out Image oldSurface))
                 oldSurface.enabled = false;
 
@@ -147,7 +142,7 @@ namespace DieDiceDie
         // The icons are sized in pixels from the row's height: lay them out again when the row is resized.
         void OnRectTransformDimensionsChange()
         {
-            if (stickerIcons != null)
+            if (stickerIconImages.Count > 0)
                 ApplyStickerIcons();
         }
 
@@ -155,25 +150,13 @@ namespace DieDiceDie
         {
             StickerBoard board = GameManager.Instance != null ? GameManager.Instance.Stickers : null;
             List<StickerId> icons = StickerArt.RowIcons(pointType, board != null ? board.Applied : null);
-            if (icons.Count == 0 && stickerIcons == null)
+            if (icons.Count == 0 && stickerIconImages.Count == 0)
                 return;
-
-            if (stickerIcons == null)
-            {
-                var go = new GameObject("StickerIcons", typeof(RectTransform));
-                stickerIcons = (RectTransform)go.transform;
-                stickerIcons.SetParent(transform, false);
-                stickerIcons.anchorMin = StickerIconsMin;
-                stickerIcons.anchorMax = StickerIconsMax;
-                stickerIcons.offsetMin = stickerIcons.offsetMax = Vector2.zero;
-            }
 
             while (stickerIconImages.Count < icons.Count)
             {
-                var go = new GameObject("StickerIcon", typeof(RectTransform));
-                go.transform.SetParent(stickerIcons, false);
-                var image = go.AddComponent<RawImage>();
-                image.raycastTarget = false;
+                var image = Instantiate(stickerIconPrefab, stickerIcons, false);
+                image.name = "StickerIcon";
                 stickerIconImages.Add(image);
             }
 
@@ -278,7 +261,7 @@ namespace DieDiceDie
             IsCommitted = false;
             Points = 0;
             BasePoints = 0;
-            pointText.text = "-";
+            pointText.text = EmptyScoreText;
             pointText.color = EmptyScoreColor;
         }
 

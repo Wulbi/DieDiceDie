@@ -939,6 +939,46 @@
             "key": "ui.shop.panel.sticker.picked_detail",
             "ko": "골랐습니다: {0} — {1}",
             "en": "Chosen: {0} — {1}"
+        },
+        {
+            "key": "ui.settings.language.ko",
+            "ko": "한국어",
+            "en": "Korean"
+        },
+        {
+            "key": "ui.settings.language.en",
+            "ko": "영어",
+            "en": "English"
+        },
+        {
+            "key": "ui.settings.percent",
+            "ko": "{0}%",
+            "en": "{0}%"
+        },
+        {
+            "key": "ui.return_menu.question",
+            "ko": "메인메뉴로 돌아가시겠습니까?",
+            "en": "Return to the main menu?"
+        },
+        {
+            "key": "ui.return_menu.yes",
+            "ko": "네",
+            "en": "Yes"
+        },
+        {
+            "key": "ui.return_menu.no",
+            "ko": "아니요",
+            "en": "No"
+        },
+        {
+            "key": "ui.settings.display_heading",
+            "ko": "화면",
+            "en": "Display"
+        },
+        {
+            "key": "ui.settings.dialogue_heading",
+            "ko": "대사",
+            "en": "Dialogue"
         }
     ]
 }

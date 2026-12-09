@@ -11,10 +11,12 @@ namespace DieDiceDie
         public override UIPanelType TypeOfPanel => UIPanelType.GAME_PANEL;
         public override UIPanelStyleType TypeOfPanelStyle => UIPanelStyleType.PANEL;
 
-        TMP_Text duelStatus;
-        RerollDiceIcons rerollIcons;
-        UnityEngine.UI.Button practiceButton;
-        TMP_Text practiceLabel;
+        [SerializeField] TMP_Text duelStatus;
+        [SerializeField] RerollDiceIcons rerollIcons;
+        [SerializeField] UnityEngine.UI.Button practiceButton;
+        [SerializeField] TMP_Text practiceLabel;
+
+        void Awake() => practiceButton.onClick.AddListener(() => GameManager.Instance?.ToggleTutorial());
 
         public override void OnEnter(params object[] datas)
         {
@@ -83,8 +85,6 @@ namespace DieDiceDie
             var game = GameManager.Instance;
             if (game == null)
                 return;
-            if (duelStatus == null)
-                BuildDuelStatus();
 
             // A dialogue beat hides this HUD; after a duel it keeps the result line, before the first duel "your turn".
             bool showResult = game.Phase == GameManager.ProgressPhase.RoundResult
@@ -121,80 +121,12 @@ namespace DieDiceDie
                 : game.TutorialActive ? "ui.duel.practice.skip" : "ui.duel.practice.learn");
         }
 
-        void BuildDuelStatus()
-        {
-            var card = new GameObject("Duel Status", typeof(RectTransform), typeof(UnityEngine.UI.Image));
-            var cardRect = (RectTransform)card.transform;
-            cardRect.SetParent(transform, false);
-            cardRect.anchorMin = cardRect.anchorMax = new Vector2(0.5f, 1f);
-            cardRect.pivot = new Vector2(0.5f, 1f);
-            cardRect.anchoredPosition = new Vector2(0f, -12f);
-            cardRect.sizeDelta = new Vector2(640f, 44f);
-            var background = card.GetComponent<UnityEngine.UI.Image>();
-            CasinoTheme.ApplySurface(background);
-            background.raycastTarget = false;
-            duelStatus = CreateDuelLabel("Scores", cardRect, 22f);
-            duelStatus.enableAutoSizing = true;
-            duelStatus.fontSizeMin = 14f;
-            duelStatus.fontSizeMax = 22f;
-
-            // The action button sits in the bottom margin (the tray fills the area just below the top line).
-            var panelRect = (RectTransform)transform;
-            (practiceButton, practiceLabel) = CreateAction("Tutorial Action", panelRect, -560f,
-                () => GameManager.Instance?.ToggleTutorial());
-
-            rerollIcons = RerollDiceIcons.Create(panelRect);
-            var iconRect = (RectTransform)rerollIcons.transform;
-            iconRect.anchorMin = iconRect.anchorMax = new Vector2(0.5f, 0f);
-            iconRect.pivot = new Vector2(0.5f, 0f);
-            iconRect.anchoredPosition = new Vector2(0f, 14f);
-            ApplyTheme();
-        }
-
         void ApplyTheme() => CasinoTheme.Apply(transform);
-
-        (UnityEngine.UI.Button, TMP_Text) CreateAction(string name, RectTransform parent, float x, UnityEngine.Events.UnityAction action)
-        {
-            var button = new GameObject(name, typeof(RectTransform),
-                typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.Button));
-            var buttonRect = (RectTransform)button.transform;
-            buttonRect.SetParent(parent, false);
-            buttonRect.anchorMin = buttonRect.anchorMax = new Vector2(0.5f, 0f);
-            buttonRect.pivot = new Vector2(0.5f, 0f);
-            buttonRect.anchoredPosition = new Vector2(x, 14f);
-            buttonRect.sizeDelta = new Vector2(200f, 48f);
-            var buttonImage = button.GetComponent<UnityEngine.UI.Image>();
-            var control = button.GetComponent<UnityEngine.UI.Button>();
-            control.targetGraphic = buttonImage;
-            CasinoTheme.ApplyButton(control);
-            control.onClick.AddListener(action);
-            return (control, CreateDuelLabel("Action", buttonRect, 24f));
-        }
-
-        TMP_Text CreateDuelLabel(string label, Transform parent, float size)
-        {
-            var textObject = new GameObject(label, typeof(RectTransform), typeof(TextMeshProUGUI));
-            var rect = (RectTransform)textObject.transform;
-            rect.SetParent(parent, false);
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = new Vector2(20f, 6f);
-            rect.offsetMax = new Vector2(-20f, -6f);
-            var text = textObject.GetComponent<TextMeshProUGUI>();
-            text.font = CasinoTheme.Font;
-            text.fontSize = size;
-            text.alignment = TextAlignmentOptions.Center;
-            text.color = CasinoTheme.Text;
-            text.raycastTarget = false;
-            return text;
-        }
 
         void RefreshRerolls()
         {
             if (GameManager.Instance == null)
                 return;
-            if (rerollIcons == null)
-                BuildDuelStatus();
             rerollIcons.SetCount(GameManager.Instance.RerollsRemaining, GameManager.Instance.MaxRerollsPerTurn);
         }
     }

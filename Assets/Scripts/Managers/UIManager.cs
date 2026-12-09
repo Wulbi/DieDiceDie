@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// UI 패널들을 관리하는 클래스
@@ -7,6 +8,29 @@ using UnityEngine;
 public class UIManager
 {
     private static UIManager _instance;
+
+    /// <summary>Releases scene object references after the old scene finishes unloading, before the new scene starts.</summary>
+    public static void ResetForSceneReload()
+    {
+        // Keep the current manager alive for old-scene OnDisable/OnDestroy callbacks. Clearing it here
+        // would let those callbacks create a new manager and scan objects while Unity unloads them.
+        SceneManager.sceneLoaded -= OnSceneReloaded;
+        SceneManager.sceneLoaded += OnSceneReloaded;
+    }
+
+    static void OnSceneReloaded(Scene scene, LoadSceneMode mode)
+    {
+        _instance = null;
+        SceneManager.sceneLoaded -= OnSceneReloaded;
+    }
+
+    /// <summary>Queries the live manager without finding scene objects or constructing one during teardown.</summary>
+    public static bool TryGetInstance(out UIManager manager)
+    {
+        manager = _instance;
+        return manager != null;
+    }
+
     public static UIManager Instance
     {
         get
@@ -28,9 +52,8 @@ public class UIManager
         if (canvas == null)
             return;
 
-        // Reuse scene panels when Unity reloads scripts during Play mode.
-        var root = canvas.transform.Find("PanelRoot") ?? canvas.transform;
-        foreach (var panel in root.GetComponentsInChildren<BasePanel>(true))
+        // Reuse scene panels when Unity reloads scripts during Play mode (under PanelRoot and OverlayRoot).
+        foreach (var panel in canvas.GetComponentsInChildren<BasePanel>(true))
         {
             panelDict[panel.TypeOfPanel] = panel;
             if (panel.gameObject.activeInHierarchy)
@@ -61,6 +84,30 @@ public class UIManager
             return canvasTransform;
         }
     }
+
+    /// <summary>
+    /// Full-screen root above PanelRoot for overlay panels (settings, dialogue, run result). CasinoShell creates it;
+    /// without one the canvas itself is used.
+    /// </summary>
+    public Transform OverlayTransform
+    {
+        get
+        {
+            if (overlayTransform != null)
+                return overlayTransform;
+
+            var canvas = GameObject.Find("UI Canvas");
+            if (canvas == null)
+                return null;
+
+            Transform overlayRoot = canvas.transform.Find("OverlayRoot");
+            if (overlayRoot == null)
+                return canvas.transform;
+            overlayTransform = overlayRoot;
+            return overlayTransform;
+        }
+    }
+    private Transform overlayTransform;
 
     private Dictionary<UIPanelType, string>         panelPathDict;
     private Dictionary<UIPanelType, BasePanel>      panelDict;
@@ -103,7 +150,9 @@ public class UIManager
             panelStack = new Stack<BasePanel>();
 
         BasePanel panel = GetPanel(panelType);
-        
+        if (panel == null)
+            return;
+
         if (panelStack.Count > 0)
         {
             BasePanel topPanel = panelStack.Peek();
@@ -200,9 +249,18 @@ public class UIManager
 
         if (panel == null) 
         {
-            string path = panelPathDict.TryGet(panelType); 
-            GameObject insPanel = GameObject.Instantiate(Resources.Load(path)) as GameObject;
-            insPanel.transform.SetParent(CanvasTransform,false); 
+            string path = panelPathDict.TryGet(panelType);
+            var prefab = string.IsNullOrEmpty(path) ? null : Resources.Load<GameObject>(path);
+            var prefabPanel = prefab != null ? prefab.GetComponent<BasePanel>() : null;
+            if (prefabPanel == null)
+            {
+                Debug.LogError($"<b>[UIManager]</b> No panel prefab for {panelType} (path '{path}').");
+                return null;
+            }
+
+            Transform parent = prefabPanel.Layer == UIPanelLayer.Overlay ? OverlayTransform : CanvasTransform;
+            GameObject insPanel = GameObject.Instantiate(prefab, parent, false);
+            insPanel.name = prefab.name;
 
             BasePanel newPanel = insPanel.GetComponent<BasePanel>();
             insPanel.SetActive(false);

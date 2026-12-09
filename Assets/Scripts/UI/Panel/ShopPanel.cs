@@ -10,15 +10,15 @@ namespace DieDiceDie
 {
     public class ShopPanel : BasePanel
     {
-        // The three 3D machines open their matching selection panels; the old hub shortcuts stay hidden.
-        static readonly string[] LegacySubShopButtons = { "DiceShopButton", "PencilShopButton", "StickerShop" };
-
         /// <summary>Top of the hub strip (viewport y); the 3D shop machines are framed above it.</summary>
         public const float BottomStripTop = 0.24f;
 
-        [SerializeField] SimpleButton continueButton;
+        // The shop machines on the table are the shop: this hub is a strip along the bottom edge with the credits,
+        // "다음 라운드" and, while a machine is focused, "뒤로" (all laid out in the prefab).
+        [SerializeField] UnityEngine.UI.Button continueButton;
+        [SerializeField] UnityEngine.UI.Button backButton;
+        [SerializeField] TMP_Text creditsLabel;
 
-        const string BackButtonName = "Back";
         ShopInteraction shopInteraction;
         bool? backShown;
 
@@ -43,23 +43,14 @@ namespace DieDiceDie
         {
             base.OnEnter(datas);
             gameObject.SetActive(true);
-            if (continueButton == null && transform.Find("NextRound") == null)
-            {
-                DieDiceDie.UI.CasinoUI.Button("NextRound", transform, new Vector2(0.36f, 0.12f),
-                    new Vector2(0.64f, 0.23f), "", ContinueToNextLoop);
-                transform.Find("NextRound").GetComponentInChildren<TMP_Text>(true)
-                    ?.gameObject.AddComponent<LocalizedText>().SetKey("ui.shop.next_round");
-            }
+            backShown = null;
+            LayoutBackButton();
+        }
 
-            if (transform.Find(BackButtonName) == null)
-            {
-                DieDiceDie.UI.CasinoUI.Button(BackButtonName, transform, Vector2.zero, Vector2.one, "",
-                    BackToOverview);
-                transform.Find(BackButtonName).GetComponentInChildren<TMP_Text>(true)
-                    ?.gameObject.AddComponent<LocalizedText>().SetKey("ui.shop.back");
-            }
-
-            LayoutAsBottomStrip();
+        void Awake()
+        {
+            continueButton.onClick.AddListener(ContinueToNextLoop);
+            backButton.onClick.AddListener(BackToOverview);
         }
 
         void BackToOverview()
@@ -84,36 +75,12 @@ namespace DieDiceDie
                 return;
 
             backShown = focused;
-            Transform back = transform.Find(BackButtonName);
-            if (back != null)
-            {
-                back.gameObject.SetActive(focused);
-                // The theme pass colors labels of inactive buttons as plain paper text; give it button text again.
-                var label = back.GetComponentInChildren<TMP_Text>(true);
-                if (focused && label != null)
-                    label.color = DieDiceDie.UI.CasinoTheme.Text;
-            }
-            SetAnchors(back, 0.08f, 0.1f, 0.49f, 0.58f);
-            SetAnchors(continueButton != null ? continueButton.transform : transform.Find("NextRound"),
-                focused ? 0.51f : 0.2f, 0.1f, focused ? 0.92f : 0.8f, 0.58f);
-        }
-
-        // The shop machines on the table are the shop now: the hub shrinks to a strip along the bottom edge with the
-        // credits and "다음 라운드"; the old 2D sub-shop buttons stay hidden. Without the old
-        // credit offer cards (removed 2026-12-07) the strip is a centered card instead of the full width.
-        void LayoutAsBottomStrip()
-        {
-            SetAnchors(transform, 0.3f, 0f, 0.7f, BottomStripTop);
-            foreach (string buttonName in LegacySubShopButtons)
-            {
-                Transform button = transform.Find(buttonName);
-                if (button != null)
-                    button.gameObject.SetActive(false);
-            }
-
-            SetAnchors(transform.Find("Run Credits"), 0.05f, 0.64f, 0.95f, 0.92f);
-            backShown = null;
-            LayoutBackButton();
+            backButton.gameObject.SetActive(focused);
+            // The theme pass colors labels of inactive buttons as plain paper text; give it button text again.
+            var label = backButton.GetComponentInChildren<TMP_Text>(true);
+            if (focused && label != null)
+                label.color = DieDiceDie.UI.CasinoTheme.Text;
+            SetAnchors(continueButton.transform, focused ? 0.51f : 0.2f, 0.1f, focused ? 0.92f : 0.8f, 0.58f);
         }
 
         static void SetAnchors(Transform target, float minX, float minY, float maxX, float maxY)
@@ -136,9 +103,6 @@ namespace DieDiceDie
         {
             BindGrowthOffers();
             Localization.Changed += OnLanguageChanged;
-
-            if (continueButton != null)
-                continueButton.OnClick += ContinueToNextLoop;
         }
 
         void OnDisable()
@@ -149,9 +113,6 @@ namespace DieDiceDie
                 growthState.Changed -= RefreshGrowthOffers;
                 growthState = null;
             }
-
-            if (continueButton != null)
-                continueButton.OnClick -= ContinueToNextLoop;
         }
 
         void BindGrowthOffers()
@@ -161,10 +122,7 @@ namespace DieDiceDie
                 return;
 
             if (growthView == null)
-            {
-                var font = GetComponentInChildren<TMP_Text>(true)?.font;
-                growthView = new GrowthShopView(transform, font);
-            }
+                growthView = new GrowthShopView(creditsLabel);
 
             growthState = game.Growth;
             growthState.Changed += RefreshGrowthOffers;

@@ -52,25 +52,19 @@ namespace DieDiceDie.Tests
             Assert.That(advance.border, Is.EqualTo(Vector4.zero));
         }
 
-        [TestCase("Category 1")]
-        [TestCase("Heading")]
-        public void OpponentLabelsReceiveThemedFontBeforeAnotherThemePass(string objectName)
+        [Test]
+        public void OpponentRowLabelsReceiveThemedFontBeforeAnotherThemePass()
         {
-            var host = new GameObject("Opponent Label Font Test", typeof(RectTransform));
-            host.SetActive(false);
+            var host = UnityEngine.Object.Instantiate(Resources.Load<GameObject>("UI/Panel/GameMasterScorePanel"));
             try
             {
-                var panel = host.AddComponent<GameMasterScorePanel>();
-                var addLabel = typeof(GameMasterScorePanel).GetMethod("AddLabel",
-                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-                var label = (TMP_Text)addLabel.Invoke(panel, new object[]
-                {
-                    objectName, "풀하우스", 26f, 0f, 0f, 1f, 1f, TextAlignmentOptions.Left
-                });
+                var row = host.GetComponent<GameMasterScorePanel>().CreateRow(0, 12);
 
-                Assert.That(label.font, Is.SameAs(CasinoTheme.FontFor(objectName)));
-                Assert.That(label.font.fallbackFontAssetTable, Is.Not.Empty,
+                Assert.That(row.Category.name, Is.EqualTo("Category 1"));
+                Assert.That(row.Category.font, Is.SameAs(CasinoTheme.FontFor("Category 1")));
+                Assert.That(row.Category.font.fallbackFontAssetTable, Is.Not.Empty,
                     "Dynamically created opponent labels need the Korean font fallback immediately.");
+                Assert.That(row.Score.font, Is.SameAs(CasinoTheme.FontFor("Score 1")));
             }
             finally
             {

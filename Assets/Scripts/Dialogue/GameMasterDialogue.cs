@@ -4,10 +4,20 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using DieDiceDie.UI;
+using UnityEngine.EventSystems;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
 
 namespace DieDiceDie.Dialogue
 {
-    public sealed class GameMasterDialogue : MonoBehaviour
+    /// <summary>
+    /// Null's dialogue card (Resources/UI/Panel/DialoguePanel), an overlay panel UIManager opens while a line, a
+    /// reaction or the tutorial is on screen. The static calls are the API; layouts per mode stay in code.
+    /// A blocking line steps on with any key (Escape stays the settings key) or a click that does not land on a
+    /// button; the language switch is in the settings panel.
+    /// </summary>
+    public sealed class GameMasterDialogue : BasePanel
     {
         static GameMasterDialogue _view;
         static float _textScale = 1f;
@@ -28,15 +38,20 @@ namespace DieDiceDie.Dialogue
         string _eventId;
         int _lineCount;
         int _lineIndex;
+        int _lineShownFrame = -1;
+        bool _wasInputPaused;
         float _reactionEnds;
         Action _onComplete;
-        RectTransform _card;
-        TMP_Text _speaker;
-        TMP_Text _line;
-        Button _advance;
-        TMP_Text _advanceLabel;
-        Button _languageToggle;
-        TMP_Text _languageLabel;
+        [SerializeField] RectTransform _card;
+        [SerializeField] TMP_Text _speaker;
+        [SerializeField] TMP_Text _line;
+        [SerializeField] Button _advance;
+        [SerializeField] TMP_Text _advanceLabel;
+        [SerializeField] CanvasGroup _lineEndIndicator;
+
+        public override UIPanelType TypeOfPanel => UIPanelType.DIALOGUE_PANEL;
+        public override UIPanelStyleType TypeOfPanelStyle => UIPanelStyleType.WINDOW;
+        public override UIPanelLayer Layer => UIPanelLayer.Overlay;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
@@ -77,12 +92,11 @@ namespace DieDiceDie.Dialogue
             _view._eventId = null;
             _view._lineCount = 0;
             _view._onComplete = null;
+            _view.SetLinePresentation(false);
             Layout(_view._card, new Vector2(0.15f, 0.14f), new Vector2(0.85f, 0.365f));
             _view._card.GetComponent<Image>().raycastTarget = false;
             _view._advance.gameObject.SetActive(true);
-            _view._languageToggle.gameObject.SetActive(true);
-            _view.transform.SetAsLastSibling();
-            _view._card.gameObject.SetActive(true);
+            _view.ShowCard();
             _view.ApplyTheme();
             _view.ShowLine();
         }
@@ -92,7 +106,7 @@ namespace DieDiceDie.Dialogue
             if (_view == null || !_view._tutorial)
                 return;
             _view._tutorial = false;
-            _view._card.gameObject.SetActive(false);
+            _view.HideCard();
         }
 
         public static void RefreshAppearance()
@@ -101,7 +115,7 @@ namespace DieDiceDie.Dialogue
                 return;
             if (!ReactionsEnabled && !_view._blocking && !_view._tutorial)
             {
-                _view._card.gameObject.SetActive(false);
+                _view.HideCard();
                 return;
             }
             _view.ApplyTheme();
@@ -133,20 +147,60 @@ namespace DieDiceDie.Dialogue
         {
             if (_view == null)
             {
-                var canvas = GameObject.Find("UI Canvas");
-                if (canvas == null)
+                if (GameObject.Find("UI Canvas") == null)
                     return false;
-                var host = new GameObject("Game Master Dialogue", typeof(RectTransform));
-                host.transform.SetParent(canvas.transform, false);
-                _view = host.AddComponent<GameMasterDialogue>();
-                _view.BuildView();
+                _view = UIManager.Instance.GetPanel(UIPanelType.DIALOGUE_PANEL) as GameMasterDialogue;
             }
 
-            return true;
+            return _view != null;
+        }
+
+        public override void OnEnter(params object[] datas) => gameObject.SetActive(true);
+
+        public override void OnExit()
+        {
+            SetLinePresentation(false);
+            gameObject.SetActive(false);
+        }
+
+        public override void OnClose() => HideCard();
+
+        // The panel is open exactly while the card shows; UIManager puts it above the other overlay panels.
+        void ShowCard()
+        {
+            if (UIManager.Instance.IsPanelOpen(TypeOfPanel))
+                transform.SetAsLastSibling();
+            else
+                UIManager.Instance.PushPanel(TypeOfPanel);
+            _card.gameObject.SetActive(true);
+        }
+
+        void HideCard()
+        {
+            SetLinePresentation(false);
+            _card.gameObject.SetActive(false);
+            if (UIManager.Instance.IsPanelOpen(TypeOfPanel))
+                UIManager.Instance.ClosePanel(TypeOfPanel);
+        }
+
+        void Awake()
+        {
+            _advance.onClick.AddListener(Advance);
         }
 
         void Update()
         {
+            if (InputPaused)
+            {
+                _wasInputPaused = true;
+                _reactionEnds += Time.unscaledDeltaTime;
+                return;
+            }
+            if (_wasInputPaused)
+            {
+                _wasInputPaused = false;
+                _lineShownFrame = Time.frameCount;
+            }
             if (_tutorial)
             {
                 if (GameManager.Instance == null || !GameManager.Instance.TutorialActive)
@@ -155,13 +209,10 @@ namespace DieDiceDie.Dialogue
                     ShowLine();
                 return;
             }
-            if (GameManager.Instance != null && GameManager.Instance.IsUiPaused)
-            {
-                _reactionEnds += Time.unscaledDeltaTime;
-                return;
-            }
+            if (_blocking && AdvancePressed())
+                Advance();
             if (!_blocking && _card.gameObject.activeSelf && Time.unscaledTime >= _reactionEnds)
-                _card.gameObject.SetActive(false);
+                HideCard();
         }
 
         void OnEnable()
@@ -174,6 +225,7 @@ namespace DieDiceDie.Dialogue
 
         void OnDisable()
         {
+            SetLinePresentation(false);
             CasinoTheme.Changed -= ApplyTheme;
             Localization.Changed -= RefreshAppearance;
         }
@@ -219,8 +271,6 @@ namespace DieDiceDie.Dialogue
                 _speaker.color = popup ? CasinoTheme.Gold : dialoguePanel != null ? CasinoTheme.Text
                     : CasinoTheme.Current == CasinoStyle.Contract ? CasinoTheme.Crimson : CasinoTheme.Gold;
             }
-            if (_languageToggle != null)
-                Layout((RectTransform)_languageToggle.transform, new Vector2(0.035f, 0.025f), new Vector2(0.13f, 0.15f));
             ConfigureAdvance();
         }
 
@@ -229,30 +279,69 @@ namespace DieDiceDie.Dialogue
             if (_advance == null || _advanceLabel == null)
                 return;
 
+            _advance.gameObject.SetActive(_tutorial);
+            if (!_tutorial)
+                return;
+
             var image = (Image)_advance.targetGraphic;
-            Sprite icon = CasinoArt.DialogueAdvance;
-            bool dieIndicator = !_tutorial && icon != null;
-            _advanceLabel.gameObject.SetActive(!dieIndicator);
-            image.preserveAspect = dieIndicator;
-            if (dieIndicator)
+            _advanceLabel.gameObject.SetActive(true);
+            image.preserveAspect = false;
+            Layout((RectTransform)_advance.transform, new Vector2(0.73f, 0.025f), new Vector2(0.96f, 0.15f));
+            CasinoTheme.ApplyButton(_advance);
+        }
+
+        void SetLinePresentation(bool visible)
+        {
+            if (_lineEndIndicator != null)
             {
-                Layout((RectTransform)_advance.transform, new Vector2(0.92f, 0.015f), new Vector2(0.98f, 0.18f));
-                image.sprite = icon;
-                image.type = Image.Type.Simple;
-                image.color = Color.white;
-                var colors = _advance.colors;
-                colors.normalColor = Color.white;
-                colors.highlightedColor = colors.selectedColor = new Color(1f, 0.94f, 0.75f);
-                colors.pressedColor = new Color(0.80f, 0.72f, 0.56f);
-                colors.disabledColor = new Color(1f, 1f, 1f, 0.4f);
-                _advance.colors = colors;
-            }
-            else
-            {
-                Layout((RectTransform)_advance.transform, new Vector2(0.73f, 0.025f), new Vector2(0.96f, 0.15f));
-                CasinoTheme.ApplyButton(_advance);
+                _lineEndIndicator.interactable = false;
+                _lineEndIndicator.blocksRaycasts = false;
+                _lineEndIndicator.gameObject.SetActive(visible);
             }
         }
+
+        // Any key but Escape (which opens the settings), or a mouse/touch press that is not on a button such as the
+        // settings or menu button.
+        static bool AdvancePressed()
+        {
+#if ENABLE_INPUT_SYSTEM
+            var keyboard = Keyboard.current;
+            if (keyboard != null && keyboard.anyKey.wasPressedThisFrame && !keyboard.escapeKey.wasPressedThisFrame)
+                return true;
+            var mouse = Mouse.current;
+            if (mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame))
+                return !PointerOnButton(mouse.position.ReadValue());
+            var touch = Touchscreen.current;
+            if (touch != null && touch.primaryTouch.press.wasPressedThisFrame)
+                return !PointerOnButton(touch.primaryTouch.position.ReadValue());
+            return false;
+#else
+            if (Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1))
+                return !PointerOnButton(Input.mousePosition);
+            return Input.anyKeyDown && !Input.GetKeyDown(KeyCode.Escape);
+#endif
+        }
+
+        static readonly List<RaycastResult> PointerHits = new();
+
+        static bool PointerOnButton(Vector2 screenPosition)
+        {
+            var events = EventSystem.current;
+            if (events == null)
+                return false;
+            PointerHits.Clear();
+            events.RaycastAll(new PointerEventData(events) { position = screenPosition }, PointerHits);
+            return PointerHits.Count > 0 && PointerHits[0].gameObject.GetComponentInParent<Selectable>() != null;
+        }
+
+        static bool InputPaused => (GameManager.Instance != null && GameManager.Instance.IsUiPaused)
+            || (UIManager.TryGetInstance(out var manager)
+                && (manager.IsPanelOpen(UIPanelType.SETTINGS_PANEL)
+                    || manager.IsPanelOpen(UIPanelType.RETURN_TO_MENU_PANEL)));
+
+        bool CanAdvanceLine => _blocking && !_tutorial && !_wasInputPaused && _card.gameObject.activeInHierarchy
+            && Time.frameCount > _lineShownFrame
+            && !InputPaused;
 
         void Open(string eventId, int lineCount, bool block, Action onComplete)
         {
@@ -263,13 +352,12 @@ namespace DieDiceDie.Dialogue
             _blocking = block;
             _onComplete = onComplete;
             _reactionEnds = Time.unscaledTime + 2.6f;
+            SetLinePresentation(false);
             Layout(_card, block ? new Vector2(0.12f, 0.08f) : new Vector2(0.32f, 0.74f),
                 block ? new Vector2(0.88f, 0.40f) : new Vector2(0.68f, 0.92f));
             _card.GetComponent<Image>().raycastTarget = block;
-            _advance.gameObject.SetActive(block);
-            _languageToggle.gameObject.SetActive(block);
-            transform.SetAsLastSibling();
-            _card.gameObject.SetActive(true);
+            _advance.gameObject.SetActive(false);
+            ShowCard();
             ApplyTheme();
             ShowLine();
         }
@@ -284,28 +372,26 @@ namespace DieDiceDie.Dialogue
             _speaker.fontStyle = FontStyles.Normal;
             _speaker.fontSizeMin = 15f;
             _speaker.fontSizeMax = 28f;
-            _advanceLabel.fontSizeMin = 15f;
-            _advanceLabel.fontSizeMax = 22f;
-            bool korean = Localization.Language == Localization.Korean;
-            _line.font = _advanceLabel.font = _languageLabel.font = CasinoTheme.Font;
+            _line.font = CasinoTheme.Font;
             _speaker.font = CasinoTheme.TitleFont;
-            _languageLabel.text = korean ? "EN" : "한국어";
             _speaker.text = "Null";
             _line.text = Localization.Get(LineKey(_eventId, _lineIndex + 1));
             _line.fontSizeMax = (_blocking ? 34f : 26f) * TextScale;
             _line.fontSizeMin = (_blocking ? 24f : 15f) * TextScale;
-            bool lastLine = _lineIndex == _lineCount - 1;
-            _advanceLabel.text = Localization.Get(lastLine ? "ui.dialogue.close" : "ui.dialogue.next");
+            _lineShownFrame = Time.frameCount;
+            SetLinePresentation(_blocking);
         }
 
         void Advance()
         {
+            if (InputPaused)
+                return;
             if (_tutorial)
             {
                 GameManager.Instance?.ToggleTutorial();
                 return;
             }
-            if (!_blocking)
+            if (!CanAdvanceLine)
                 return;
             if (++_lineIndex < _lineCount)
             {
@@ -316,7 +402,7 @@ namespace DieDiceDie.Dialogue
             var complete = _onComplete;
             _onComplete = null;
             _blocking = false;
-            _card.gameObject.SetActive(false);
+            HideCard();
             complete?.Invoke();
         }
 
@@ -326,10 +412,9 @@ namespace DieDiceDie.Dialogue
             if (game == null)
                 return;
 
-            bool korean = Localization.Language == Localization.Korean;
             float scale = Mathf.Clamp(Mathf.Min(Screen.width / 1920f, Screen.height / 1080f), 0.8f, 1.5f);
             _tutorialViewSize = new Vector2Int(Screen.width, Screen.height);
-            _line.font = _advanceLabel.font = _languageLabel.font = CasinoTheme.Font;
+            _line.font = _advanceLabel.font = CasinoTheme.Font;
             _speaker.font = CasinoTheme.TitleFont;
             _speaker.text = Localization.Get("ui.dialogue.tutorial_title");
             _speaker.fontSizeMin = 24f * scale;
@@ -340,62 +425,9 @@ namespace DieDiceDie.Dialogue
             _line.fontSizeMax = 36f * TextScale * scale;
             _line.color = CasinoArt.DialoguePanel != null ? CasinoTheme.Text
                 : CasinoTheme.Current == CasinoStyle.Contract ? CasinoTheme.Ink : CasinoTheme.Text;
-            _languageLabel.text = korean ? "EN" : "한국어";
             _advanceLabel.text = Localization.Get(game.TutorialComplete ? "ui.dialogue.start_duel" : "ui.dialogue.skip");
             _advanceLabel.fontSizeMin = 15f * scale;
             _advanceLabel.fontSizeMax = 22f * scale;
-        }
-
-        void BuildView()
-        {
-            Layout((RectTransform)transform, Vector2.zero, Vector2.one);
-            _card = MakeRect("Dialogue Card", transform, new Vector2(0.20f, 0.14f), new Vector2(0.80f, 0.33f));
-            CasinoTheme.ApplySurface(_card.gameObject.AddComponent<Image>());
-            _speaker = MakeLabel("Speaker", _card, new Vector2(0.05f, 0.68f), new Vector2(0.80f, 0.94f), 28f);
-            _speaker.color = CasinoTheme.Gold;
-            _line = MakeLabel("Line", _card, new Vector2(0.05f, 0.13f), new Vector2(0.80f, 0.67f), 26f);
-
-            var button = MakeRect("Advance", _card, new Vector2(0.82f, 0.12f), new Vector2(0.95f, 0.42f));
-            var advanceImage = button.gameObject.AddComponent<Image>();
-            _advance = button.gameObject.AddComponent<Button>();
-            _advance.targetGraphic = advanceImage;
-            CasinoTheme.ApplyButton(_advance);
-            _advance.onClick.AddListener(Advance);
-            _advanceLabel = MakeLabel("Label", button, Vector2.zero, Vector2.one, 22f);
-            _advanceLabel.alignment = TextAlignmentOptions.Center;
-
-            var toggle = MakeRect("Language", _card, new Vector2(0.82f, 0.63f), new Vector2(0.95f, 0.91f));
-            var toggleImage = toggle.gameObject.AddComponent<Image>();
-            _languageToggle = toggle.gameObject.AddComponent<Button>();
-            _languageToggle.targetGraphic = toggleImage;
-            CasinoTheme.ApplyButton(_languageToggle);
-            _languageToggle.onClick.AddListener(CasinoShell.ToggleSavedLanguage);
-            _languageLabel = MakeLabel("Label", toggle, Vector2.zero, Vector2.one, 20f);
-            _languageLabel.alignment = TextAlignmentOptions.Center;
-            ApplyTheme();
-        }
-
-        static TMP_Text MakeLabel(string objectName, Transform parent, Vector2 min, Vector2 max, float size)
-        {
-            var rect = MakeRect(objectName, parent, min, max);
-            var label = rect.gameObject.AddComponent<TextMeshProUGUI>();
-            label.font = CasinoTheme.FontFor(objectName);
-            label.fontSizeMin = 15f;
-            label.fontSizeMax = size;
-            label.enableAutoSizing = true;
-            label.richText = false;
-            label.raycastTarget = false;
-            label.alignment = TextAlignmentOptions.MidlineLeft;
-            label.color = CasinoTheme.Text;
-            return label;
-        }
-
-        static RectTransform MakeRect(string objectName, Transform parent, Vector2 min, Vector2 max)
-        {
-            var rect = (RectTransform)new GameObject(objectName, typeof(RectTransform)).transform;
-            rect.SetParent(parent, false);
-            Layout(rect, min, max);
-            return rect;
         }
 
         static void Layout(RectTransform rect, Vector2 min, Vector2 max)
