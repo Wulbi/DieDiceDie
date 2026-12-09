@@ -1,0 +1,5 @@
+condition,bot,policy,shop_condition,runs,clear_rate,mean_reached_duel,duel1_win_rate,duel1_mean_player_total,duel1_mean_null_total,duel1_mean_score_gap
+none,ev,follow,none,2000,0.242,3.447,0.7655,58.770594,51.696839,7.073755
+none,random,follow,none,2000,0,1.0225,0.0175,17.438397,35.810985,-18.372588
+all,ev,follow,all,2000,0.384,3.5295,0.7325,58.749522,53.024379,5.725143
+all,random,follow,all,2000,0.0025,1.0295,0.019,17.45283,34.727408,-17.274578
