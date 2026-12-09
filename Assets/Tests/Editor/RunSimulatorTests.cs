@@ -213,6 +213,52 @@ namespace DieDiceDie.Tests
             Assert.That(secondVisits, Is.GreaterThan(0), "some run should reach a second visit");
         }
 
+        [Test] public void FollowPolicy_SkipsSpecialPencilWithoutNumberSlot()
+        {
+            // Every slot already holds a special category: a special-pencil take has nowhere to go, so the policy must
+            // not pay for the machine at all. The other machines are still used as before.
+            for (int seed = 0; seed < 20; seed++)
+            {
+                var shop = new SimShop(new OfferTuning(), new StrategyTuning(), new ShopPricing(), new Random(seed));
+                PlayerLoadout loadout = PlayerLoadout.Start();
+                YachtPointEnum[] specials =
+                {
+                    YachtPointEnum.CHOICE, YachtPointEnum.FOURKIND, YachtPointEnum.FULLHOUSE,
+                    YachtPointEnum.SSTRAIGHT, YachtPointEnum.LSTRAIGHT, YachtPointEnum.YACHT,
+                };
+                for (int i = 0; i < specials.Length; i++)
+                    loadout.Categories[i] = specials[i];
+                shop.Weights.Pick(ItemAffinity.OfSlot(YachtPointEnum.YACHT), true); // the run already has a direction
+
+                var growth = new RunGrowthState();
+                growth.AwardCredits(1000);
+                var record = new RunRecord { ShopEvents = shop.Events };
+                RunSimulator.VisitShop(new StrategyFollowPolicy(), shop, loadout, growth, new Random(seed), record);
+
+                Assert.IsFalse(shop.Events.Any(e => e.Machine == ShopMachineKind.SpecialPencil),
+                    $"seed {seed}: no number slot left, so the special pencil is not used");
+                Assert.IsTrue(shop.Events.Any(e => e.Machine == ShopMachineKind.Gacha), $"seed {seed}");
+                CollectionAssert.AreEqual(specials, loadout.Categories, $"seed {seed}");
+            }
+        }
+
+        [Test] public void FollowPolicy_UsesSpecialPencilWhileANumberSlotIsLeft()
+        {
+            // One number slot left: the special pencil is still used (its first use only needs to be affordable).
+            var shop = new SimShop(new OfferTuning(), new StrategyTuning(), new ShopPricing(), new Random(1));
+            PlayerLoadout loadout = PlayerLoadout.Start();
+            for (int i = 0; i < 5; i++)
+                loadout.Categories[i] = YachtPointEnum.CHOICE;
+            shop.Weights.Pick(ItemAffinity.OfSlot(YachtPointEnum.CHOICE), true);
+
+            var growth = new RunGrowthState();
+            growth.AwardCredits(1000);
+            var record = new RunRecord { ShopEvents = shop.Events };
+            RunSimulator.VisitShop(new StrategyFollowPolicy(), shop, loadout, growth, new Random(1), record);
+
+            Assert.IsTrue(shop.Events.Any(e => e.Machine == ShopMachineKind.SpecialPencil));
+        }
+
         [Test] public void LossEndsRun_TieRematchesSameBand()
         {
             // Twin bands: a band re-picked on a tie would change about half the time, so 10 ties all keeping their

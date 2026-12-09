@@ -12,7 +12,8 @@ namespace DieDiceDie.Sim
     /// the direction): a strip with a top item → take the first top item and leave the machine; otherwise use it
     /// again only while the next price is at most half the credits left. The first use of a machine only needs to be
     /// affordable. Gacha dice are added when there is room, else they replace the die with the fewest faces; later
-    /// special categories go into the first slot still holding a number (none left: not taken).
+    /// special categories go into the first slot still holding a number; with no number slot left the special pencil
+    /// is not used at all (it would be paid for with nothing to write).
     /// Never uses the number or face pencils. Deterministic (does not draw from the random stream).
     /// </summary>
     public sealed class StrategyFollowPolicy : IShopPolicy
@@ -42,6 +43,9 @@ namespace DieDiceDie.Sim
 
         static void Follow(SimShop shop, ShopMachineKind m, PlayerLoadout loadout, ref int credits)
         {
+            // A special category needs a number slot to go into; without one every take would be refused.
+            if (m == ShopMachineKind.SpecialPencil && NumberSlot(loadout) < 0)
+                return;
             if (!Use(shop, m, loadout, ref credits))
                 return;
 
