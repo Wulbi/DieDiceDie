@@ -130,7 +130,7 @@ namespace DieDiceDie.Rolls
         }
 
         /// <summary>The player's candidate categories (spec 5.3.3) as log names joined by ';'; empty for Null or without an intent.</summary>
-        static string Candidates(RollRequest request)
+        public static string Candidates(RollRequest request)
         {
             if (request.Actor != RollActor.Player || request.Intent?.OpenCategories == null || request.FixedValues == null)
                 return string.Empty;

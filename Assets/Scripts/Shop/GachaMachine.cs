@@ -86,7 +86,6 @@ namespace DieDiceDie.Shop
         DieKindCatalog _catalog;
 
         GameManager _game;
-        ShopVisitState _visit;
 
         bool _cranking;
         bool _hasLastMouse;
@@ -240,11 +239,10 @@ namespace DieDiceDie.Shop
             if (_game == null)
                 return;
 
-            _visit = _game.ShopVisit;
             _game.GachaOffersChanged += Sync;
             _game.PlayerDiceChanged += OnPlayerDiceChanged;
             _game.DuelChanged += RedrawOpenCard;
-            _visit.Changed += Sync;
+            _game.ShopChanged += Sync;
         }
 
         void Unsubscribe()
@@ -254,12 +252,10 @@ namespace DieDiceDie.Shop
                 _game.GachaOffersChanged -= Sync;
                 _game.PlayerDiceChanged -= OnPlayerDiceChanged;
                 _game.DuelChanged -= RedrawOpenCard;
+                _game.ShopChanged -= Sync;
             }
 
-            if (_visit != null)
-                _visit.Changed -= Sync;
             _game = null;
-            _visit = null;
         }
 
         /// <summary>Makes the table match the game: nothing rolled, offers waiting, or gacha used this visit.</summary>
@@ -268,7 +264,7 @@ namespace DieDiceDie.Shop
             if (_callingGame || !isActiveAndEnabled)
                 return;
 
-            bool used = _game != null && _game.ShopVisit.IsUsed(ShopAction.Gacha);
+            bool used = _game != null && _game.IsShopActionSpent(ShopAction.Gacha);
             int offerCount = _game != null ? _game.GachaOffers.Count : 0;
             if (used)
             {

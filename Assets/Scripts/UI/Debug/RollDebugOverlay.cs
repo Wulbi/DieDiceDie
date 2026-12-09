@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using DieDiceDie.Decision;
 using DieDiceDie.Rolls;
 using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
@@ -9,8 +10,9 @@ using UnityEngine.InputSystem;
 namespace DieDiceDie.UI
 {
     /// <summary>
-    /// Developer overlay (F2) showing the last roll's base and applied probabilities.
-    /// GameManager adds it only in the editor and development builds.
+    /// Developer overlay (F2) showing the last roll's condition, the turn's DDA reading, the player's candidate
+    /// categories and each die's base and applied probabilities. GameManager adds it only in the editor and
+    /// development builds.
     /// </summary>
     public sealed class RollDebugOverlay : MonoBehaviour
     {
@@ -49,7 +51,8 @@ namespace DieDiceDie.UI
                 _style.normal.textColor = Color.white;
             }
 
-            string text = Format(gm.LastRoll);
+            // The turn's reading drives both sides' rolls (it is taken once when the player's turn starts).
+            string text = Format(gm.LastRoll, gm.TurnReading.Dda);
             var size = _style.CalcSize(new GUIContent(text));
             GUI.Box(new Rect(10, 10, size.x, size.y), text, _style);
         }
@@ -60,7 +63,8 @@ namespace DieDiceDie.UI
                 Destroy(_background);
         }
 
-        public static string Format(RollResolution roll)
+        /// <param name="dda">The DDA reading the roll was resolved on; null leaves the DDA line out.</param>
+        public static string Format(RollResolution roll, DdaReading? dda = null)
         {
             if (roll == null)
                 return string.Empty;
@@ -74,6 +78,19 @@ namespace DieDiceDie.UI
                 sb.Append("  Duel ").Append(req.State.Duel)
                   .Append(" / Turn ").Append(req.State.Turn)
                   .Append(" / Rolls left ").Append(req.State.RerollsRemaining);
+            }
+
+            if (dda.HasValue)
+            {
+                DdaReading r = dda.Value;
+                sb.Append("\nDDA S ").Append(r.S.ToString("0.00", CultureInfo.InvariantCulture))
+                  .Append("  direction ").Append(r.Direction < 0 ? "player behind" : r.Direction > 0 ? "player ahead" : "none");
+            }
+
+            if (req != null && req.Actor == RollActor.Player)
+            {
+                string candidates = PlayLogWriter.Candidates(req);
+                sb.Append("\nCandidates: ").Append(candidates.Length == 0 ? "none" : candidates.Replace(";", ", "));
             }
 
             if (roll.Dice != null)

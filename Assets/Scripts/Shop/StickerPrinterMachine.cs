@@ -10,14 +10,13 @@ using static DieDiceDie.Shop.ShopKit;
 namespace DieDiceDie.Shop
 {
     /// <summary>
-    /// The label printer on the shop table. Clicking it (focus) opens the printer for this visit
-    /// (<see cref="GameManager.TryOpenStickerPrinter"/>: the first open prints, later opens show the same strip) and
-    /// the three printed stickers lie on the paper strip, each with its picture and, while focused, its effect written
-    /// beside it. The key on top of the printer reprints (<see cref="GameManager.TryReprintStickers"/>); the screen
-    /// behind it reads only "무료" or the credit cost, and the key turns grey when a reprint is not possible. Clicking a
+    /// The label printer on the shop table. Every print is a paid use (spec 5.4.2): the key on top of the printer prints
+    /// a strip (<see cref="GameManager.TryReprintStickers"/>), and the three printed stickers lie on the paper strip,
+    /// each with its picture and, while focused, its effect written beside it. The screen behind the key reads only
+    /// "무료" or the next print's credit cost, and the key turns grey when the credits do not cover it. Clicking a
     /// sticker brings up a <see cref="ShopChoiceCard"/> ("붙이기"/"취소"); <see cref="GameManager.TryPickSticker"/>
-    /// decides. The picked sticker leaves the strip and the other two are dimmed; the printer is then spent for the
-    /// visit. Odds, strategy and pity are never shown.
+    /// decides. The picked sticker leaves the strip and the other two are dimmed; printing again stays possible while
+    /// the credits last. Odds, strategy and pity are never shown.
     /// The stickers, key and labels live in an object next to the machine that copies the machine's hover scale, so
     /// the machine's own renderers and root are never touched.
     /// </summary>
@@ -117,8 +116,9 @@ namespace DieDiceDie.Shop
 
         public override ShopAction[] Actions => System.Array.Empty<ShopAction>();
 
-        /// <summary>Spent once a sticker was picked this visit (after the result has been shown).</summary>
-        public override bool IsSpent => _game != null && _game.StickerPicked && !_showingResult;
+        /// <summary>Spent when no strip is waiting and the next print costs more than the credits (after the result has been shown).</summary>
+        public override bool IsSpent =>
+            _game != null && _game.IsShopMachineSpent(DieDiceDie.Shop.Offers.ShopMachineKind.Printer) && !_showingResult;
 
         Camera ViewCamera => Camera.main;
 
@@ -184,20 +184,8 @@ namespace DieDiceDie.Shop
 
         public override void OnFocus()
         {
+            // Focusing no longer prints: every print is a paid use (the key, GameManager.TryReprintStickers).
             _focused = true;
-            if (_game != null)
-            {
-                _callingGame = true;
-                try
-                {
-                    _game.TryOpenStickerPrinter();
-                }
-                finally
-                {
-                    _callingGame = false;
-                }
-            }
-
             Sync();
         }
 
@@ -292,7 +280,8 @@ namespace DieDiceDie.Shop
                 ShowSticker(view, strip[i]);
             }
 
-            SyncKey(strip.Count > 0, picked);
+            // Every print is paid, the first one too: the key stands ready during the shop even before a strip exists.
+            SyncKey(_game != null && _game.Phase == GameManager.ProgressPhase.Shop);
             RefreshLooks();
         }
 
@@ -310,9 +299,9 @@ namespace DieDiceDie.Shop
                 ShowChoice(_chosen);
         }
 
-        void SyncKey(bool printed, bool picked)
+        void SyncKey(bool shown)
         {
-            if (!printed)
+            if (!shown)
             {
                 if (_key != null)
                     _key.gameObject.SetActive(false);
@@ -326,7 +315,7 @@ namespace DieDiceDie.Shop
             if (_keyRenderer != null && keyMaterial != null)
                 _keyRenderer.sharedMaterial = enabled || _keyDisabledMaterial == null ? keyMaterial : _keyDisabledMaterial;
             _keyLabel.color = enabled ? CasinoTheme.Text : DisabledKeyText;
-            string cost = picked || _game == null ? string.Empty : StickerPrinterView.ReprintLabel(_game.NextStickerReprintCost);
+            string cost = _game == null ? string.Empty : StickerPrinterView.ReprintLabel(_game.NextStickerReprintCost);
             if (_screenLabel.text != cost)
                 _screenLabel.text = cost;
             _screenLabel.color = enabled ? ScreenText : DisabledScreenText;
@@ -367,7 +356,7 @@ namespace DieDiceDie.Shop
                 new(Localization.Get("ui.shop.stick"), true, () => Commit(slot)),
                 new(Localization.Get("ui.shop.cancel"), true, CancelChoice),
             };
-            _card.ShowInView(StickerText.Describe(id, _game.StickerTuning), options, cam, bounds, CardViewShare);
+            _card.ShowInView(StickerText.Describe(id, _game.StickerTuning, _game.ShopPricing), options, cam, bounds, CardViewShare);
         }
 
         void CancelChoice()
@@ -540,7 +529,7 @@ namespace DieDiceDie.Shop
                 view.Art.transform.localScale = new Vector3(scale, scale, 1f);
             }
 
-            view.Caption.text = _game != null ? StickerText.Describe(id, _game.StickerTuning) : string.Empty;
+            view.Caption.text = _game != null ? StickerText.Describe(id, _game.StickerTuning, _game.ShopPricing) : string.Empty;
         }
 
         void CreateKey()

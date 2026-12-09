@@ -77,6 +77,8 @@ namespace DieDiceDie.Stickers
                 StickerEffect.CreditGain => "14-credit-purse",
                 StickerEffect.DiceReroll => "15-reroll-oath",
                 StickerEffect.AllFlat => "16-devils-seal",
+                // No clean art of its own yet (29 stickers, 28 sprites): the purse fits a price cut best.
+                StickerEffect.ShopDiscount => "14-credit-purse",
                 _ => null
             };
         }

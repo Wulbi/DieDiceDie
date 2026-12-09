@@ -11,6 +11,7 @@ using DieDiceDie.Growth;
 using DieDiceDie.Rolls;
 using DieDiceDie.Rolls.Adjust;
 using DieDiceDie.Shop;
+using DieDiceDie.Shop.Offers;
 using DieDiceDie.Score;
 using DieDiceDie.Tutorial;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -37,10 +38,8 @@ public class GameManager : MonoBehaviour
     System.Random _opponentRollRandom;
     System.Random _playerRollRandom;
     System.Random _shopRandom;
-    System.Random _stickerRandom;
-    StickerPrinterState _stickerPrinter;
-    readonly List<YachtPointEnum> _pencilOffers = new();
-    readonly List<DieKind> _gachaOffers = new();
+    // The run's shop (spec 5.4): gacha, special pencil and printer offer machines, visit ledger, strategy weights.
+    ShopSession _shop;
     // Roll condition, DDA reading of the current turn and Null's planner (built in Awake from rollCondition).
     GameDuel _duel;
     ExpectedValueEngine _playerEngine;
@@ -153,6 +152,10 @@ public class GameManager : MonoBehaviour
     [SerializeField, Min(1)] int duelsPerRun = RunProgress.DefaultDuelCount;
     [SerializeField] int startingRerolls = 3;
     [SerializeField] CategoryOfferWeight[] pencilOfferWeights = CategoryOfferDrawer.CreateDefaultWeights();
+    [Tooltip("Offer modules of the gacha, special pencil and printer draws (spec 5.4.2).")]
+    [SerializeField] OfferTuning offerTuning = new();
+    [SerializeField] StrategyTuning strategyTuning = new();
+    [SerializeField] ShopPricing shopPricing = new();
     [SerializeField] int startingTurn = 1;
     [SerializeField] int turnsPerLoop = 6;
     [SerializeField] List<YachtPointEnum> yachtPointTypes = new()
@@ -175,7 +178,6 @@ public class GameManager : MonoBehaviour
     int _maxRerollsPerTurn;
     int _currentTurn;
     int _totalGamePoint;
-    readonly ShopVisitState _shopVisit = new();
 
     /// <summary>The player's dice this run (templates under DieStaging), in tray order.</summary>
     public IReadOnlyList<Die> TemplateDice => _playerDice;
@@ -186,12 +188,14 @@ public class GameManager : MonoBehaviour
     public DiceTray Tray => diceTray;
     public StickerBoard Stickers => stickerBoard;
     public StickerTuning StickerTuning => stickerTuning;
-    /// <summary>The sticker strip printed this shop visit (empty until the printer is opened).</summary>
-    public IReadOnlyList<StickerId> StickerStrip => _stickerPrinter.Strip;
-    public bool StickerPicked => _stickerPrinter.Picked;
-    /// <summary>Cost of the next sticker reprint; 0 while free reprints remain.</summary>
-    public int NextStickerReprintCost => _stickerPrinter.NextReprintCost;
-    public bool CanReprintStickers => CanUseShop && _stickerPrinter.CanReprint(Growth.Credits);
+    /// <summary>The printer's current strip this visit, picked or not (empty until the first print).</summary>
+    public IReadOnlyList<StickerId> StickerStrip =>
+        (IReadOnlyList<StickerId>)_shop?.Printer.Current?.Shown ?? Array.Empty<StickerId>();
+    /// <summary>A sticker was taken from the current strip.</summary>
+    public bool StickerPicked => _shop != null && _shop.Printer.PickedCurrent;
+    /// <summary>Price of the next print (every print is a use: the first too); 0 while a free use is left.</summary>
+    public int NextStickerReprintCost => ShopPrice(ShopMachineKind.Printer);
+    public bool CanReprintStickers => CanPayShop(ShopMachineKind.Printer);
     public event Action StickerPrinterChanged;
     public RunGrowthState Growth { get; } = new();
     RunProgress _run;
@@ -206,15 +210,46 @@ public class GameManager : MonoBehaviour
         && diceTray != null && !diceTray.HasActiveDice && _activeYachtPointTypes.Contains(YachtPointEnum.THREES)
         && _maxRerollsPerTurn >= 2 && _tutorial.CanUseTemplates(_playerDice);
     public IReadOnlyList<YachtPointEnum> YachtPointTypes => _activeYachtPointTypes;
-    /// <summary>Categories the pencil shop offers this visit (drawn once on entering the shop).</summary>
-    public IReadOnlyList<YachtPointEnum> PencilOffers => _pencilOffers;
+    /// <summary>The special pencil's unpicked strip (empty until drawn, and after a category is written from it).</summary>
+    public IReadOnlyList<YachtPointEnum> PencilOffers =>
+        _shop != null ? _shop.Special.Open : Array.Empty<YachtPointEnum>();
     bool CanUseShop => HasStarted && !IsUiPaused
         && Phase == ProgressPhase.Shop && !GameMasterDialogue.IsBlocking;
-    public ShopVisitState ShopVisit => _shopVisit;
-    /// <summary>Dice the gacha offers this visit (empty until rolled).</summary>
-    public IReadOnlyList<DieKind> GachaOffers => _gachaOffers;
+    /// <summary>The gacha's unpicked strip (empty until rolled, and after a die is taken from it).</summary>
+    public IReadOnlyList<DieKind> GachaOffers => _shop != null ? _shop.Gacha.Open : Array.Empty<DieKind>();
     public event Action GachaOffersChanged;
-    public bool CanUseShopAction(ShopAction a) => CanUseShop && !_shopVisit.IsUsed(a);
+    /// <summary>A shop use, pick, price or visit changed (prices, uses and strips are read from the properties below).</summary>
+    public event Action ShopChanged;
+    public ShopPricing ShopPricing => shopPricing;
+
+    public static ShopMachineKind MachineOf(ShopAction a) => a switch
+    {
+        ShopAction.Gacha => ShopMachineKind.Gacha,
+        ShopAction.NumberPencil => ShopMachineKind.NumberPencil,
+        ShopAction.SpecialPencil => ShopMachineKind.SpecialPencil,
+        _ => ShopMachineKind.FacePencil,
+    };
+
+    /// <summary>Credits the machine's next use costs this visit (0 while a free use is left).</summary>
+    public int ShopPrice(ShopMachineKind m) => _shop != null ? _shop.Ledger.NextPrice(m) : shopPricing.Price(m, 0, 0);
+    /// <summary>Uses of the machine this visit (paid and free).</summary>
+    public int ShopUses(ShopMachineKind m) => _shop != null ? _shop.UsesThisVisit(m) : 0;
+    public int FreeShopUses(ShopMachineKind m) => _shop != null ? _shop.Ledger.FreeUsesLeft(m) : 0;
+    /// <summary>The shop is open and the credits cover the machine's next use.</summary>
+    public bool CanPayShop(ShopMachineKind m) => CanUseShop && _shop != null && ShopPrice(m) <= Growth.Credits;
+    /// <summary>The machine shows a strip the player can still take from (gacha, special pencil, printer).</summary>
+    public bool HasOpenOffer(ShopMachineKind m) => m switch
+    {
+        ShopMachineKind.Gacha => GachaOffers.Count > 0,
+        ShopMachineKind.SpecialPencil => PencilOffers.Count > 0,
+        ShopMachineKind.Printer => StickerStrip.Count > 0 && !StickerPicked,
+        _ => false,
+    };
+    /// <summary>Nothing left to do at the machine: no offer waiting and its next use costs more than the credits.</summary>
+    public bool IsShopMachineSpent(ShopMachineKind m) => !HasOpenOffer(m) && ShopPrice(m) > Growth.Credits;
+    public bool IsShopActionSpent(ShopAction a) => IsShopMachineSpent(MachineOf(a));
+    /// <summary>The shop is open and the action can do something now: take a waiting offer or pay for a use.</summary>
+    public bool CanUseShopAction(ShopAction a) => CanUseShop && (HasOpenOffer(MachineOf(a)) || CanPayShop(MachineOf(a)));
     public IReadOnlyList<int> TopValues => _topValues;
     public int RerollsRemaining => _rerollsRemaining;
     public int MaxRerollsPerTurn => _maxRerollsPerTurn;
@@ -252,8 +287,6 @@ public class GameManager : MonoBehaviour
         if (stickerBoard == null)
             stickerBoard = FindAnyObjectByType<StickerBoard>();
         stickerBoard?.Configure(stickerTuning);
-        _stickerPrinter = new StickerPrinterState(stickerTuning);
-        _stickerPrinter.PrintResolved += WriteStickerPrintLog;
 
         _scoreEvaluator = new YachtScoreEvaluator(GetCategoryModifiers);
         _duel = CreateDuel(rollCondition, ddaTuning, this);
@@ -263,8 +296,8 @@ public class GameManager : MonoBehaviour
 
     void ResetGameProgress()
     {
-        // Before the seed and duel change, so a still-open visit logs its last print under the old run.
-        _stickerPrinter.ResetRun();
+        // Before the seed and duel change, so a still-open visit logs its last use under the old run.
+        _shop?.ResetRun();
         Phase = ProgressPhase.Playing;
         _totalGamePoint = 0;
         _run.Reset();
@@ -277,12 +310,14 @@ public class GameManager : MonoBehaviour
         _opponentRollRandom = new System.Random(runRandom.Next());
         _playerRollRandom = new System.Random(runRandom.Next());
         _shopRandom = new System.Random(runRandom.Next());
-        _stickerRandom = new System.Random(runRandom.Next());
+        // A fresh shop on the new run's stream: strategy weights 1, pity 0, no strips (credits reset with Growth).
+        if (_shop != null)
+            _shop.EventClosed -= WriteOfferLog;
+        _shop = new ShopSession(offerTuning ?? new OfferTuning(), strategyTuning, shopPricing ?? new ShopPricing(),
+            _shopRandom, pencilOfferWeights, stickerTuning.baseWeight);
+        _shop.EventClosed += WriteOfferLog;
         stickerBoard?.Reset();
-        _pencilOffers.Clear();
-        ClearGachaOffers();
         _maxRerollsPerTurn = ComputeMaxRerolls();
-        _shopVisit.Reset();
         InitializeYachtPointTypes();
         ResetTurnState();
     }
@@ -298,9 +333,10 @@ public class GameManager : MonoBehaviour
         _scorecard = turnsPerLoop > 0 ? new ScorecardState(turnsPerLoop) : null;
     }
 
+    /// <summary>A paid use of the number pencil: writes <paramref name="number"/> into the slot.</summary>
     public bool TryWriteNumberCategory(int slotIndex, int number)
     {
-        if (!CanUseShopAction(ShopAction.NumberPencil))
+        if (!CanPayShop(ShopMachineKind.NumberPencil))
             return false;
 
         if (slotIndex < 0 || slotIndex >= _activeYachtPointTypes.Count)
@@ -312,32 +348,55 @@ public class GameManager : MonoBehaviour
 
         YachtPointEnum category = YachtScoreRules.NumberCategory(number);
 
-        if (!_shopVisit.TryUse(ShopAction.NumberPencil))
+        int credits = Growth.Credits;
+        if (!_shop.UsePencil(ShopMachineKind.NumberPencil, ref credits, ItemAffinity.OfSlot(category), true,
+                YachtScoreRules.GetLogName(category)))
             return false;
+        SpendShopCredits(Growth.Credits - credits);
 
         YachtPointEnum previous = _activeYachtPointTypes[slotIndex];
         _activeYachtPointTypes[slotIndex] = category;
         WriteShopLog("pencil_number", slotIndex.ToString(), YachtScoreRules.GetLogName(previous),
             YachtScoreRules.GetLogName(category));
         YachtPointTypesChanged?.Invoke();
+        ShopChanged?.Invoke();
         return true;
     }
 
+    /// <summary>A paid use of the special pencil: shows a new strip of three categories (spec 5.4.2).</summary>
+    public bool TryDrawPencilOffers()
+    {
+        if (!CanPayShop(ShopMachineKind.SpecialPencil))
+            return false;
+
+        int credits = Growth.Credits;
+        OfferStrip<YachtPointEnum> strip = _shop.Use(_shop.Special, ref credits);
+        if (strip == null)
+            return false;
+        SpendShopCredits(Growth.Credits - credits);
+        WriteShopLog("pencil_offer", string.Join(";", strip.Shown.Select(YachtScoreRules.GetLogName)), string.Empty,
+            string.Empty);
+        ShopChanged?.Invoke();
+        return true;
+    }
+
+    /// <summary>Takes <paramref name="newType"/> from the special pencil's strip and writes it into the slot (paid when drawn).</summary>
     public bool TryReplaceYachtPointType(int slotIndex, YachtPointEnum newType)
     {
-        if (!CanUseShopAction(ShopAction.SpecialPencil))
+        if (!CanUseShop || _shop == null)
             return false;
 
         if (slotIndex < 0 || slotIndex >= _activeYachtPointTypes.Count)
             return false;
 
-        if (newType == YachtPointEnum.NONE || !_pencilOffers.Contains(newType))
+        int offer = newType == YachtPointEnum.NONE ? -1 : IndexOf(PencilOffers, newType);
+        if (offer < 0)
             return false;
 
         if (_activeYachtPointTypes[slotIndex] == newType)
             return false;
 
-        if (!_shopVisit.TryUse(ShopAction.SpecialPencil))
+        if (!_shop.Take(_shop.Special, offer))
             return false;
 
         YachtPointEnum previousType = _activeYachtPointTypes[slotIndex];
@@ -345,71 +404,78 @@ public class GameManager : MonoBehaviour
         WriteShopLog("pencil_special", slotIndex.ToString(), YachtScoreRules.GetLogName(previousType),
             YachtScoreRules.GetLogName(newType));
         YachtPointTypesChanged?.Invoke();
+        ShopChanged?.Invoke();
         return true;
+    }
+
+    static int IndexOf<T>(IReadOnlyList<T> list, T item)
+    {
+        for (int i = 0; i < list.Count; i++)
+        {
+            if (EqualityComparer<T>.Default.Equals(list[i], item))
+                return i;
+        }
+
+        return -1;
+    }
+
+    void SpendShopCredits(int cost)
+    {
+        if (cost > 0 && !Growth.TrySpendCredits(cost))
+            Debug.LogError($"GameManager: shop cost {cost} could not be spent from {Growth.Credits} credits.", this);
     }
 
     int ComputeMaxRerolls() =>
         startingRerolls + (stickerBoard != null ? stickerBoard.Count(StickerEffect.DiceReroll) : 0);
 
-    StrategyProfile CurrentStickerProfile() =>
-        StrategyProfile.Evaluate(_activeYachtPointTypes,
-            (IReadOnlyList<YachtPointEnum>)yachtPointTypes ?? Array.Empty<YachtPointEnum>(), stickerTuning);
-
     IReadOnlyList<StickerId> CurrentStickerPool() => StickerCatalog.PoolFor(MaxPlayerFace, _activeYachtPointTypes);
 
-    /// <summary>Opens the sticker printer for this shop visit; the first open prints the strip, later opens show the same strip.</summary>
-    public bool TryOpenStickerPrinter()
-    {
-        if (!CanUseShop || !_stickerPrinter.VisitOpen)
-            return false;
-
-        if (_stickerPrinter.EnsureFirstPrint(CurrentStickerProfile(), _stickerRandom, CurrentStickerPool()))
-            StickerPrinterChanged?.Invoke();
-        return true;
-    }
-
+    /// <summary>
+    /// A paid use of the printer: prints a new strip of three stickers (the first print of a visit is paid too). An
+    /// unpicked strip counts as passed over; printing again after a pick is allowed (spec 5.4.2).
+    /// </summary>
     public bool TryReprintStickers()
     {
-        if (!CanUseShop
-            || !_stickerPrinter.TryReprint(CurrentStickerProfile(), Growth.Credits, _stickerRandom, out int cost, CurrentStickerPool()))
+        if (!CanPayShop(ShopMachineKind.Printer))
             return false;
 
-        if (cost > 0 && !Growth.TrySpendCredits(cost))
-            Debug.LogError($"GameManager: sticker reprint cost {cost} could not be spent from {Growth.Credits} credits.", this);
+        int credits = Growth.Credits;
+        _shop.Printer.Pool = CurrentStickerPool();
+        if (_shop.Use(_shop.Printer, ref credits) == null)
+            return false;
+        SpendShopCredits(Growth.Credits - credits);
         StickerPrinterChanged?.Invoke();
+        ShopChanged?.Invoke();
         return true;
     }
 
     public bool TryPickSticker(int index)
     {
-        if (!CanUseShop || !_stickerPrinter.TryPick(index, out StickerId id))
+        if (!CanUseShop || _shop == null || !_shop.Printer.TryPeek(index, out StickerId id)
+            || !_shop.Take(_shop.Printer, index))
             return false;
 
         stickerBoard?.Apply(id);
         _maxRerollsPerTurn = ComputeMaxRerolls();
         RefillRerolls();
         StickerPrinterChanged?.Invoke();
+        ShopChanged?.Invoke();
         return true;
     }
 
-    /// <summary>Must not throw: StickerPrinterState raises PrintResolved mid-update.</summary>
-    void WriteStickerPrintLog(StickerPrintOutcome outcome)
+    /// <summary>Must not throw: ShopSession raises EventClosed in the middle of a shop action.</summary>
+    void WriteOfferLog(ShopEvent e)
     {
         try
         {
-            StickerPrint print = outcome.Print;
-            bool picked = outcome.PickedIndex >= 0 && outcome.PickedIndex < print.Shown.Count;
-            _playLog?.WriteStickerPrint(new StickerPrintLogEntry(RunSeed, stickerTuning.ConditionName, CurrentDuel,
-                outcome.VisitPrintIndex, outcome.Paid, outcome.Cost, outcome.PityBefore, print.Profile.Describe(),
-                print.Shown.Select(id => id.Key).ToArray(), print.BaseProbs, print.FinalProbs,
-                print.TopProbBase, print.TopProbFinal, print.StrategyProbBase, print.StrategyProbFinal,
-                print.Modules?.ToArray() ?? Array.Empty<string>(),
-                picked ? print.Shown[outcome.PickedIndex].Key : string.Empty,
-                picked ? outcome.PickedTier.ToString().ToLowerInvariant() : string.Empty));
+            _playLog?.WriteOffer(new OfferLogEntry(RunSeed, RollCondition, offerTuning?.ConditionName ?? "all",
+                CurrentDuel, ShopSession.LogName(e.Machine), e.UseIndex, e.Cost, e.Free, e.PityBefore, e.Weights,
+                e.Shown, e.BaseProbs, e.FinalProbs, e.TopProbBase, e.TopProbFinal, e.Modules, e.HadTop, e.Picked,
+                e.PickedTop));
         }
-        catch (Exception e)
+        catch (Exception ex)
         {
-            Debug.LogException(e, this);
+            Debug.LogException(ex, this);
         }
     }
 
@@ -453,37 +519,31 @@ public class GameManager : MonoBehaviour
         return true;
     }
 
-    void ClearGachaOffers()
-    {
-        if (_gachaOffers.Count == 0)
-            return;
-        _gachaOffers.Clear();
-        GachaOffersChanged?.Invoke();
-    }
-
-    /// <summary>Draws this visit's gacha offers once; later calls keep the same offers.</summary>
+    /// <summary>A paid use of the gacha: shows three new dice (an untaken strip counts as passed over).</summary>
     public bool TryRollGacha()
     {
-        if (_gachaOffers.Count > 0)
-            return true;
-        if (!CanUseShopAction(ShopAction.Gacha) || _shopRandom == null)
+        if (!CanPayShop(ShopMachineKind.Gacha))
             return false;
 
-        _gachaOffers.AddRange(GachaRoller.Roll(_shopRandom));
-        WriteShopLog("gacha_offer", string.Join(";", _gachaOffers), string.Empty, string.Empty);
+        int credits = Growth.Credits;
+        OfferStrip<DieKind> strip = _shop.Use(_shop.Gacha, ref credits);
+        if (strip == null)
+            return false;
+        SpendShopCredits(Growth.Credits - credits);
+        WriteShopLog("gacha_offer", string.Join(";", strip.Shown), string.Empty, string.Empty);
         GachaOffersChanged?.Invoke();
+        ShopChanged?.Invoke();
         return true;
     }
 
-    /// <summary>Takes one gacha offer: replaceIndex -1 adds it, otherwise replaces that die. Uses the visit's gacha action.</summary>
+    /// <summary>Takes one gacha offer: replaceIndex -1 adds it, otherwise replaces that die (paid when rolled).</summary>
     public bool TryTakeGachaDie(int offerIndex, int replaceIndex = -1)
     {
-        if (offerIndex < 0 || offerIndex >= _gachaOffers.Count || !CanUseShopAction(ShopAction.Gacha))
+        if (!CanUseShop || _shop == null || !_shop.Gacha.TryPeek(offerIndex, out DieKind kind))
             return false;
 
-        DieKind kind = _gachaOffers[offerIndex];
         bool canApply = replaceIndex < 0 ? CanAddPlayerDie(kind) : CanReplacePlayerDie(replaceIndex, kind);
-        if (!canApply || !_shopVisit.TryUse(ShopAction.Gacha))
+        if (!canApply || !_shop.Take(_shop.Gacha, offerIndex))
             return false;
 
         string before = string.Empty;
@@ -496,6 +556,10 @@ public class GameManager : MonoBehaviour
         bool applied = replaceIndex < 0 ? TryAddPlayerDie(kind) : TryReplacePlayerDie(replaceIndex, kind);
         if (applied)
             WriteShopLog("gacha_take", replaceIndex < 0 ? "add" : "replace:" + replaceIndex, before, kind.ToString());
+        else
+            Debug.LogError($"GameManager: the gacha die {kind} was taken but could not be placed.", this);
+        GachaOffersChanged?.Invoke();
+        ShopChanged?.Invoke();
         return applied;
     }
 
@@ -566,9 +630,10 @@ public class GameManager : MonoBehaviour
         PlayerDiceChanged?.Invoke();
     }
 
+    /// <summary>A paid use of the face pencil: sets one face of one of the player's dice.</summary>
     public bool TrySetTemplateDieFaceValue(int dieIndex, int faceIndex, int value)
     {
-        if (!CanUseShopAction(ShopAction.FacePencil))
+        if (!CanPayShop(ShopMachineKind.FacePencil))
             return false;
 
         Die die = GetTemplateDie(dieIndex);
@@ -584,13 +649,18 @@ public class GameManager : MonoBehaviour
         if (die.GetFaceValue(faceIndex) == value)
             return false;
 
-        if (!_shopVisit.TryUse(ShopAction.FacePencil))
-            return false;
-
         int oldValue = die.GetFaceValue(faceIndex);
+        int credits = Growth.Credits;
+        if (!_shop.UsePencil(ShopMachineKind.FacePencil, ref credits, ItemAffinity.OfFaceEdit(oldValue, value), false,
+                string.Format(System.Globalization.CultureInfo.InvariantCulture, "die{0}.face{1}:{2}->{3}",
+                    dieIndex, faceIndex, oldValue, value)))
+            return false;
+        SpendShopCredits(Growth.Credits - credits);
+
         die.SetFaceValue(faceIndex, value);
         WriteShopLog("pencil_face", $"die:{dieIndex};face:{faceIndex}", oldValue.ToString(), value.ToString());
         PlayerDiceChanged?.Invoke();
+        ShopChanged?.Invoke();
         return true;
     }
 
@@ -1009,12 +1079,12 @@ public class GameManager : MonoBehaviour
             return;
 
         Phase = ProgressPhase.Shop;
-        _shopVisit.Reset();
-        ClearGachaOffers();
-        _pencilOffers.Clear();
-        _pencilOffers.AddRange(CategoryOfferDrawer.Draw(PencilRules.SpecialWeights(pencilOfferWeights), _activeYachtPointTypes,
-            CategoryOfferDrawer.DefaultOfferCount, _shopRandom));
-        _stickerPrinter.BeginVisit(stickerBoard != null ? stickerBoard.Count(StickerEffect.ShopFreeReprint) : 0);
+        // Prices start at the bottom of each ladder; every ShopFreeReprint sticker is one free use per machine.
+        _shop?.BeginVisit(stickerBoard != null ? stickerBoard.Count(StickerEffect.ShopFreeReprint) : 0,
+            stickerBoard != null ? stickerBoard.Count(StickerEffect.ShopDiscount) : 0);
+        GachaOffersChanged?.Invoke();
+        StickerPrinterChanged?.Invoke();
+        ShopChanged?.Invoke();
         UIManager.Instance?.PushPanel(UIPanelType.SHOP_PANEL);
         DuelChanged?.Invoke();
     }
@@ -1066,8 +1136,11 @@ public class GameManager : MonoBehaviour
         if (!CanUseShop)
             return;
 
-        _stickerPrinter.EndVisit();
+        // Strips and rejections go before ShopFinished hands over; pity and strategy weights stay for the run.
+        _shop?.EndVisit();
+        GachaOffersChanged?.Invoke();
         StickerPrinterChanged?.Invoke();
+        ShopChanged?.Invoke();
         UIManager.Instance?.CloseAllShopPanels();
         if (ShopFinished != null)
             ShopFinished.Invoke();
@@ -1206,8 +1279,8 @@ public class GameManager : MonoBehaviour
             WriteRunLog(runAlreadyEnded ? _runEndReason : PlayLogOutcome.Quit);
         }
 
-        // Quitting in the shop leaves the visit open; end it so its last print is logged.
-        _stickerPrinter?.EndVisit();
+        // Quitting in the shop leaves the visit open; end it so its last uses are logged.
+        _shop?.EndVisit();
 
         _playLog?.Dispose();
         _playLog = null;

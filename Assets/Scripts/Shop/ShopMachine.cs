@@ -61,7 +61,7 @@ namespace DieDiceDie.Shop
 
                 foreach (ShopAction a in actions)
                 {
-                    if (!game.ShopVisit.IsUsed(a))
+                    if (!game.IsShopActionSpent(a))
                         return false;
                 }
 

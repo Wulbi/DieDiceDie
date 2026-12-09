@@ -6,27 +6,33 @@ using UnityEngine;
 
 public class StickerArtTests
 {
+    // 29 basic stickers, 28 clean sprites: only the shop discount sticker borrows art (the credit purse).
     [Test]
-    public void BasicCatalogUsesAll28DistinctCleanSprites()
+    public void BasicCatalogUsesAll28CleanSprites_OnlyDiscountShares()
     {
+        Assert.That(StickerCatalog.All.Count, Is.EqualTo(29));
         var sprites = new HashSet<Sprite>();
         var textures = new HashSet<Texture2D>();
         foreach (StickerId id in StickerCatalog.All)
         {
             Sprite sprite = StickerArt.SpriteFor(id);
             Assert.That(sprite, Is.Not.Null, id.Key);
+            Assert.That(sprite.texture.width, Is.EqualTo(sprite.texture.height));
+            if (id.Effect == StickerEffect.ShopDiscount)
+                continue;
             Assert.That(sprites.Add(sprite), Is.True, id.Key + " reused another basic sticker's art.");
             Assert.That(textures.Add(sprite.texture), Is.True, id.Key);
-            Assert.That(sprite.texture.width, Is.EqualTo(sprite.texture.height));
         }
         Assert.That(sprites.Count, Is.EqualTo(28));
+        Assert.That(StickerArt.SpriteFor(StickerId.Common(StickerEffect.ShopDiscount)),
+            Is.SameAs(StickerArt.SpriteFor(StickerId.Common(StickerEffect.CreditGain))));
     }
 
     [Test]
     public void EveryReachableStickerHasMatchingTextureAndUnclippedUv()
     {
         var pool = StickerCatalog.PoolFor(20, null);
-        Assert.That(pool.Count, Is.EqualTo(56));
+        Assert.That(pool.Count, Is.EqualTo(57), "29 basic + flat/mult for 7..20");
         foreach (StickerId id in pool)
         {
             Sprite sprite = StickerArt.SpriteFor(id);
@@ -44,6 +50,7 @@ public class StickerArtTests
     [TestCase(StickerEffect.CreditGain, "14-credit-purse")]
     [TestCase(StickerEffect.DiceReroll, "15-reroll-oath")]
     [TestCase(StickerEffect.AllFlat, "16-devils-seal")]
+    [TestCase(StickerEffect.ShopDiscount, "14-credit-purse")]
     public void CommonEffectsKeepTheirOwnSymbols(StickerEffect effect, string name)
     {
         Assert.That(StickerArt.SpriteFor(StickerId.Common(effect)).name, Is.EqualTo(name));

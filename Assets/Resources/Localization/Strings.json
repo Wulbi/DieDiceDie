@@ -362,8 +362,8 @@
         },
         {
             "key": "sticker.shop_free_reprint",
-            "ko": "상점 무료 다시 뽑기 +1",
-            "en": "Shop free reprint +1"
+            "ko": "상점 무료 이용 +1",
+            "en": "Free shop use +1"
         },
         {
             "key": "sticker.credit_gain",
@@ -379,6 +379,11 @@
             "key": "sticker.all_flat",
             "ko": "모든 기록 +{0}",
             "en": "All scores +{0}"
+        },
+        {
+            "key": "sticker.shop_discount",
+            "ko": "상점 가격 −{0}%",
+            "en": "Shop prices −{0}%"
         },
         {
             "key": "ui.shop.next_round",
@@ -617,13 +622,23 @@
         },
         {
             "key": "ui.shop.panel.dice.used",
-            "ko": "이번 방문의 주사위를 가져갔습니다.",
-            "en": "You have taken a die this visit."
+            "ko": "주사위를 가져갔습니다. 다시 뽑을 수 있습니다.",
+            "en": "You took a die. You can roll again."
         },
         {
             "key": "ui.shop.panel.unavailable",
             "ko": "지금은 상점을 이용할 수 없습니다.",
             "en": "The shop is unavailable right now."
+        },
+        {
+            "key": "ui.shop.panel.cant_afford",
+            "ko": "크레딧이 부족합니다 (다음 이용 {0}).",
+            "en": "Not enough credits (next use {0})."
+        },
+        {
+            "key": "ui.shop.panel.reroll",
+            "ko": "다시 뽑기 · {0}",
+            "en": "Draw again · {0}"
         },
         {
             "key": "ui.shop.panel.dice.roll_hint",
@@ -632,8 +647,8 @@
         },
         {
             "key": "ui.shop.panel.dice.roll",
-            "ko": "주사위 뽑기 · 무료",
-            "en": "Reveal dice · Free"
+            "ko": "주사위 뽑기 · {0}",
+            "en": "Reveal dice · {0}"
         },
         {
             "key": "ui.shop.panel.dice.pick_hint",
@@ -711,6 +726,16 @@
             "en": "2. Choose a new hand for slot {0}."
         },
         {
+            "key": "ui.shop.panel.pencil.special_draw",
+            "ko": "족보 후보 뽑기 · {0}",
+            "en": "Draw hands · {0}"
+        },
+        {
+            "key": "ui.shop.panel.pencil.special_draw_hint",
+            "ko": "족보 후보 3개를 뽑은 뒤 하나를 점수표 칸에 쓰세요.",
+            "en": "Draw three hands, then write one into a scorecard slot."
+        },
+        {
             "key": "ui.shop.panel.pencil.pick_die",
             "ko": "1. 면을 고칠 주사위를 고르세요.",
             "en": "1. Choose the die you want to edit."
@@ -772,13 +797,18 @@
         },
         {
             "key": "ui.shop.panel.sticker.empty",
-            "ko": "지금은 인쇄된 스티커가 없습니다.",
-            "en": "There are no printed stickers right now."
+            "ko": "인쇄하면 스티커 3장이 나옵니다.",
+            "en": "Print to see three stickers."
         },
         {
             "key": "ui.shop.panel.sticker.reprint",
             "ko": "다시 뽑기 · {0}",
             "en": "Reprint · {0}"
+        },
+        {
+            "key": "ui.shop.panel.sticker.print",
+            "ko": "인쇄 · {0}",
+            "en": "Print · {0}"
         },
         {
             "key": "ui.shop.panel.sticker.picked",

@@ -5,7 +5,8 @@ namespace DieDiceDie.Stickers
 {
     public static class StickerText
     {
-        public static string Describe(StickerId id, StickerTuning t)
+        /// <param name="pricing">The live shop pricing (the discount sticker's percentage); null = default pricing.</param>
+        public static string Describe(StickerId id, StickerTuning t, ShopPricing pricing = null)
         {
             var inv = CultureInfo.InvariantCulture;
             switch (id.Effect)
@@ -23,7 +24,8 @@ namespace DieDiceDie.Stickers
                 case StickerEffect.DiceReroll:
                     return Localization.Get("sticker.dice_reroll");
                 case StickerEffect.ShopDiscount:
-                    return Localization.Get("sticker.shop_discount", new ShopPricing().discountPercentPerSticker.ToString(inv));
+                    return Localization.Get("sticker.shop_discount",
+                        (pricing ?? new ShopPricing()).discountPercentPerSticker.ToString(inv));
                 default:
                     return Localization.Get("sticker.all_flat", t.allFlatBonus.ToString(inv));
             }

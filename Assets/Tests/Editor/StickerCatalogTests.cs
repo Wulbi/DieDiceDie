@@ -159,12 +159,18 @@ public class StickerCatalogTests
         Assert.AreEqual("Ones ×4", StickerText.Describe(StickerId.Mult(YachtPointEnum.ONES), te));
         Assert.AreEqual("Fives ×1.6", StickerText.Describe(StickerId.Mult(YachtPointEnum.FIVES), te));
         Assert.AreEqual("Credit gain +25%", StickerText.Describe(StickerId.Common(StickerEffect.CreditGain), te));
+        Assert.AreEqual("Free shop use +1", StickerText.Describe(StickerId.Common(StickerEffect.ShopFreeReprint), te));
+        Assert.AreEqual("Shop prices −25%", StickerText.Describe(StickerId.Common(StickerEffect.ShopDiscount), te));
         DieDiceDie.Localization.Language = "ko";
         var t = new StickerTuning();
         Assert.AreEqual("포 카드 +5", StickerText.Describe(StickerId.Flat(YachtPointEnum.FOURKIND), t));
         Assert.AreEqual("에이스 ×4", StickerText.Describe(StickerId.Mult(YachtPointEnum.ONES), t));
         Assert.AreEqual("파이브 ×1.6", StickerText.Describe(StickerId.Mult(YachtPointEnum.FIVES), t));
         Assert.AreEqual("크레딧 획득 +25%", StickerText.Describe(StickerId.Common(StickerEffect.CreditGain), t));
-        Assert.AreEqual("상점 무료 다시 뽑기 +1", StickerText.Describe(StickerId.Common(StickerEffect.ShopFreeReprint), t));
+        Assert.AreEqual("상점 무료 이용 +1", StickerText.Describe(StickerId.Common(StickerEffect.ShopFreeReprint), t));
+        Assert.AreEqual("상점 가격 −25%", StickerText.Describe(StickerId.Common(StickerEffect.ShopDiscount), t));
+        // The live pricing decides the percentage (GameManager passes its ShopPricing).
+        var pricing = new DieDiceDie.Shop.Offers.ShopPricing { discountPercentPerSticker = 30 };
+        Assert.AreEqual("상점 가격 −30%", StickerText.Describe(StickerId.Common(StickerEffect.ShopDiscount), t, pricing));
     }
 }

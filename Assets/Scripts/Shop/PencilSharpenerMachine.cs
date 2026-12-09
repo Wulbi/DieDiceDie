@@ -99,7 +99,6 @@ namespace DieDiceDie.Shop
         ShopInteraction _interaction;
 
         GameManager _game;
-        ShopVisitState _visit;
 
         bool _focused;
         int _hovered = -1;
@@ -284,8 +283,7 @@ namespace DieDiceDie.Shop
             if (_game == null)
                 return;
 
-            _visit = _game.ShopVisit;
-            _visit.Changed += Sync;
+            _game.ShopChanged += Sync;
             _game.YachtPointTypesChanged += Sync;
             _game.PlayerDiceChanged += Sync;
             _game.DuelChanged += Sync;
@@ -295,15 +293,13 @@ namespace DieDiceDie.Shop
         {
             if (_game != null)
             {
+                _game.ShopChanged -= Sync;
                 _game.YachtPointTypesChanged -= Sync;
                 _game.PlayerDiceChanged -= Sync;
                 _game.DuelChanged -= Sync;
             }
 
-            if (_visit != null)
-                _visit.Changed -= Sync;
             _game = null;
-            _visit = null;
         }
 
         /// <summary>Makes the pencils and targets match the game: which pencils are used or useless, current values.</summary>
@@ -315,7 +311,7 @@ namespace DieDiceDie.Shop
             for (int k = 0; k < 3; k++)
             {
                 var kind = (PencilKind)k;
-                _used[k] = _game != null && _game.ShopVisit.IsUsed(PencilFlow.ActionOf(kind));
+                _used[k] = _game != null && _game.IsShopActionSpent(PencilFlow.ActionOf(kind));
                 _usable[k] = _game != null && HasChoice(kind);
             }
 
