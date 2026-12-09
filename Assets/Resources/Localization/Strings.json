@@ -341,6 +341,21 @@
             "en": "Total"
         },
         {
+            "key": "ui.scorecard.dice",
+            "ko": "주사위",
+            "en": "Dice"
+        },
+        {
+            "key": "ui.scorecard.score",
+            "ko": "점수",
+            "en": "Score"
+        },
+        {
+            "key": "ui.scorecard.bonus",
+            "ko": "보너스",
+            "en": "Bonus"
+        },
+        {
             "key": "ui.scorecard.heading",
             "ko": "내 점수표",
             "en": "Your Scorecard"
