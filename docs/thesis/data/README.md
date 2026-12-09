@@ -6,7 +6,7 @@
 
 열: `scorecard,condition,start_pity,k,hit_rate`
 
-- `hit_rate`: 한 번의 상점 방문에서 처음 k번 인쇄 안에 **가장 강한 전략의 스티커**(Top 등급: 카테고리 세기가 최댓값인 스티커)가 한 장 이상 나온 시행의 누적 비율이다. 전략 스티커 전체가 아니다. 예를 들어 fourkind_yacht에서 Top 등급은 28장 중 4장이고, Top과 Weaker를 합치면 28장 중 12장이다.
+- `hit_rate`: 한 번의 상점 방문에서 처음 k번 인쇄 안에 **가장 강한 전략의 스티커**(Top 등급: 카테고리 세기가 최댓값인 스티커)가 한 장 이상 나온 시행의 누적 비율이다. 전략 스티커 전체가 아니다. 예를 들어 fourkind_yacht에서 Top 등급은 29장 중 4장이고, Top과 Weaker를 합치면 29장 중 12장이다(29장 = 족보별 Flat·Mult 24장 + 공용 5장, 공용에는 ShopDiscount 포함).
 - 족보판(scorecard) 3종:
   - `fourkind_yacht`: ONES→FOURKIND, TWOS→YACHT
   - `straights`: ONES→SSTRAIGHT, TWOS→LSTRAIGHT
@@ -16,7 +16,7 @@
 - 설정: 시행 20000회, 시드 12345.
 - 각 시행은 (시드, 시행 번호)에서 파생한 자체 난수열을 쓴다. 따라서 k=1에서 차이가 날 수 없는 조건끼리는 값이 정확히 같다.
 - none, strategy, reject 행은 Pity 모듈이 꺼져 있어 `start_pity` 값과 관계없이 동일하다.
-- 재생성: `StickerHitCurveTests.RegenerateThesisCsv`(Explicit)를 Unity Test Runner에서 실행한다.
+- 재생성: `StickerHitCurveTests.RegenerateThesisCsv`(Explicit)를 Unity Test Runner에서 실행한다(전체 이름 필터 `-testFilter "StickerHitCurveTests.RegenerateThesisCsv"`, 약 15초). 지금 파일은 ShopDiscount를 넣은 29장 풀로 다시 만든 것이다(2026-12-09).
 
 ## shop_hit_curves.csv
 
@@ -43,10 +43,24 @@
 
 숨은 보정 조건별로 런 시뮬레이터(`RunSimulator`)를 돌린 집계다(spec §5.6). 게임과 같은 점수 규칙·기대값 엔진·Null AI(`NullTurnPlanner`)·굴림 결정 지점(`RollResolver`)·상점 뽑기 코드를 쓴다.
 
+> **지금 커밋된 sim_*.csv는 최종 검토 수정 1·2 이전 코드로 만든 것이다(2026-12-09).** 그래서 아래 편향이 그대로 들어 있다.
+>
+> - **Null 쪽 DDA 읽기 시점(수정 1):** Null 쪽(행동 허용 오차·확률 기울기)과 `dda_*` 열이 Null 턴 시작, 곧 플레이어가 이번 턴을 이미 기록한 뒤에 점수 차를 읽었다. 그래서 Null 쪽은 플레이어 한 턴만큼 "앞섬"으로 기운다(아래 "해석할 때 주의").
+> - **"앞서면 허용 오차 0"이 행동 손잡이와 무관하게 적용됨(수정 2):** none을 포함한 모든 조건에서, 플레이어가 앞선 턴(기대값 봇 약 87%)에 Null은 늘 최선을 두었다. 그래서 none 행도 보정이 없는 기준선이 아니다.
+> - **차선 판정:** 오차 허용 없이(손실 > 0) 셌으므로 `null_suboptimal_ratio`에 부동소수 잡음이 섞였을 수 있다.
+>
+> 지금 코드는 셋 다 고쳤다.
+>
+> - 턴 시작 읽기를 공용 도우미 `TurnStartReading`으로 통일했다(양쪽이 같은 수의 턴을 마친 때).
+> - "앞섬 → 0"은 행동 손잡이가 켜진 조건에서만 적용한다.
+> - 차선 판정은 손실 > 1e-9로 센다.
+>
+> 데이터는 이 수정과 함께 다시 만들지 않았다. 대결마다 밴드를 따로 두는 구성으로 밴드를 다시 맞춘 뒤(아래 "밴드"의 사용자 결정) 한 번에 다시 만든다. 그 전까지 sim_*.csv의 조건별 DDA 비교와 none 기준선은 논문 근거로 쓰지 않는다. 아래 밴드 표와 승률도 수정 전 코드의 값이다.
+
 ### 실행 설정
 
 - 재생성: `SimThesisDataGenerators.RegenerateThesisData`(Explicit). 클래스 이름 필터는 Explicit 테스트까지 돌리므로 **전체 이름**으로 실행한다: `-testFilter "DieDiceDie.Tests.SimThesisDataGenerators.RegenerateThesisData"`. 밴드 확인은 `...SimThesisDataGenerators.CalibrateBands`(none 조건 500런의 대결 번호별 승률을 로그에 찍음).
-- 이어서 돌리기(배치): 전체가 몇 시간 걸리므로 (조건, 봇, 시드 블록)마다 배치로 나눈다. 기대값 봇 구성은 500런씩 4블록(시드 12345 + 500k ..), 무작위 봇 구성은 빨라서 2000런 한 배치. 끝난 배치는 바로 프로젝트 루트의 `SimParts/`(커밋하지 않음)에 파일 하나로 저장하고(임시 이름으로 쓴 뒤 이름 바꾸기), 같은 명령을 다시 실행하면 파일이 있는 배치는 건너뛴다. 그래서 컴퓨터가 멈춰도 잃는 것은 돌던 배치 하나다. `SimParts/fingerprint.txt`(N, 블록 크기, 첫 시드, 고정소수 배율, 조건 목록, 밴드 값)가 지금 설정과 다르면 옛 배치 파일을 지우고 처음부터 한다. 모든 배치가 모이면 조건 순서·블록 순서로 합쳐 CSV 다섯 개를 쓴다. 진행은 Unity 로그에 `[SimThesisData] batch i/34 …`로 찍힌다. CSV를 다 만든 뒤 `SimParts/`는 지워도 된다(이번 생성분은 지웠다).
+- 이어서 돌리기(배치): 전체가 몇 시간 걸리므로 (조건, 봇, 시드 블록)마다 배치로 나눈다. 기대값 봇 구성은 500런씩 4블록(시드 12345 + 500k ..), 무작위 봇 구성은 빨라서 2000런 한 배치. 끝난 배치는 바로 프로젝트 루트의 `SimParts/`(커밋하지 않음)에 파일 하나로 저장하고(임시 이름으로 쓴 뒤 이름 바꾸기), 같은 명령을 다시 실행하면 파일이 있는 배치는 건너뛴다. 그래서 컴퓨터가 멈춰도 잃는 것은 돌던 배치 하나다. `SimParts/fingerprint.txt`(코드 버전 `SimCodeVersion`, N, 블록 크기, 첫 시드, 고정소수 배율, 조건 목록, 밴드 값, `DdaTuning`·`StrategyTuning`·`ShopPricing`·조건별 `OfferTuning`의 값)가 지금 설정과 다르면 옛 배치 파일을 지우고 처음부터 한다. 모든 배치가 모이면 조건 순서·블록 순서로 합쳐 CSV 다섯 개를 쓴다. 진행은 Unity 로그에 `[SimThesisData] batch i/34 …`로 찍힌다. CSV를 다 만든 뒤 `SimParts/`는 지워도 된다(이번 생성분은 지웠다).
 - N = 구성마다 런 2000회, 시드 12345..(12345 + N − 1). 모든 구성이 같은 시드 목록을 쓴다(공통 난수: 조건 차이가 시드 차이로 흐려지지 않음). 같은 시드 → 같은 CSV(바이트 단위). 집계의 합은 모두 정수다(확률·기대 점수·W 같은 소수 값은 1e-9 단위 고정소수로 더함). 그래서 더하는 순서와 무관하게 정확히 같고, 스레드 수나 배치 나누기·이어 돌리기와 상관없이 한 번에 돌린 것과 같은 CSV가 나온다(`SimBatchTests`가 확인).
 - 구성(행): 주사위 조건 `RollConditions.Names` 8종 × 기대값 봇(`ev`) × 상점 정책 "전략 추종"(`follow`), 그리고 무작위 봇(`random`) × none·all 2종. 모두 10구성.
 - 상점 조건(`shop_condition`): 주사위 조건이 `all`일 때만 상점 보정 모듈 전부(strategy+pity+reject = `all`), 나머지는 전부 끔(`none`). 그래서 `none` 행은 숨은 보정이 하나도 없는 게임이고, 다른 조건은 대결 루프 모듈만 다르다. 상점 모듈별 효과는 `shop_hit_curves.csv`가 따로 보여 준다.
@@ -59,9 +73,9 @@
 
 | 이름 | 켜진 모듈 |
 |---|---|
-| none | 없음 (정확한 균등, Null은 밴드 ε만) |
+| none | 없음 (정확한 균등. Null 허용 오차는 점수 차와 무관하게 늘 밴드 ε_band) |
 | nearmiss | 니어미스(플레이어 굴림) |
-| dda-null-behavior | Null 행동: 플레이어가 뒤질 때 허용 오차 ε_band + ε_dda·s |
+| dda-null-behavior | Null 행동: 플레이어가 뒤질 때 허용 오차 ε_band + ε_dda·s, 앞설 때 0(늘 최선), 차이 5 이내면 ε_band |
 | dda-null-prob | Null 확률 기울기 |
 | dda-null | Null 행동 + Null 확률 |
 | dda-player | 플레이어 도움 |
@@ -88,10 +102,10 @@
 | nearmiss_failed_dice, nearmiss_almost_share | 후보가 하나뿐이고 아까운 눈 A가 있는 플레이어 주사위 중 도움 되는 눈 S가 안 나온 수, 그중 A가 나온 비율(= 니어미스 빈도). S·A는 니어미스 모듈과 같은 코드(`NearMissAdjuster.TryFaceRoles`)로 매 조건에서 계산하므로 none에서는 우연한 기준값이다(D6에서 S 1개·A 2개면 2/5) |
 | candidate_dice, candidate_success_rate | 후보가 하나뿐이고 그 칸에 도움 되는 눈이 있는 플레이어 주사위 수, 나온 눈이 그 칸의 이득 g &gt; 0인 비율(실현값) |
 | candidate_success_prob_base, candidate_success_prob_final | 같은 주사위들에서 g &gt; 0인 눈의 확률 합의 평균, 보정 전(균등) / 보정 후. final ≥ base가 "플레이어 쪽 보정은 성공 확률을 떨어뜨리지 않는다"의 확인 |
-| dda_turns | Null 턴 수(DDA 세기는 Null 턴 시작마다 기록, 모든 조건에서 반사실적으로도 기록) |
+| dda_turns | Null 턴 수(Null 턴마다 그 턴의 DDA 세기를 기록, 모든 조건에서 반사실적으로도 기록. 지금 코드는 턴 시작 읽기, 커밋된 CSV는 수정 전의 Null 턴 시작 읽기) |
 | dda_zero_share, dda_behind_share, dda_ahead_share | s = 0(점수 차 5 이내), 플레이어가 뒤짐(s &lt; 0), 앞섬(s &gt; 0) 턴 비율 |
 | dda_abs_mean, dda_share_0_25 … dda_share_75_100 | \|s\| 평균, \|s\|가 (0, .25], (.25, .5], (.5, .75], (.75, 1]인 턴 비율 |
-| null_decisions, null_suboptimal_ratio | Null의 고정 결정 수, 그중 최선이 아니었던(기대 점수 손실 &gt; 0) 비율 |
+| null_decisions, null_suboptimal_ratio | Null의 고정 결정 수, 그중 최선이 아니었던(기대 점수 손실 &gt; 1e-9, 커밋된 CSV는 수정 전이라 &gt; 0) 비율 |
 | null_ev_loss_per_suboptimal, null_ev_loss_per_duel | 차선 한 번당 / 대결 한 번당 기대 점수 손실 |
 | visits, uses_per_visit, credits_left_mean, credits_left_share | 상점 방문 수, 방문당 이용 수(무료 이용 포함), 방문 끝 남은 크레딧 평균, 크레딧이 남은 방문 비율 |
 
@@ -161,7 +175,7 @@ spec §11-1의 목표(none 조건·기대값 봇·전략 추종에서 대결 승
 
 - 시뮬레이터의 프린터는 상점 공용 난수열(`shop`) 하나로 세 기계를 뽑는다. 게임은 스티커 전용 난수열(`_stickerRandom`)을 따로 쓴다. 분포는 같지만 같은 시드에서 나오는 띠의 순서는 게임과 다르다(런 단위로 게임 로그와 1:1 대응하지 않음).
 - DDA 세기는 조건과 무관하게 매 Null 턴 기록한다. none에서도 값이 있는 것은 "보정이 켜졌다면 이 세기였다"는 반사실값이다.
-- DDA 비교 시점: 플레이어 쪽 보정(도움·니어미스)은 플레이어 턴 시작(양쪽이 같은 수의 턴을 마침)에 점수 차를 본다. Null 쪽(행동·확률)과 `dda_*` 열은 Null 턴 시작에 보는데, 이때 플레이어는 이번 턴을 이미 기록했고 Null은 아직이다. 그래서 Null 쪽 읽기는 플레이어 한 턴만큼 "앞섬"으로 기운다(예: 1턴에는 Null 점수가 0). `dda_ahead_share`가 높은 이유의 일부다(기대값 봇 약 0.86~0.90). 플레이어가 대부분 앞서 있다고 읽히므로 Null 확률 기울기가 든 조건(dda-null-prob·dda-null·dda)은 Null을 돕는 쪽으로 작동해 클리어율이 none보다 낮다(24.2% → 19.5~20.2%).
+- DDA 비교 시점(커밋된 CSV, 수정 전 코드): 플레이어 쪽 보정(도움·니어미스)은 플레이어 턴 시작(양쪽이 같은 수의 턴을 마침)에 점수 차를 본다. Null 쪽(행동·확률)과 `dda_*` 열은 Null 턴 시작에 보는데, 이때 플레이어는 이번 턴을 이미 기록했고 Null은 아직이다. 그래서 Null 쪽 읽기는 플레이어 한 턴만큼 "앞섬"으로 기운다(예: 1턴에는 Null 점수가 0). `dda_ahead_share`가 높은 이유의 일부다(기대값 봇 약 0.86~0.90). 플레이어가 대부분 앞서 있다고 읽히므로 Null 확률 기울기가 든 조건(dda-null-prob·dda-null·dda)은 Null을 돕는 쪽으로 작동해 클리어율이 none보다 낮다(24.2% → 19.5~20.2%). 이 차이는 DDA의 효과가 아니라 읽기 시점이 만든 결과다. 지금 코드는 양쪽 모두 턴 시작 읽기(`TurnStartReading`)를 쓴다.
 - 상점 보정 모듈은 `all`에서만 켜진다. `all`과 `dda`의 차이는 니어미스 + 상점 모듈(전략 가중·Pity·거절 감소)의 합이며, 클리어율 차이의 대부분은 상점 모듈이 전략 아이템을 더 자주 보여 준 결과다(nearmiss 단독 조건은 none과 거의 같다).
 - 방문당 이용 수는 spec의 조정 목표(전략 추종 봇이 방문당 2~3회)보다 많다: none·ev 5.26회(방문 1에서 3.50회 → 방문 4에서 7.12회), all·ev 4.46회. 정책이 각 기계의 첫 이용을 낼 수만 있으면 하고(가챠·특수 연필·프린터 = 최소 3회), 수입이 점수와 함께 커져 재이용 문턱(남은 크레딧의 절반)도 쉽게 넘기 때문이다. 가격 조정은 이 작업 범위 밖이라 그대로 두었다. 크레딧은 모든 방문 끝에 남아(`credits_left_share` = 1) "모으기"는 늘 일어난다.
 - 니어미스 no-op: 합산형 칸(숫자 칸이 아닌 초이스·포카드 등)에서 낮은 눈을 고정했을 때 A를 올리면 기대 점수가 떨어지므로 안전 검사가 자주 거절한다. `nearmiss_noop`으로 확인한다.

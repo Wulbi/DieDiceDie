@@ -141,7 +141,10 @@ namespace DieDiceDie.Sim
         public long CandidateDice, CandidateSuccesses;
         public long CandidateSuccessProbBaseSum, CandidateSuccessProbFinalSum;
 
-        /// <summary>DDA reading at each Null turn start (the record is kept in every condition); |S| sum in fixed point.</summary>
+        /// <summary>
+        /// DDA reading of each Null turn: the turn-start reading, both sides at t − 1 turns (kept in every condition);
+        /// |S| sum in fixed point.
+        /// </summary>
         public long DdaTurns, DdaBehindTurns, DdaAheadTurns;
         public long DdaAbsSum;
         public readonly long[] DdaBins = new long[DdaBinCount];

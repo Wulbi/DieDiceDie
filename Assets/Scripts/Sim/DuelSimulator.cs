@@ -39,7 +39,11 @@ namespace DieDiceDie.Sim
         public List<RollResolution> Rolls = new List<RollResolution>();
         public int NullDecisions, NullSubOptimal;
         public double NullEvLoss;
-        /// <summary>DDA reading at the start of each Null turn, signed: S × direction (negative = player behind).</summary>
+        /// <summary>
+        /// DDA reading used by each Null turn, signed: S × direction (negative = player behind). It is the turn-start
+        /// reading (<see cref="TurnStartReading"/>, both sides have finished t − 1 turns), the same one the player's
+        /// rolls of that turn use.
+        /// </summary>
         public List<double> DdaStrengths = new List<double>();
         /// <summary>Near-miss Adjust calls (one per die) that applied / were refused as unsafe (no-op).</summary>
         public int NearMissApplied, NearMissNoOp;
@@ -82,8 +86,11 @@ namespace DieDiceDie.Sim
 
             for (int turn = 1; turn <= turns; turn++)
             {
-                PlayPlayerTurn(s, turn, playerScore, playerEngine, record);
-                PlayNullTurn(s, turn, nullFaces, nullEngine, record);
+                // Spec 5.3.1: one reading per turn, taken before either side plays it, so both compare at equal progress.
+                TurnStartReading start = TurnStartReading.Take(s.Duel, turn, record.PlayerSheet.Total,
+                    record.NullSheet.Total, s.Dda);
+                PlayPlayerTurn(s, start, playerScore, playerEngine, record);
+                PlayNullTurn(s, start, nullFaces, nullEngine, record);
             }
 
             record.PlayerTotal = record.PlayerSheet.Total;
@@ -98,7 +105,8 @@ namespace DieDiceDie.Sim
             return record;
         }
 
-        static void PlayPlayerTurn(DuelSetup s, int turn, ScoreFunction score, ExpectedValueEngine engine, DuelRecord record)
+        static void PlayPlayerTurn(DuelSetup s, TurnStartReading start, ScoreFunction score, ExpectedValueEngine engine,
+            DuelRecord record)
         {
             PlayerLoadout player = s.Player;
             IReadOnlyList<int[]> faces = player.DiceFaces;
@@ -119,7 +127,7 @@ namespace DieDiceDie.Sim
 
             int rerollLimit = player.RerollLimit;
             // RerollsRemaining = rolls left this turn including this one (the game's and the planner's scale).
-            RollPlayer(s, turn, faces, all, values, rerollLimit + 1, intent, record);
+            RollPlayer(s, start, faces, all, values, rerollLimit + 1, intent, record);
             for (int used = 0; used < rerollLimit; used++)
             {
                 int rerollsLeft = rerollLimit - used;
@@ -136,7 +144,7 @@ namespace DieDiceDie.Sim
 
                 if (rolling.Count == 0)
                     break;
-                RollPlayer(s, turn, faces, rolling, values, rerollsLeft, intent, record);
+                RollPlayer(s, start, faces, rolling, values, rerollsLeft, intent, record);
             }
 
             int chosen = s.Bot.ChooseSlot(player.Categories, sheet, values, engine);
@@ -145,8 +153,8 @@ namespace DieDiceDie.Sim
             sheet.TryRecord(chosen, score(player.Categories[chosen], values));
         }
 
-        static void RollPlayer(DuelSetup s, int turn, IReadOnlyList<int[]> faces, List<int> rolling, int[] values,
-            int rollsLeft, RollIntent intent, DuelRecord record)
+        static void RollPlayer(DuelSetup s, TurnStartReading start, IReadOnlyList<int[]> faces, List<int> rolling,
+            int[] values, int rollsLeft, RollIntent intent, DuelRecord record)
         {
             var rollingFaceValues = new List<int[]>(rolling.Count);
             foreach (int i in rolling)
@@ -161,8 +169,7 @@ namespace DieDiceDie.Sim
                     fixedValues.Add(values[i]);
             }
 
-            var state = new RollState(s.Duel, turn, rollsLeft, record.PlayerSheet.Total, record.NullSheet.Total);
-            var request = new RollRequest(RollActor.Player, rollingFaceValues, fixedValues, state, intent);
+            var request = new RollRequest(RollActor.Player, rollingFaceValues, fixedValues, start.StateFor(rollsLeft), intent);
             RollResolution resolution = s.Condition.Resolver.Resolve(request, s.PlayerRolls);
             record.Rolls.Add(resolution);
 
@@ -170,12 +177,10 @@ namespace DieDiceDie.Sim
                 values[rolling[r]] = faces[rolling[r]][resolution.FaceIndices[r]];
         }
 
-        static void PlayNullTurn(DuelSetup s, int turn, List<int[]> faces, ExpectedValueEngine engine, DuelRecord record)
+        static void PlayNullTurn(DuelSetup s, TurnStartReading start, List<int[]> faces, ExpectedValueEngine engine,
+            DuelRecord record)
         {
-            int playerTotal = record.PlayerSheet.Total;
-            int nullTotal = record.NullSheet.Total;
-            DdaReading reading = DdaStrength.Of(playerTotal - nullTotal, s.Dda);
-            record.DdaStrengths.Add(reading.S * reading.Direction);
+            record.DdaStrengths.Add(start.SignedStrength);
 
             var input = new NullTurnInput
             {
@@ -183,8 +188,8 @@ namespace DieDiceDie.Sim
                 Categories = s.Band.Categories,
                 Sheet = record.NullSheet,
                 RerollLimit = s.Band.Rerolls,
-                State = new RollState(s.Duel, turn, s.Band.Rerolls + 1, playerTotal, nullTotal),
-                Tolerance = NullTurnPlanner.Tolerance(reading, s.Band.Epsilon, s.Dda, s.Condition.NullBehavior),
+                State = start.StateFor(s.Band.Rerolls + 1),
+                Tolerance = NullTurnPlanner.Tolerance(start.Dda, s.Band.Epsilon, s.Dda, s.Condition.NullBehavior),
             };
 
             NullTurnResult result = NullTurnPlanner.Plan(input, engine, s.Condition.Resolver, s.NullRolls, record.Rolls);

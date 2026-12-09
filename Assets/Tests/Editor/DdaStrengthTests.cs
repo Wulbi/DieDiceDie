@@ -21,6 +21,8 @@ namespace DieDiceDie.Tests
             Assert.AreEqual(0, NullTurnPlanner.Tolerance(DdaStrength.Of(30, new DdaTuning()), 2.0, new DdaTuning(), true));
         [Test] public void Tolerance_BehindAddsDda() =>
             Assert.AreEqual(2.0 + 3.0 * 0.5, NullTurnPlanner.Tolerance(DdaStrength.Of(-15, new DdaTuning()), 2.0, new DdaTuning(), true), 1e-9);
+        [Test] public void Tolerance_KnobOffAheadKeepsBand() =>
+            Assert.AreEqual(2.0, NullTurnPlanner.Tolerance(DdaStrength.Of(30, new DdaTuning()), 2.0, new DdaTuning(), false), 1e-9);
         [Test] public void Tolerance_KnobOffIgnoresDda() =>
             Assert.AreEqual(2.0, NullTurnPlanner.Tolerance(DdaStrength.Of(-25, new DdaTuning()), 2.0, new DdaTuning(), false), 1e-9);
     }

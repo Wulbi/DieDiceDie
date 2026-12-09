@@ -262,10 +262,11 @@ namespace DieDiceDie.Tests
         [Test] public void LossEndsRun_TieRematchesSameBand()
         {
             // Twin bands: a band re-picked on a tie would change about half the time, so 10 ties all keeping their
-            // band rule that out (a re-picking implementation passes with probability ~1/1024).
+            // band rule that out (a re-picking implementation passes with probability ~1/1024). Ties are rare (about
+            // 4 per 1000 NoShop runs since Null keeps ε_band when the player leads), so the walk stops once it has 10.
             const int wantedTies = 10;
             int ties = 0, losses = 0;
-            for (int seed = 0; seed < 1000 && (seed < 30 || ties < wantedTies); seed++)
+            for (int seed = 0; seed < 5000 && (seed < 30 || ties < wantedTies); seed++)
             {
                 RunRecord r = RunSimulator.Run(Setup(seed, new NoShopPolicy(), bands: TwinBands()));
                 DuelRecord last = r.Duels[r.Duels.Count - 1];

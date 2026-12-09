@@ -10,9 +10,10 @@ namespace DieDiceDie.Tests
 {
     public class DuelSimulatorTests
     {
-        static DuelSetup Setup(int seed, string condition = "none", IPlayerBot bot = null, int band = 0, int duel = 1)
+        static DuelSetup Setup(int seed, string condition = "none", IPlayerBot bot = null, int band = 0, int duel = 1,
+            DdaTuning dda = null)
         {
-            var dda = new DdaTuning();
+            dda = dda ?? new DdaTuning();
             return new DuelSetup
             {
                 Player = PlayerLoadout.Start(),
@@ -41,7 +42,7 @@ namespace DieDiceDie.Tests
 
         [Test] public void SameSeedsSameDuel()
         {
-            // "all" switches on every adjuster, so the adjusted paths are covered too; Tactical has a D8.
+            // "all" switches on every adjuster, so the adjusted paths are covered too; Tactical has D12s.
             DuelRecord a = DuelSimulator.Play(Setup(7, "all", band: 1, duel: 3));
             DuelRecord b = DuelSimulator.Play(Setup(7, "all", band: 1, duel: 3));
 
@@ -113,6 +114,43 @@ namespace DieDiceDie.Tests
                         Assert.IsNotNull(roll.Request.Intent, "every player roll carries the intent");
                 }
             }
+        }
+
+        [Test] public void DdaReading_TakenAtTurnStart_SameForBothSides()
+        {
+            // Spec 5.3.1: both sides compare the totals at equal progress (both have finished t - 1 turns). With no
+            // dead zone any gap shows; reading after the player has recorded turn t would put Null behind on turn 1.
+            var dda = new DdaTuning { deadZone = 0, fullAt = 20 };
+            int playerScoredTurns = 0;
+            for (int seed = 0; seed < 3; seed++)
+            {
+                DuelRecord r = DuelSimulator.Play(Setup(seed, "dda", dda: dda));
+                Assert.AreEqual(6, r.DdaStrengths.Count);
+                Assert.AreEqual(0.0, r.DdaStrengths[0], $"seed {seed}: turn 1 starts at 0 : 0");
+
+                for (int turn = 1; turn <= 6; turn++)
+                {
+                    RollState start = RollsOf(r, RollActor.Player, turn)[0].Request.State;
+                    var sides = new List<RollResolution>(RollsOf(r, RollActor.Player, turn));
+                    sides.AddRange(RollsOf(r, RollActor.Opponent, turn));
+                    foreach (RollResolution roll in sides)
+                    {
+                        string where = $"seed {seed} turn {turn} {roll.Request.Actor}";
+                        Assert.AreEqual(start.PlayerTotal, roll.Request.State.PlayerTotal, where);
+                        Assert.AreEqual(start.OpponentTotal, roll.Request.State.OpponentTotal, where);
+                    }
+
+                    DdaReading expected = DdaStrength.Of(start.PlayerTotal - start.OpponentTotal, dda);
+                    Assert.AreEqual(expected.S * expected.Direction, r.DdaStrengths[turn - 1], 1e-12,
+                        $"seed {seed} turn {turn}: Null's reading is the turn-start reading");
+
+                    int playerAfter = turn < 6 ? RollsOf(r, RollActor.Player, turn + 1)[0].Request.State.PlayerTotal : r.PlayerTotal;
+                    if (playerAfter > start.PlayerTotal)
+                        playerScoredTurns++;
+                }
+            }
+
+            Assert.Greater(playerScoredTurns, 0, "the player must score before Null's turn for the timing to matter");
         }
 
         [Test] public void NoneCondition_AllRollsUniform()

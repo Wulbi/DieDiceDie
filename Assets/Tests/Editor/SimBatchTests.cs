@@ -120,6 +120,34 @@ namespace DieDiceDie.Tests
             Assert.AreEqual("new settings", File.ReadAllText(Path.Combine(dir, SimParts.FingerprintFile)));
         }
 
+        [Test] public void Config_SeparatesPolicies()
+        {
+            var batches = new List<SimBatch>
+            {
+                new SimBatch { Condition = "none", Bot = "ev", Policy = "follow", FirstSeed = 1, Runs = 1 },
+                new SimBatch { Condition = "none", Bot = "ev", Policy = "noshop", FirstSeed = 1, Runs = 1 },
+            };
+            SimParts.Result r = SimParts.Run(dir, "f", batches, b => new ConditionSummary { Runs = b.Runs });
+            Assert.AreEqual(2, r.Summaries.Count, "another policy is another configuration, never merged");
+            CollectionAssert.AreEqual(new[] { "follow", "noshop" }, r.Summaries.Select(s => s.Policy).ToArray());
+        }
+
+        [Test] public void Fingerprint_CoversCodeVersionAndTuning()
+        {
+            string f = SimThesisDataGenerators.Fingerprint(Runs, Block, StandardOnly());
+            StringAssert.Contains("code_version " + SimThesisDataGenerators.SimCodeVersion + "\n", f);
+            StringAssert.Contains("dda ", f);
+            StringAssert.Contains("nullEpsilonDda=3", f);
+            StringAssert.Contains("strategy ", f);
+            StringAssert.Contains("pickGain=1", f);
+            StringAssert.Contains("pricing ", f);
+            StringAssert.Contains("gachaBase=12", f);
+            StringAssert.Contains("offers all: ", f);
+            StringAssert.Contains("modules=All", f);
+            StringAssert.Contains("offers none: ", f);
+            StringAssert.Contains("modules=None", f);
+        }
+
         [Test] public void Part_RoundTripsExactly()
         {
             ConditionSummary s = SimThesisDataGenerators.Simulate("all", SimThesisDataGenerators.EvBotName,

@@ -34,11 +34,20 @@ namespace DieDiceDie.Decision
     /// </summary>
     public static class NullTurnPlanner
     {
+        /// <summary>A keep decision counts as sub-optimal only when its expected-score loss exceeds this (float noise).</summary>
+        public const double LossEpsilon = 1e-9;
+
+        /// <summary>
+        /// Null's keep tolerance (spec 5.2, 5.3.2). Knob off: always ε_band. Knob on: 0 while the player is ahead
+        /// (always the best keep), ε_band + ε_dda·s while the player is behind, ε_band inside the dead zone.
+        /// </summary>
         public static double Tolerance(DdaReading r, double bandEpsilon, DdaTuning t, bool behaviorKnob)
         {
+            if (!behaviorKnob)
+                return bandEpsilon;
             if (r.Direction > 0)
                 return 0;
-            return bandEpsilon + (behaviorKnob && r.Direction < 0 ? t.nullEpsilonDda * r.S : 0);
+            return bandEpsilon + (r.Direction < 0 ? t.nullEpsilonDda * r.S : 0);
         }
 
         public static NullTurnResult Plan(NullTurnInput input, ExpectedValueEngine engine, RollResolver resolver,
@@ -81,7 +90,7 @@ namespace DieDiceDie.Decision
                 double loss = Math.Max(0, best - options[chosen].Expected);
                 result.Decisions++;
                 result.DecisionLosses.Add(loss);
-                if (loss > 0)
+                if (loss > LossEpsilon)
                 {
                     result.SubOptimalDecisions++;
                     result.EvLoss += loss;

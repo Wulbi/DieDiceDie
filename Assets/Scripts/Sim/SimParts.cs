@@ -15,7 +15,7 @@ namespace DieDiceDie.Sim
         public int FirstSeed, Runs;
 
         /// <summary>Configuration key: batches with the same key are merged into one summary.</summary>
-        public string Config => Condition + "/" + Bot;
+        public string Config => Condition + "/" + Bot + "/" + Policy;
 
         /// <summary>File name of the batch's part (unique per configuration and seed block).</summary>
         public string PartName => $"{Condition}__{Bot}__{Policy}__{FirstSeed}_{Runs}.part";
@@ -136,7 +136,14 @@ namespace DieDiceDie.Sim
         static void WriteAtomically(string path, string text)
         {
             string temp = path + ".tmp";
-            File.WriteAllText(temp, text, new UTF8Encoding(false));
+            byte[] bytes = new UTF8Encoding(false).GetBytes(text);
+            using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                stream.Write(bytes, 0, bytes.Length);
+                // Through the OS cache to the disk before the rename, so a crash cannot leave a renamed but empty part.
+                stream.Flush(true);
+            }
+
             if (File.Exists(path))
                 File.Delete(path);
             File.Move(temp, path);

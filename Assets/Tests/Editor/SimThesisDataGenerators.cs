@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 using DieDiceDie.Decision;
 using DieDiceDie.Rolls.Adjust;
@@ -28,6 +29,13 @@ namespace DieDiceDie.Tests
         /// <summary>Batch parts folder under the project root (outside Assets and Temp; not committed).</summary>
         public const string PartsFolder = "SimParts";
 
+        /// <summary>
+        /// Bump by hand whenever a code change alters simulation results. It is part of the fingerprint, so resuming
+        /// never mixes parts made before and after the change. 2: turn-start DDA reading for Null, behaviour-knob-gated
+        /// "ahead = tolerance 0", sub-optimal loss epsilon.
+        /// </summary>
+        public const int SimCodeVersion = 2;
+
         public const string EvBotName = "ev", RandomBotName = "random";
         public const string FollowPolicyName = "follow", NoShopPolicyName = "noshop";
 
@@ -38,14 +46,14 @@ namespace DieDiceDie.Tests
         /// </summary>
         public static RunSetup Setup(string condition, string bot, string policy, int seed, SimBand[] bands = null)
         {
-            var dda = new DdaTuning();
+            DdaTuning dda = Dda();
             var setup = new RunSetup
             {
                 Roll = RollConditions.Create(condition, dda),
                 Offers = Offers(condition),
                 Dda = dda,
-                Strategy = new StrategyTuning(),
-                Pricing = new ShopPricing(),
+                Strategy = Strategy(),
+                Pricing = Pricing(),
                 Bands = bands ?? SimBands.Default(),
                 Policy = policy == NoShopPolicyName ? (IShopPolicy)new NoShopPolicy() : new StrategyFollowPolicy(),
                 Seed = seed,
@@ -59,6 +67,11 @@ namespace DieDiceDie.Tests
 
         public static OfferTuning Offers(string condition) =>
             new OfferTuning { modules = condition == "all" ? OfferModules.All : OfferModules.None };
+
+        // The tuning every thesis run uses (code defaults). Setup and Fingerprint both read these.
+        public static DdaTuning Dda() => new DdaTuning();
+        public static StrategyTuning Strategy() => new StrategyTuning();
+        public static ShopPricing Pricing() => new ShopPricing();
 
         public static ConditionSummary Simulate(string condition, string bot, string policy, int runs, SimBand[] bands = null) =>
             Simulate(condition, bot, policy, FirstSeed, runs, bands);
@@ -91,10 +104,14 @@ namespace DieDiceDie.Tests
             return batches;
         }
 
-        /// <summary>What the parts depend on: N, block size, first seed, fixed-point scale, conditions and band values.</summary>
+        /// <summary>
+        /// What the parts depend on: code version, N, block size, first seed, fixed-point scale, conditions, band values
+        /// and every tuning object the runs use (DDA, strategy, pricing, offers per roll condition).
+        /// </summary>
         public static string Fingerprint(int runs, int blockSize, SimBand[] bands)
         {
             var sb = new StringBuilder();
+            sb.Append("code_version ").Append(SimCodeVersion).Append('\n');
             sb.Append("runs ").Append(runs).Append('\n');
             sb.Append("block ").Append(blockSize).Append('\n');
             sb.Append("first_seed ").Append(FirstSeed).Append('\n');
@@ -102,8 +119,22 @@ namespace DieDiceDie.Tests
             sb.Append("conditions ").Append(string.Join(",", RollConditions.Names)).Append('\n');
             foreach (SimBand b in bands)
                 sb.Append("band ").Append(Describe(b)).Append('\n');
+            sb.Append("dda ").Append(Fields(Dda())).Append('\n');
+            sb.Append("strategy ").Append(Fields(Strategy())).Append('\n');
+            sb.Append("pricing ").Append(Fields(Pricing())).Append('\n');
+            foreach (string condition in RollConditions.Names)
+                sb.Append("offers ").Append(condition).Append(": ").Append(Fields(Offers(condition))).Append('\n');
             return sb.ToString();
         }
+
+        /// <summary>Public instance fields as "name=value", by name; doubles round-trip ("R").</summary>
+        static string Fields(object o) =>
+            string.Join(", ", o.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance)
+                .OrderBy(f => f.Name, StringComparer.Ordinal)
+                .Select(f => f.Name + "=" + Value(f.GetValue(o))));
+
+        static string Value(object v) =>
+            v is double d ? d.ToString("R", CultureInfo.InvariantCulture) : Convert.ToString(v, CultureInfo.InvariantCulture);
 
         static string Describe(SimBand b) =>
             $"{b.Name}: duels {b.MinDuel}-{b.MaxDuel}, weight {b.SelectionWeight}, rerolls {b.Rerolls}, " +
