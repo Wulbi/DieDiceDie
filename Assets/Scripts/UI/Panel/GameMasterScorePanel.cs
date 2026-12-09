@@ -7,11 +7,13 @@ namespace DieDiceDie
 {
     public sealed class GameMasterScorePanel : BasePanel
     {
-        static readonly Color Ink = new(0.16f, 0.19f, 0.22f);
-        static readonly Color MutedInk = new(0.34f, 0.37f, 0.40f);
+        // The rows fill the same band of the card as the player's PointZone (YachtPaperPanel), so both scorecards
+        // line up side by side.
+        static readonly Vector2 RowZoneMin = new(0.06f, 0.19f);
+        static readonly Vector2 RowZoneMax = new(0.94f, 0.82f);
 
-        // Heading, last play and total are in the prefab; one row prefab copy per category of the current scorecard.
-        [SerializeField] TMP_Text profileText;
+        // Heading and total ("합계" + number, as on the player's card) are in the prefab; one row prefab copy per
+        // category of the current scorecard.
         [SerializeField] TMP_Text totalText;
         [SerializeField] OpponentScoreRow rowPrefab;
 
@@ -50,11 +52,7 @@ namespace DieDiceDie
             if (game == null)
                 return;
 
-            profileText.text = game.OpponentLastPlayInfo.HasPlay
-                ? $"Null: {OpponentText.LastPlay(game.OpponentLastPlayInfo)}"
-                : OpponentText.Summary(game.OpponentProfile);
-            totalText.text = Localization.Get("ui.opponent.total",
-                game.OpponentTotal.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            totalText.text = game.OpponentTotal.ToString(System.Globalization.CultureInfo.InvariantCulture);
             int count = game.OpponentCategories.Count;
             if (rows.Count != count)
                 BuildRows(count);
@@ -66,8 +64,8 @@ namespace DieDiceDie
                 row.Art.sprite = CasinoArt.ScoreRow(game.OpponentCategories[i]);
                 row.Art.enabled = row.Art.sprite != null;
                 bool recorded = game.TryGetOpponentSlotScore(i, out int points);
-                row.Score.text = recorded ? points.ToString() : "—";
-                row.Score.color = recorded ? Ink : MutedInk;
+                row.Score.text = recorded ? points.ToString() : YachtPointContainer.EmptyScoreText;
+                row.Score.color = recorded ? YachtPointContainer.CommittedScoreColor : YachtPointContainer.EmptyScoreColor;
             }
         }
 
@@ -84,15 +82,16 @@ namespace DieDiceDie
                 rows.Add(CreateRow(i, count));
         }
 
-        /// <summary>Row <paramref name="index"/> of <paramref name="count"/>, stacked down the card between the
-        /// heading and the last play line. Its labels get the theme font (with the Korean fallback) at once.</summary>
+        /// <summary>Row <paramref name="index"/> of <paramref name="count"/>, stacked down the row zone between the
+        /// heading and the total. Its labels get the theme font (with the Korean fallback) at once.</summary>
         internal OpponentScoreRow CreateRow(int index, int count)
         {
-            float top = Mathf.Lerp(0.84f, 0.24f, (float)index / count);
-            float bottom = Mathf.Lerp(0.84f, 0.24f, (float)(index + 1) / count);
+            float top = Mathf.Lerp(RowZoneMax.y, RowZoneMin.y, (float)index / count);
+            float bottom = Mathf.Lerp(RowZoneMax.y, RowZoneMin.y, (float)(index + 1) / count);
             var row = Instantiate(rowPrefab, transform, false);
             row.name = $"Row {index + 1}";
-            CasinoUI.Place((RectTransform)row.transform, new Vector2(0f, bottom), new Vector2(1f, top));
+            CasinoUI.Place((RectTransform)row.transform, new Vector2(RowZoneMin.x, bottom), new Vector2(RowZoneMax.x, top));
+            row.Category.color = CasinoTheme.Ink;
             row.Category.name = $"Category {index + 1}";
             row.Score.name = $"Score {index + 1}";
             CasinoTheme.ApplyFonts(row.transform);

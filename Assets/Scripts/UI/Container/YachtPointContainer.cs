@@ -11,9 +11,11 @@ namespace DieDiceDie
 {
     public class YachtPointContainer : MonoBehaviour
     {
-        static readonly Color CommittedScoreColor = new(0.1f, 0.1f, 0.1f, 1f);
+        // Null's scorecard (GameMasterScorePanel) uses the same score marks.
+        internal const string EmptyScoreText = "-";
+        internal static readonly Color CommittedScoreColor = new(0.1f, 0.1f, 0.1f, 1f);
         static readonly Color PreviewScoreColor = new(0.35f, 0.35f, 0.35f, 1f);
-        static readonly Color EmptyScoreColor = new(0.35f, 0.35f, 0.35f, 0.5f);
+        internal static readonly Color EmptyScoreColor = new(0.35f, 0.35f, 0.35f, 0.5f);
 
         [SerializeField] YachtPointEnum pointType;
         [SerializeField] TMP_Text nameText;
@@ -259,7 +261,7 @@ namespace DieDiceDie
             IsCommitted = false;
             Points = 0;
             BasePoints = 0;
-            pointText.text = "-";
+            pointText.text = EmptyScoreText;
             pointText.color = EmptyScoreColor;
         }
 

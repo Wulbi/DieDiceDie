@@ -11,3 +11,5 @@ UI 프리팹화 뒤의 화면(모든 화면 UI가 UIManager 패널 프리팹 또
 - 09_sticker_shop.png — 스티커 인쇄소: 슬롯 3개가 프리팹에 고정되어 있음
 - 10_choice_card.png — 상점 기계 위 선택 카드(ShopChoiceCard 프리팹, 시험용 선택지)
 - 11_scorecards.png — 내 점수표와 Null 점수표(상대 행은 OpponentScoreRow 프리팹)
+- 12_scorecards_aligned.png — Null 점수표를 내 점수표와 같은 배치로 맞춘 뒤: 가운데 제목, 같은 줄 높이·점수 칸, '합계'와 숫자를 양 끝에 둠
+- 13_scorecards_without_forfeit.png — '런 포기' 버튼과 Null 정보 줄(스탠더드 · 5×D6 …)을 뺀 두 점수표

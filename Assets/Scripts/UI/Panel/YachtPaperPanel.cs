@@ -16,9 +16,6 @@ namespace DieDiceDie
         
         [SerializeField] TMP_Text totalPointText;
 
-        [Header("Actions")]
-        [SerializeField] SimpleButton gameEndButton;
-
         readonly List<GameObject> _spawnedPanels = new();
 
         public override UIPanelType TypeOfPanel => UIPanelType.YACHT_PANEL;
@@ -107,7 +104,6 @@ namespace DieDiceDie
             {
                 GameManager.Instance.CategoryScoresChanged += RefreshTotalPoint;
                 GameManager.Instance.YachtPointTypesChanged += HandleYachtPointTypesChanged;
-                GameManager.Instance.DuelChanged += RefreshGameEndButton;
             }
 
             EventManager.Instance.AddListener(GameProgressEventType.LOOP_ENDED, RefreshTotalPoint);
@@ -115,8 +111,6 @@ namespace DieDiceDie
             ApplyPointTypesFromGameManager();
             RebuildPointPanels();
             RefreshTotalPoint();
-            BindGameEndButton();
-            RefreshGameEndButton();
         }
 
         void OnDisable()
@@ -130,11 +124,7 @@ namespace DieDiceDie
             {
                 GameManager.Instance.CategoryScoresChanged -= RefreshTotalPoint;
                 GameManager.Instance.YachtPointTypesChanged -= HandleYachtPointTypesChanged;
-                GameManager.Instance.DuelChanged -= RefreshGameEndButton;
             }
-
-            if (gameEndButton != null)
-                gameEndButton.OnClick -= OnGameEndButtonClicked;
         }
 
         void HandleYachtPointTypesChanged()
@@ -169,35 +159,9 @@ namespace DieDiceDie
             if (panelCatalog == null)
                 panelCatalog = Resources.Load<YachtPointPanelCatalog>("YachtPointPanelCatalog");
 
-            // The "Player Heading" label and the forfeit button's localized label are in the prefab.
+            // The "Player Heading" label is in the prefab. (The forfeit button is gone: leaving a run will be a
+            // main-menu button on the game panel.)
             ResolvePointRoots();
-        }
-
-        void BindGameEndButton()
-        {
-            if (gameEndButton == null)
-                return;
-
-            gameEndButton.OnClick -= OnGameEndButtonClicked;
-            gameEndButton.OnClick += OnGameEndButtonClicked;
-        }
-
-        void OnGameEndButtonClicked()
-        {
-            if (GameManager.Instance == null)
-                return;
-
-            GameManager.Instance.ForfeitRun();
-        }
-
-        void RefreshGameEndButton()
-        {
-            if (gameEndButton == null)
-                return;
-
-            bool canForfeit = GameManager.Instance != null && GameManager.Instance.CanForfeit;
-            gameEndButton.SetInteractable(canForfeit);
-            gameEndButton.gameObject.SetActive(canForfeit);
         }
 
         void OnDestroy()
