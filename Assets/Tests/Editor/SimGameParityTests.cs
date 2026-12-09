@@ -191,6 +191,82 @@ namespace DieDiceDie.Tests
             AssertSameDuel(0, "dda-null", 5, () => new EvBot());
         }
 
+        // GameManager plans Null's turn on a worker thread (GameDuel.PlanNullTurnAsync): it must give exactly the
+        // synchronous plan — same faces, rerolls, slot, score, decisions and logical rolls — and must not see later
+        // changes to the sheet or the turn reading.
+        [TestCase("none", 0)]
+        [TestCase("all", 3)]
+        [TestCase("dda-null", 11)]
+        public void NullPlanOnWorkerMatchesSynchronousPlan(string condition, int seed)
+        {
+            var dda = new DdaTuning();
+            var categories = new[]
+            {
+                YachtPointEnum.ONES, YachtPointEnum.TWOS, YachtPointEnum.THREES,
+                YachtPointEnum.FOURS, YachtPointEnum.FIVES, YachtPointEnum.SIXES,
+            };
+            int[] d6 = { 1, 2, 3, 4, 5, 6 };
+
+            for (int turn = 1; turn <= 4; turn++)
+            {
+                var syncSheet = new ScorecardState(categories.Length);
+                var asyncSheet = new ScorecardState(categories.Length);
+                for (int slot = 0; slot < turn - 1; slot++)
+                {
+                    syncSheet.TryRecord(slot, slot + 1);
+                    asyncSheet.TryRecord(slot, slot + 1);
+                }
+
+                var faces = new List<int[]> { d6, d6, d6, d6, d6 };
+                var syncDuel = new GameDuel(RollConditions.Create(condition, dda), dda);
+                var asyncDuel = new GameDuel(RollConditions.Create(condition, dda), dda);
+                syncDuel.BeginPlayerTurn(1, turn, 30 + turn * 7, 20);
+                asyncDuel.BeginPlayerTurn(1, turn, 30 + turn * 7, 20);
+
+                var syncRolls = new List<RollResolution>();
+                NullTurnResult expected = syncDuel.PlanNullTurn(faces, categories, syncSheet, 2, 4,
+                    new ExpectedValueEngine(ScoreFunctions.Plain()), new System.Random(seed + turn), syncRolls);
+
+                var asyncRolls = new List<RollResolution>();
+                var task = asyncDuel.PlanNullTurnAsync(faces, categories, asyncSheet, 2, 4,
+                    new ExpectedValueEngine(ScoreFunctions.Plain()), new System.Random(seed + turn), asyncRolls);
+                // What GameManager may do to its own state meanwhile must not reach the plan (inputs are copied).
+                asyncSheet.Reset();
+                asyncDuel.BeginPlayerTurn(1, turn + 1, 0, 90);
+                NullTurnResult actual = task.Result;
+
+                string at = $"{condition} turn {turn}";
+                CollectionAssert.AreEqual(expected.Faces, actual.Faces, at);
+                Assert.AreEqual(expected.RerollsUsed, actual.RerollsUsed, at);
+                Assert.AreEqual(expected.Slot, actual.Slot, at);
+                Assert.AreEqual(expected.Score, actual.Score, at);
+                Assert.AreEqual(expected.Decisions, actual.Decisions, at);
+                Assert.AreEqual(expected.SubOptimalDecisions, actual.SubOptimalDecisions, at);
+                Assert.AreEqual(expected.EvLoss, actual.EvLoss, at);
+                Assert.AreEqual(syncRolls.Count, asyncRolls.Count, at);
+                for (int r = 0; r < syncRolls.Count; r++)
+                {
+                    CollectionAssert.AreEqual(syncRolls[r].FaceIndices, asyncRolls[r].FaceIndices, at + " roll " + r);
+                    Assert.AreEqual(syncRolls[r].Request.State.PlayerTotal, asyncRolls[r].Request.State.PlayerTotal, at);
+                    Assert.AreEqual(syncRolls[r].Request.State.OpponentTotal, asyncRolls[r].Request.State.OpponentTotal, at);
+                }
+            }
+        }
+
+        [Test]
+        public void NullPlanOnWorkerSurfacesPlannerFailure()
+        {
+            var dda = new DdaTuning();
+            var duel = new GameDuel(RollConditions.Create("none", dda), dda);
+            duel.BeginPlayerTurn(1, 1, 0, 0);
+            // A null engine fails inside the worker; the task carries the exception for the main thread to log.
+            var task = duel.PlanNullTurnAsync(new List<int[]> { new[] { 1, 2, 3, 4, 5, 6 } },
+                new[] { YachtPointEnum.ONES }, new ScorecardState(1), 2, 0, null, new System.Random(1),
+                new List<RollResolution>());
+            Assert.Throws<AggregateException>(() => task.Wait());
+            Assert.IsTrue(task.IsFaulted);
+        }
+
         [Test]
         public void BandAssetMatchesSimBands()
         {

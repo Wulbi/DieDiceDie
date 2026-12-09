@@ -44,6 +44,11 @@ public class GameManager : MonoBehaviour
     GameDuel _duel;
     ExpectedValueEngine _playerEngine;
     ExpectedValueEngine _nullEngine;
+    // Null's turn is planned on a worker thread (GameDuel.PlanNullTurnAsync). The generation goes up whenever the duel
+    // or run is reset, so a plan that finishes after that is dropped; JoinNullPlan waits out a still-running plan before
+    // the reset touches what it uses (the Null engine, the opponent stream, the resolver).
+    System.Threading.Tasks.Task<NullTurnResult> _nullPlanTask;
+    int _nullPlanGeneration;
     int _nullDecisions;
     int _nullSubOptimal;
     double _nullEvLoss;
@@ -296,6 +301,7 @@ public class GameManager : MonoBehaviour
 
     void ResetGameProgress()
     {
+        JoinNullPlan();
         // Before the seed and duel change, so a still-open visit logs its last use under the old run.
         _shop?.ResetRun();
         Phase = ProgressPhase.Playing;
@@ -882,17 +888,40 @@ public class GameManager : MonoBehaviour
         List<int[]> diceFaceValues = FaceArrays(_opponentTemplates);
 
         // On the reading taken when the player's turn started, not the totals after the player scored (spec 5.3.1).
+        // Planned off the main thread (a Veteran turn takes a visible fraction of a second); the result is the same
+        // as the synchronous plan. During OpponentTurn nothing else uses the Null engine, the opponent stream or the
+        // resolver: player controls and forfeit need Phase Playing, and resets wait for the task (JoinNullPlan).
         var rolls = new List<RollResolution>();
-        NullTurnResult plan;
+        NullTurnResult plan = null;
+        int generation = _nullPlanGeneration;
+        System.Threading.Tasks.Task<NullTurnResult> task = null;
         try
         {
-            plan = Duel.PlanNullTurn(diceFaceValues, OpponentCategories, _opponentScorecard,
+            task = Duel.PlanNullTurnAsync(diceFaceValues, OpponentCategories, _opponentScorecard,
                 _opponentBand.RerollsPerTurn, _opponentBand.Epsilon, NullEngine, _opponentRollRandom, rolls);
+            _nullPlanTask = task;
         }
         catch (Exception e)
         {
             Debug.LogException(e, this);
-            plan = null;
+        }
+
+        if (task != null)
+        {
+            yield return new WaitUntil(() => task.IsCompleted);
+            if (ReferenceEquals(_nullPlanTask, task))
+                _nullPlanTask = null;
+            // The duel or run was reset (or this object went away) while the plan ran: drop the stale result.
+            if (this == null || generation != _nullPlanGeneration || Phase != ProgressPhase.OpponentTurn)
+            {
+                _ = task.Exception;
+                yield break;
+            }
+
+            if (task.Status == System.Threading.Tasks.TaskStatus.RanToCompletion)
+                plan = task.Result;
+            else if (task.Exception != null)
+                Debug.LogException(task.Exception.GetBaseException(), this);
         }
 
         if (plan == null)
@@ -1151,8 +1180,30 @@ public class GameManager : MonoBehaviour
     /// <summary>Writes one dialogue.csv row (a played or skipped dialogue beat).</summary>
     public void LogDialogue(DialogueLogEntry e) => _playLog?.WriteDialogue(e);
 
+    /// <summary>
+    /// Waits for a Null plan still running on its worker (only when a duel or run is reset mid-plan) and makes its
+    /// result stale, so the reset never shares the Null engine, the opponent stream or the resolver with it.
+    /// </summary>
+    void JoinNullPlan()
+    {
+        _nullPlanGeneration++;
+        System.Threading.Tasks.Task<NullTurnResult> task = _nullPlanTask;
+        _nullPlanTask = null;
+        if (task == null || task.IsCompleted)
+            return;
+        try
+        {
+            task.Wait();
+        }
+        catch (AggregateException)
+        {
+            // A stale plan's failure does not matter; the coroutine that started it drops it.
+        }
+    }
+
     void BeginRound(bool keepOpponentProfile = false)
     {
+        JoinNullPlan();
         if (!keepOpponentProfile)
         {
             CurrentDuel = _run.CurrentDuel;

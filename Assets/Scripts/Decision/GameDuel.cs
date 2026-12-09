@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 using DieDiceDie.Rolls;
 using DieDiceDie.Rolls.Adjust;
 using DieDiceDie.Score;
@@ -58,18 +60,40 @@ namespace DieDiceDie.Decision
         public NullTurnResult PlanNullTurn(IReadOnlyList<int[]> faces, IReadOnlyList<YachtPointEnum> categories,
             ScorecardState sheet, int rerolls, double bandEpsilon, ExpectedValueEngine engine, Random random,
             List<RollResolution> rolls)
+            => NullTurnPlanner.Plan(NullInput(faces, categories, sheet, rerolls, bandEpsilon), engine,
+                _condition.Resolver, random, rolls);
+
+        /// <summary>
+        /// <see cref="PlanNullTurn"/> on a worker thread, for GameManager (a Veteran turn takes a visible fraction of a
+        /// second). The reading, tolerance, faces, categories and sheet are copied on the calling thread, so later
+        /// changes to them (a new turn reading, a reset scorecard) cannot reach the plan. The same calls run in the same
+        /// order as the synchronous path, so the result is identical. While the task runs the caller must not use
+        /// <paramref name="engine"/>, <paramref name="random"/>, <see cref="Resolver"/> or <paramref name="rolls"/>
+        /// (none of them is thread-safe); nothing in the planner touches the Unity API.
+        /// </summary>
+        public Task<NullTurnResult> PlanNullTurnAsync(IReadOnlyList<int[]> faces, IReadOnlyList<YachtPointEnum> categories,
+            ScorecardState sheet, int rerolls, double bandEpsilon, ExpectedValueEngine engine, Random random,
+            List<RollResolution> rolls)
         {
-            var input = new NullTurnInput
-            {
-                Faces = faces,
-                Categories = categories,
-                Sheet = sheet,
-                RerollLimit = rerolls,
-                State = Start.StateFor(rerolls + 1),
-                Tolerance = NullTolerance(bandEpsilon),
-            };
-            return NullTurnPlanner.Plan(input, engine, _condition.Resolver, random, rolls);
+            if (faces == null) throw new ArgumentNullException(nameof(faces));
+            if (categories == null) throw new ArgumentNullException(nameof(categories));
+            if (sheet == null) throw new ArgumentNullException(nameof(sheet));
+            NullTurnInput input = NullInput(faces.Select(f => (int[])f.Clone()).ToArray(), categories.ToArray(),
+                sheet.Copy(), rerolls, bandEpsilon);
+            RollResolver resolver = _condition.Resolver;
+            return Task.Run(() => NullTurnPlanner.Plan(input, engine, resolver, random, rolls));
         }
+
+        NullTurnInput NullInput(IReadOnlyList<int[]> faces, IReadOnlyList<YachtPointEnum> categories,
+            ScorecardState sheet, int rerolls, double bandEpsilon) => new NullTurnInput
+        {
+            Faces = faces,
+            Categories = categories,
+            Sheet = sheet,
+            RerollLimit = rerolls,
+            State = Start.StateFor(rerolls + 1),
+            Tolerance = NullTolerance(bandEpsilon),
+        };
 
         /// <summary>The categories of the unrecorded slots, in slot order (duplicates kept).</summary>
         public static List<YachtPointEnum> OpenCategories(IReadOnlyList<YachtPointEnum> categories, ScorecardState sheet)

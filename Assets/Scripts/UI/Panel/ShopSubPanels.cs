@@ -208,6 +208,9 @@ namespace DieDiceDie
             _working = true;
             try { _game.TryRollGacha(); }
             finally { _working = false; }
+            // A new strip starts with nothing chosen: never carry an offer (or replace mode) over from the old one.
+            _selectedOffer = -1;
+            _choosingReplace = false;
             Refresh();
         }
 

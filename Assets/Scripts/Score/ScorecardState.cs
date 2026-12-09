@@ -24,6 +24,16 @@ namespace DieDiceDie.Score
             scores = new int?[slotCount];
         }
 
+        /// <summary>An independent copy (same slots and recorded scores).</summary>
+        public ScorecardState Copy()
+        {
+            var copy = new ScorecardState(scores.Length);
+            Array.Copy(scores, copy.scores, scores.Length);
+            copy.RecordedCount = RecordedCount;
+            copy.Total = Total;
+            return copy;
+        }
+
         public int? GetScore(int slotIndex)
         {
             ValidateSlot(slotIndex);

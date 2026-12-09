@@ -49,7 +49,7 @@
 |---|---|
 | condition | 주사위 조건 이름(아래 "게임 로그의 condition 열") |
 | shop_condition | 상점 제시 모듈 조건(`OfferTuning.ConditionName`, 기본 `all`) |
-| duel | `CurrentDuel` = 승리로 이미 올라간 다음 대결 번호(`shops.csv`와 같음, 시뮬레이터 방문 번호 + 1) |
+| duel | 방금 이긴 대결 번호(= `LastDuelNumber` = 시뮬레이터의 방문 번호 `ShopEvent.Visit`, `shops.csv`의 `duel`과 같은 값). `GameManager.CurrentDuel`은 다음 대결이 시작될 때(`BeginRound`)에야 바뀌므로 상점에서는 아직 이긴 대결 번호다 |
 | machine | `gacha`, `number_pencil`, `special_pencil`, `face_pencil`, `printer` |
 | use_index | 이 방문에서 이 기계의 몇 번째 이용인가(0 = 첫 이용) |
 | cost, free | 낸 크레딧, 무료 이용이었으면 1 |
@@ -76,7 +76,7 @@
 - `rolls.csv` 끝 열 `dda_s,dda_direction,candidates,noop_modules`:
   - `dda_s`, `dda_direction`: 그 턴의 DDA 읽기(플레이어 턴이 시작될 때 한 번 읽고, 그 턴의 플레이어 굴림과 이어지는 Null 턴에 같이 쓴다). 방향 -1 = 플레이어가 뒤짐, +1 = 앞섬, 0 = 없음.
   - `candidates`: 플레이어 굴림의 후보 족보(고정한 주사위와 열린 칸에서 읽은 것, `;`로 이음). Null 굴림은 빈칸.
-  - `noop_modules`: 켜져 있었지만 이 주사위에서 아무것도 하지 않은 모듈(예: 안전하지 않아 거절한 `nearmiss`).
+  - `noop_modules`: 이 주사위에서 바꿀 확률을 계산했지만 적용을 거절한 모듈(`IRollAdjusterNoOp`). 지금은 안전하지 않아 거절한 `nearmiss`뿐이다. 그냥 해당이 없어 아무것도 하지 않은 모듈(조건이 아니거나 보정할 것이 없음)은 적지 않는다.
 - `turns.csv`·`duels.csv` 끝 열 `null_decisions,null_suboptimal,null_ev_loss`: Null 턴(대결) 동안 플래너가 내린 결정 수, 최선이 아닌 결정 수, 기대값 손실 합. 플레이어 행은 빈칸.
 
 ### stickers.csv (예전 기록)
@@ -227,7 +227,7 @@ spec §11-1의 목표(none 조건·기대값 봇·전략 추종에서 대결 승
 ## 런 시뮬레이터의 상점 방문 번호
 
 - 런 시뮬레이터(`RunSimulator`)의 상점 기록(`ShopEvent.Visit`, `RunRecord.CreditsLeftPerVisit`·`WeightsPerVisit`의 순서)에서 **방문 번호는 방금 이긴 대결 번호**다(게임의 `LastDuelNumber`와 같음, 1..4). 다섯 번째 대결 승리는 런 클리어라 상점이 없다.
-- 게임 로그 `shops.csv`의 `duel` 열은 승리로 이미 올라간 **다음 대결 번호**(`CurrentDuel`)다. 따라서 같은 방문이 게임 로그에서는 시뮬레이터 번호 + 1로 찍힌다(1번 대결을 이기고 들른 상점: 시뮬레이터 1, `shops.csv` 2). 두 자료를 나란히 놓을 때는 `shops.csv`의 `duel`에서 1을 뺀다.
+- 게임 로그 `shops.csv`·`offers.csv`의 `duel` 열도 **방금 이긴 대결 번호**다. `GameManager.CurrentDuel`은 승리(`RecordWin`, 런 진행만 올림)가 아니라 다음 대결의 `BeginRound`에서 바뀌므로, 상점에 있는 동안은 이긴 대결 번호 그대로다(1번 대결을 이기고 들른 상점: 시뮬레이터 1, `shops.csv`·`offers.csv` 1). 두 자료는 번호를 고치지 않고 그대로 맞대면 된다.
 - 무승부 뒤에는 상점 없이 같은 대결 번호·같은 밴드로 다시 붙는다(게임의 `PlayLoopFlow`와 같은 규칙).
 - `sim_shop_credits.csv`의 `visit`도 시뮬레이터 번호(방금 이긴 대결)다.
 

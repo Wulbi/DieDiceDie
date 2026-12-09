@@ -37,6 +37,25 @@ namespace DieDiceDie.Tests
             StringAssert.Contains("Candidates: Fours", text);
         }
 
+        // Final review deferred minor 1: the shown reading comes from the roll's own turn-start totals, not from the
+        // game's current turn reading (already the next turn's after Null plays).
+        [Test]
+        public void ReadingOf_UsesTheRollsOwnTotals()
+        {
+            var tuning = new DdaTuning();
+            var request = new RollRequest(RollActor.Opponent, new[] { new[] { 1, 2, 3, 4, 5, 6 } },
+                new int[0], new RollState(2, 4, 1, 10, 40));
+            var roll = RollResolver.Uniform().Resolve(request, new System.Random(1));
+
+            DdaReading? reading = RollDebugOverlay.ReadingOf(roll, tuning);
+
+            Assert.IsTrue(reading.HasValue);
+            DdaReading expected = DdaStrength.Of(10 - 40, tuning);
+            Assert.AreEqual(expected.S, reading.Value.S, 1e-12);
+            Assert.AreEqual(-1, reading.Value.Direction);
+            Assert.IsNull(RollDebugOverlay.ReadingOf(null, tuning));
+        }
+
         [Test]
         public void Format_NullRollIsEmpty()
         {

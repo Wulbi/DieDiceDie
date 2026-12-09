@@ -51,8 +51,9 @@ namespace DieDiceDie.UI
                 _style.normal.textColor = Color.white;
             }
 
-            // The turn's reading drives both sides' rolls (it is taken once when the player's turn starts).
-            string text = Format(gm.LastRoll, gm.TurnReading.Dda);
+            // The reading this roll was resolved on, from its own turn-start totals: after Null's turn the game has
+            // already taken the next turn's reading, which must not be paired with Null's last roll.
+            string text = Format(gm.LastRoll, ReadingOf(gm.LastRoll, gm.DdaTuning));
             var size = _style.CalcSize(new GUIContent(text));
             GUI.Box(new Rect(10, 10, size.x, size.y), text, _style);
         }
@@ -61,6 +62,15 @@ namespace DieDiceDie.UI
         {
             if (_background != null)
                 Destroy(_background);
+        }
+
+        /// <summary>The DDA reading a roll was resolved on: its RollState carries the totals of its turn's start.</summary>
+        public static DdaReading? ReadingOf(RollResolution roll, DdaTuning tuning)
+        {
+            if (roll?.Request == null || tuning == null)
+                return null;
+            RollState state = roll.Request.State;
+            return DdaStrength.Of(state.PlayerTotal - state.OpponentTotal, tuning);
         }
 
         /// <param name="dda">The DDA reading the roll was resolved on; null leaves the DDA line out.</param>
