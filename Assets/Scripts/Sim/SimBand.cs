@@ -23,7 +23,14 @@ namespace DieDiceDie.Sim
             YachtPointEnum.FOURS, YachtPointEnum.FIVES, YachtPointEnum.SIXES
         };
 
-        /// <summary>Initial values (designer's call; calibrated in Task 15).</summary>
+        /// <summary>
+        /// Calibrated in Task 15 (docs/thesis/data/README.md, "밴드"): with roll condition none, the EV bot and the
+        /// StrategyFollow shop policy, the first duel of each band's range lands on the spec §11 target (duel 1 ≈ 75 %,
+        /// duel 3 ≈ 65 %, duel 5 ≈ 55 %). Duels 2 and 4 stay well above target: the player grows a lot in the shop
+        /// between two duels of the same band, and one band cannot match both (the user chose to revisit this with
+        /// one band per duel later). Later bands keep up with the player's
+        /// growth through bigger dice with the matching number slots (spec §11-1 allows dice and number slot changes).
+        /// </summary>
         public static SimBand[] Default()
         {
             return new[]
@@ -31,20 +38,29 @@ namespace DieDiceDie.Sim
                 new SimBand
                 {
                     Name = "Standard", MinDuel = 1, MaxDuel = 2, SelectionWeight = 55, Rerolls = 2, Epsilon = 4.0,
-                    Dice = Repeat(DieKind.D6, 5), Categories = (YachtPointEnum[])Numbers.Clone(),
-                },
-                new SimBand
-                {
-                    Name = "Tactical", MinDuel = 3, MaxDuel = 4, SelectionWeight = 30, Rerolls = 2, Epsilon = 2.0,
-                    Dice = new[] { DieKind.D6, DieKind.D6, DieKind.D6, DieKind.D6, DieKind.D8 },
+                    Dice = new[] { DieKind.D6, DieKind.D6, DieKind.D6, DieKind.D6, DieKind.D4 },
                     Categories = (YachtPointEnum[])Numbers.Clone(),
                 },
                 new SimBand
                 {
-                    Name = "Veteran", MinDuel = 5, MaxDuel = 5, SelectionWeight = 15, Rerolls = 2, Epsilon = 0.5,
-                    Dice = Repeat(DieKind.D6, 5), Categories = (YachtPointEnum[])Numbers.Clone(),
+                    Name = "Tactical", MinDuel = 3, MaxDuel = 4, SelectionWeight = 30, Rerolls = 2, Epsilon = 0.0,
+                    Dice = Repeat(DieKind.D12, 5), Categories = NumbersFrom(7),
+                },
+                new SimBand
+                {
+                    Name = "Veteran", MinDuel = 5, MaxDuel = 5, SelectionWeight = 15, Rerolls = 5, Epsilon = 0.0,
+                    Dice = Repeat(DieKind.D20, 6), Categories = NumbersFrom(15),
                 },
             };
+        }
+
+        /// <summary>The six number slots first .. first + 5.</summary>
+        static YachtPointEnum[] NumbersFrom(int first)
+        {
+            var categories = new YachtPointEnum[6];
+            for (int i = 0; i < categories.Length; i++)
+                categories[i] = YachtScoreRules.NumberCategory(first + i);
+            return categories;
         }
 
         /// <summary>

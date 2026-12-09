@@ -12,16 +12,25 @@ namespace DieDiceDie.Tests
 {
     public class SimThesisDataTests
     {
-        static List<RunRecord> Runs(string condition, string policy, int count)
+        static List<RunRecord> Runs(string condition, string policy, int count, SimBand[] bands = null)
         {
             var runs = new List<RunRecord>(count);
             for (int i = 0; i < count; i++)
             {
                 runs.Add(RunSimulator.Run(SimThesisDataGenerators.Setup(condition, SimThesisDataGenerators.EvBotName,
-                    policy, SimThesisDataGenerators.FirstSeed + i)));
+                    policy, SimThesisDataGenerators.FirstSeed + i, bands)));
             }
 
             return runs;
+        }
+
+        /// <summary>The default Standard band for every duel: keeps long shopping runs cheap (no big Null dice).</summary>
+        static SimBand[] StandardOnly()
+        {
+            SimBand b = SimBands.Default()[0];
+            b.MinDuel = 1;
+            b.MaxDuel = 5;
+            return new[] { b };
         }
 
         static IEnumerable<string> AllCsv(IReadOnlyList<ConditionSummary> s)
@@ -80,13 +89,14 @@ namespace DieDiceDie.Tests
         {
             // Parallel runs, tallied per run and added in seed order, give the same numbers as a plain summary.
             const string condition = "nearmiss";
-            List<RunRecord> runs = Runs(condition, SimThesisDataGenerators.FollowPolicyName, 6);
+            SimBand[] bands = StandardOnly();
+            List<RunRecord> runs = Runs(condition, SimThesisDataGenerators.FollowPolicyName, 4, bands);
             ConditionSummary plain = SimMetrics.Summarize(condition, runs, SimThesisDataGenerators.EvBotName,
                 SimThesisDataGenerators.FollowPolicyName, "none");
             ConditionSummary parallel = SimMetrics.Simulate(condition, SimThesisDataGenerators.EvBotName,
-                SimThesisDataGenerators.FollowPolicyName, "none", 6, SimThesisDataGenerators.FirstSeed,
+                SimThesisDataGenerators.FollowPolicyName, "none", 4, SimThesisDataGenerators.FirstSeed,
                 seed => SimThesisDataGenerators.Setup(condition, SimThesisDataGenerators.EvBotName,
-                    SimThesisDataGenerators.FollowPolicyName, seed), maxThreads: 3);
+                    SimThesisDataGenerators.FollowPolicyName, seed, bands), maxThreads: 3);
 
             CollectionAssert.AreEqual(AllCsv(new[] { plain }).ToList(), AllCsv(new[] { parallel }).ToList());
             Assert.That(plain.NearMissApplied, Is.GreaterThan(0), "near-miss should act in its condition");

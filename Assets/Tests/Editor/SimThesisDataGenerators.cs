@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using DieDiceDie.Decision;
 using DieDiceDie.Rolls.Adjust;
@@ -21,6 +23,10 @@ namespace DieDiceDie.Tests
         public const int Runs = 2000;
         public const int CalibrationRuns = 500;
         public const int FirstSeed = 12345;
+        /// <summary>Seed block of one resumable batch (EV-bot configurations; random-bot ones run as one batch).</summary>
+        public const int BlockSize = 500;
+        /// <summary>Batch parts folder under the project root (outside Assets and Temp; not committed).</summary>
+        public const string PartsFolder = "SimParts";
 
         public const string EvBotName = "ev", RandomBotName = "random";
         public const string FollowPolicyName = "follow", NoShopPolicyName = "noshop";
@@ -55,35 +61,84 @@ namespace DieDiceDie.Tests
             new OfferTuning { modules = condition == "all" ? OfferModules.All : OfferModules.None };
 
         public static ConditionSummary Simulate(string condition, string bot, string policy, int runs, SimBand[] bands = null) =>
-            SimMetrics.Simulate(condition, bot, policy, Offers(condition).ConditionName, runs, FirstSeed,
+            Simulate(condition, bot, policy, FirstSeed, runs, bands);
+
+        public static ConditionSummary Simulate(string condition, string bot, string policy, int firstSeed, int runs,
+            SimBand[] bands) =>
+            SimMetrics.Simulate(condition, bot, policy, Offers(condition).ConditionName, runs, firstSeed,
                 seed => Setup(condition, bot, policy, seed, bands));
 
+        /// <summary>
+        /// The thesis batches in their fixed order: every roll condition with the EV bot in seed blocks of
+        /// <paramref name="blockSize"/> (FirstSeed + blockSize·k ..), then none and all with the random bot, one batch
+        /// each (they are fast). All use the StrategyFollow policy.
+        /// </summary>
+        public static List<SimBatch> Batches(int runs, int blockSize, IEnumerable<string> conditions = null)
+        {
+            var batches = new List<SimBatch>();
+            void Add(string condition, string bot, int first, int count) =>
+                batches.Add(new SimBatch
+                {
+                    Condition = condition, Bot = bot, Policy = FollowPolicyName,
+                    ShopCondition = Offers(condition).ConditionName, FirstSeed = first, Runs = count,
+                });
+
+            foreach (string condition in conditions ?? RollConditions.Names)
+                for (int done = 0; done < runs; done += blockSize)
+                    Add(condition, EvBotName, FirstSeed + done, Math.Min(blockSize, runs - done));
+            Add("none", RandomBotName, FirstSeed, runs);
+            Add("all", RandomBotName, FirstSeed, runs);
+            return batches;
+        }
+
+        /// <summary>What the parts depend on: N, block size, first seed, fixed-point scale, conditions and band values.</summary>
+        public static string Fingerprint(int runs, int blockSize, SimBand[] bands)
+        {
+            var sb = new StringBuilder();
+            sb.Append("runs ").Append(runs).Append('\n');
+            sb.Append("block ").Append(blockSize).Append('\n');
+            sb.Append("first_seed ").Append(FirstSeed).Append('\n');
+            sb.Append("fixed_scale ").Append(SimMetrics.FixedScale.ToString("R", CultureInfo.InvariantCulture)).Append('\n');
+            sb.Append("conditions ").Append(string.Join(",", RollConditions.Names)).Append('\n');
+            foreach (SimBand b in bands)
+                sb.Append("band ").Append(Describe(b)).Append('\n');
+            return sb.ToString();
+        }
+
+        static string Describe(SimBand b) =>
+            $"{b.Name}: duels {b.MinDuel}-{b.MaxDuel}, weight {b.SelectionWeight}, rerolls {b.Rerolls}, " +
+            $"epsilon {b.Epsilon.ToString("R", CultureInfo.InvariantCulture)}, dice {string.Join("/", b.Dice)}, " +
+            $"categories {string.Join("/", b.Categories)}";
+
+        /// <summary>
+        /// Resumable: each finished batch is saved in &lt;project root&gt;/SimParts/ (never committed) and skipped on the
+        /// next call, so after a crash the same command picks up where it stopped and loses at most one batch. Once every
+        /// part exists they are merged in batch order and the five CSVs are written. SimParts is left in place; delete
+        /// it by hand once the CSVs are final.
+        /// </summary>
         [Test, Explicit("Runs all conditions (N per condition) and writes docs/thesis/data/sim_*.csv"), Timeout(int.MaxValue)]
         public void RegenerateThesisData()
         {
             var total = Stopwatch.StartNew();
             var log = new StringBuilder();
-            var all = new List<ConditionSummary>();
-            var byKey = new Dictionary<string, ConditionSummary>();
+            SimBand[] bands = SimBands.Default();
+            string root = Directory.GetParent(UnityEngine.Application.dataPath).FullName;
+            string parts = Path.Combine(root, PartsFolder);
 
-            void Run(string condition, string bot)
+            void Progress(string line)
             {
-                var watch = Stopwatch.StartNew();
-                ConditionSummary s = Simulate(condition, bot, FollowPolicyName, Runs);
-                all.Add(s);
-                byKey[condition + "/" + bot] = s;
-                log.AppendLine($"{condition}/{bot}: {Runs} runs in {watch.Elapsed.TotalSeconds:F0} s, clear {s.ClearRate:P1}");
+                log.AppendLine(line);
+                UnityEngine.Debug.Log("[SimThesisData] " + line); // progress in the Unity log while the run goes on
             }
 
-            foreach (string condition in RollConditions.Names)
-                Run(condition, EvBotName);
-            Run("none", RandomBotName);
-            Run("all", RandomBotName);
+            SimParts.Result result = SimParts.Run(parts, Fingerprint(Runs, BlockSize, bands), Batches(Runs, BlockSize),
+                b => Simulate(b.Condition, b.Bot, b.Policy, b.FirstSeed, b.Runs, bands), Progress);
 
+            List<ConditionSummary> all = result.Summaries;
+            ConditionSummary Find(string condition, string bot) => all.Single(s => s.Condition == condition && s.Bot == bot);
             var bots = new[]
             {
-                byKey["none/" + EvBotName], byKey["none/" + RandomBotName],
-                byKey["all/" + EvBotName], byKey["all/" + RandomBotName],
+                Find("none", EvBotName), Find("none", RandomBotName), Find("all", EvBotName), Find("all", RandomBotName),
             };
 
             Write("sim_summary.csv", w => SimCsv.WriteSummary(w, all));
@@ -92,7 +147,12 @@ namespace DieDiceDie.Tests
             Write("sim_bot_comparison.csv", w => SimCsv.WriteBotComparison(w, bots));
             Write("sim_shop_credits.csv", w => SimCsv.WriteShopCredits(w, all));
 
-            log.AppendLine($"total {total.Elapsed.TotalMinutes:F1} min ({Environment.ProcessorCount} logical processors)");
+            foreach (ConditionSummary s in all)
+                log.AppendLine($"{s.Condition}/{s.Bot}: {s.Runs} runs, clear {s.ClearRate:P1}, duel win rates " +
+                    string.Join(" / ", s.ByDuel.Select(d => d.WinRate.ToString("P1", CultureInfo.InvariantCulture))));
+            log.AppendLine($"batches: {result.Computed} computed now, {result.Loaded} from parts; compute time " +
+                $"(sum of batch times) {result.BatchSeconds / 60:F1} min; this call {total.Elapsed.TotalMinutes:F1} min " +
+                $"({Environment.ProcessorCount} logical processors); parts kept in {parts}");
             Report(log.ToString());
         }
 
@@ -105,8 +165,7 @@ namespace DieDiceDie.Tests
 
             var log = new StringBuilder();
             foreach (SimBand b in bands)
-                log.AppendLine($"band {b.Name}: duels {b.MinDuel}-{b.MaxDuel}, weight {b.SelectionWeight}, rerolls {b.Rerolls}, " +
-                    $"epsilon {b.Epsilon}, dice {string.Join("/", b.Dice)}, categories {string.Join("/", b.Categories)}");
+                log.AppendLine("band " + Describe(b));
             log.AppendLine($"none / EV bot / StrategyFollow, {CalibrationRuns} runs, seeds {FirstSeed}..: " +
                 $"clear {s.ClearRate:P1} ({watch.Elapsed.TotalSeconds:F0} s)");
             foreach (DuelNumberStats d in s.ByDuel)

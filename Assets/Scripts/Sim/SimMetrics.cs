@@ -50,23 +50,23 @@ namespace DieDiceDie.Sim
         public int Visit;
         public long Visits, Uses, VisitsWithCreditsLeft, VisitsWithStrategy;
         public long CreditsLeftSum;
-        /// <summary>Σ over visits of the largest W at the visit's end.</summary>
-        public double MaxWeightSum;
+        /// <summary>Σ over visits of the largest W at the visit's end (fixed point, <see cref="SimMetrics.FixedScale"/>).</summary>
+        public long MaxWeightSum;
         /// <summary>Per <see cref="Machines"/> entry: uses (free ones included) and credits spent.</summary>
         public readonly long[] MachineUses = new long[Machines.Length], MachineSpend = new long[Machines.Length];
-        /// <summary>Per <see cref="SimShop.AllCategories"/> entry: Σ over visits of W at the visit's end.</summary>
-        public readonly double[] WeightSums = new double[SimShop.AllCategories.Count];
+        /// <summary>Per <see cref="SimShop.AllCategories"/> entry: Σ over visits of W at the visit's end (fixed point).</summary>
+        public readonly long[] WeightSums = new long[SimShop.AllCategories.Count];
 
         public double UsesPerVisit => SimMetrics.Ratio(Uses, Visits);
         public double CreditsLeftMean => SimMetrics.Ratio(CreditsLeftSum, Visits);
         public double CreditsLeftShare => SimMetrics.Ratio(VisitsWithCreditsLeft, Visits);
         public double StrategyShare => SimMetrics.Ratio(VisitsWithStrategy, Visits);
-        public double MaxWeightMean => Visits > 0 ? MaxWeightSum / Visits : double.NaN;
+        public double MaxWeightMean => SimMetrics.FixedMean(MaxWeightSum, Visits);
         public long Spend => Sum(MachineSpend);
 
         public double MachineUsesPerVisit(int machine) => SimMetrics.Ratio(MachineUses[machine], Visits);
         public double MachineSpendShare(int machine) => SimMetrics.Ratio(MachineSpend[machine], Spend);
-        public double WeightMean(int category) => Visits > 0 ? WeightSums[category] / Visits : double.NaN;
+        public double WeightMean(int category) => SimMetrics.FixedMean(WeightSums[category], Visits);
 
         internal void Add(VisitStats o)
         {
@@ -96,8 +96,10 @@ namespace DieDiceDie.Sim
     }
 
     /// <summary>
-    /// Spec §5.6 metrics of one simulated configuration: raw counts and sums (mergeable run by run, in a fixed
-    /// order, so the same runs always give the same numbers) plus derived rates. See docs/thesis/data/README.md.
+    /// Spec §5.6 metrics of one simulated configuration: raw counts and sums plus derived rates (see
+    /// docs/thesis/data/README.md). Every sum is an integer — fractional values are kept in fixed point
+    /// (<see cref="SimMetrics.FixedScale"/>) — so <see cref="Add"/> is exact and order-free: summaries of the same runs
+    /// give identical numbers however they were split into batches or threads. Maxima are order-free too.
     /// </summary>
     public sealed class ConditionSummary
     {
@@ -119,9 +121,10 @@ namespace DieDiceDie.Sim
         public readonly SortedDictionary<int, long> ScoreGapBins = new SortedDictionary<int, long>();
         public long ScoreGapSum;
 
-        // Roll adjustment: per die, the largest |final − base| over its faces.
+        // Roll adjustment: per die, the largest |final − base| over its faces (sums in fixed point).
         public long PlayerDice, PlayerDiceAdjusted, NullDice, NullDiceAdjusted;
-        public double PlayerProbDiffSum, PlayerProbDiffMax, NullProbDiffSum, NullProbDiffMax;
+        public long PlayerProbDiffSum, NullProbDiffSum;
+        public double PlayerProbDiffMax, NullProbDiffMax;
 
         /// <summary>Near-miss Adjust calls that applied / were refused as unsafe (DuelRecord counts).</summary>
         public long NearMissApplied, NearMissNoOp;
@@ -133,18 +136,19 @@ namespace DieDiceDie.Sim
 
         /// <summary>
         /// Player dice rolled with exactly one candidate that some face helps: realized successes (the shown face has
-        /// gain &gt; 0 for the candidate) and Σ of the success probability before / after adjustment.
+        /// gain &gt; 0 for the candidate) and Σ of the success probability before / after adjustment (fixed point).
         /// </summary>
         public long CandidateDice, CandidateSuccesses;
-        public double CandidateSuccessProbBaseSum, CandidateSuccessProbFinalSum;
+        public long CandidateSuccessProbBaseSum, CandidateSuccessProbFinalSum;
 
-        /// <summary>DDA reading at each Null turn start (the record is kept in every condition).</summary>
+        /// <summary>DDA reading at each Null turn start (the record is kept in every condition); |S| sum in fixed point.</summary>
         public long DdaTurns, DdaBehindTurns, DdaAheadTurns;
-        public double DdaAbsSum;
+        public long DdaAbsSum;
         public readonly long[] DdaBins = new long[DdaBinCount];
 
         public long NullDecisions, NullSubOptimal;
-        public double NullEvLoss;
+        /// <summary>Σ of Null's expected-score loss, fixed point.</summary>
+        public long NullEvLoss;
 
         /// <summary>Index 0 = every visit, then visits 1..4.</summary>
         public readonly VisitStats[] ByVisit = NewVisitStats();
@@ -152,23 +156,23 @@ namespace DieDiceDie.Sim
         public double ClearRate => SimMetrics.Ratio(Cleared, Runs);
         public double MeanReachedDuel => SimMetrics.Ratio(ReachedDuelSum, Runs);
         public double MeanScoreGap => SimMetrics.Ratio(ScoreGapSum, Duels);
-        public double PlayerProbDiffMean => PlayerDice > 0 ? PlayerProbDiffSum / PlayerDice : double.NaN;
-        public double NullProbDiffMean => NullDice > 0 ? NullProbDiffSum / NullDice : double.NaN;
+        public double PlayerProbDiffMean => SimMetrics.FixedMean(PlayerProbDiffSum, PlayerDice);
+        public double NullProbDiffMean => SimMetrics.FixedMean(NullProbDiffSum, NullDice);
         public double NearMissNoOpShare => SimMetrics.Ratio(NearMissNoOp, NearMissApplied + NearMissNoOp);
         public double NearMissAlmostShare => SimMetrics.Ratio(NearMissAlmostDice, NearMissFailedDice);
         public double CandidateSuccessRate => SimMetrics.Ratio(CandidateSuccesses, CandidateDice);
-        public double CandidateSuccessProbBase => CandidateDice > 0 ? CandidateSuccessProbBaseSum / CandidateDice : double.NaN;
-        public double CandidateSuccessProbFinal => CandidateDice > 0 ? CandidateSuccessProbFinalSum / CandidateDice : double.NaN;
+        public double CandidateSuccessProbBase => SimMetrics.FixedMean(CandidateSuccessProbBaseSum, CandidateDice);
+        public double CandidateSuccessProbFinal => SimMetrics.FixedMean(CandidateSuccessProbFinalSum, CandidateDice);
         public double DdaZeroShare => SimMetrics.Ratio(DdaBins[0], DdaTurns);
         public double DdaBehindShare => SimMetrics.Ratio(DdaBehindTurns, DdaTurns);
         public double DdaAheadShare => SimMetrics.Ratio(DdaAheadTurns, DdaTurns);
-        public double DdaAbsMean => DdaTurns > 0 ? DdaAbsSum / DdaTurns : double.NaN;
+        public double DdaAbsMean => SimMetrics.FixedMean(DdaAbsSum, DdaTurns);
         public double DdaBinShare(int bin) => SimMetrics.Ratio(DdaBins[bin], DdaTurns);
         public double NullSubOptimalRatio => SimMetrics.Ratio(NullSubOptimal, NullDecisions);
-        public double NullEvLossPerSubOptimal => NullSubOptimal > 0 ? NullEvLoss / NullSubOptimal : double.NaN;
-        public double NullEvLossPerDuel => Duels > 0 ? NullEvLoss / Duels : double.NaN;
+        public double NullEvLossPerSubOptimal => SimMetrics.FixedMean(NullEvLoss, NullSubOptimal);
+        public double NullEvLossPerDuel => SimMetrics.FixedMean(NullEvLoss, Duels);
 
-        /// <summary>Adds another summary's counts (its labels are ignored). Order matters only for the last bits of sums.</summary>
+        /// <summary>Adds another summary's counts (its labels are ignored). Exact, so the order of additions does not matter.</summary>
         public void Add(ConditionSummary o)
         {
             if (o == null)
@@ -301,6 +305,17 @@ namespace DieDiceDie.Sim
             return s;
         }
 
+        /// <summary>
+        /// Fractional sums are kept as integers in units of 1 / FixedScale, so adding them is exact and order-free.
+        /// Each value is rounded to 1e-9 (far below the CSV's 6 decimals); 2^63 / 1e9 ≈ 9.2e9 leaves ample headroom.
+        /// </summary>
+        public const double FixedScale = 1e9;
+
+        internal static long Fixed(double value) => (long)Math.Round(value * FixedScale, MidpointRounding.AwayFromZero);
+
+        internal static double FixedMean(long fixedSum, long count) =>
+            count > 0 ? fixedSum / FixedScale / count : double.NaN;
+
         internal static double Ratio(long a, long b) => b > 0 ? (double)a / b : double.NaN;
 
         static ConditionSummary Labeled(string condition, string bot, string policy, string shopCondition) =>
@@ -336,13 +351,13 @@ namespace DieDiceDie.Sim
             s.NearMissNoOp += d.NearMissNoOp;
             s.NullDecisions += d.NullDecisions;
             s.NullSubOptimal += d.NullSubOptimal;
-            s.NullEvLoss += d.NullEvLoss;
+            s.NullEvLoss += Fixed(d.NullEvLoss);
 
             foreach (double signed in d.DdaStrengths)
             {
                 double abs = Math.Abs(signed);
                 s.DdaTurns++;
-                s.DdaAbsSum += abs;
+                s.DdaAbsSum += Fixed(abs);
                 if (signed < 0) s.DdaBehindTurns++;
                 else if (signed > 0) s.DdaAheadTurns++;
                 s.DdaBins[DdaBin(abs)]++;
@@ -365,7 +380,7 @@ namespace DieDiceDie.Sim
                 {
                     s.PlayerDice++;
                     if (adjusted) s.PlayerDiceAdjusted++;
-                    s.PlayerProbDiffSum += diff;
+                    s.PlayerProbDiffSum += Fixed(diff);
                     s.PlayerProbDiffMax = Math.Max(s.PlayerProbDiffMax, diff);
                     TallyIntent(s, roll.Request, i, resolvedSoFar, die);
                 }
@@ -373,7 +388,7 @@ namespace DieDiceDie.Sim
                 {
                     s.NullDice++;
                     if (adjusted) s.NullDiceAdjusted++;
-                    s.NullProbDiffSum += diff;
+                    s.NullProbDiffSum += Fixed(diff);
                     s.NullProbDiffMax = Math.Max(s.NullProbDiffMax, diff);
                 }
 
@@ -394,8 +409,8 @@ namespace DieDiceDie.Sim
             {
                 if (gains[f] > 0)
                 {
-                    s.CandidateSuccessProbBaseSum += die.BaseProbabilities[f];
-                    s.CandidateSuccessProbFinalSum += die.FinalProbabilities[f];
+                    s.CandidateSuccessProbBaseSum += Fixed(die.BaseProbabilities[f]);
+                    s.CandidateSuccessProbFinalSum += Fixed(die.FinalProbabilities[f]);
                 }
             }
 
@@ -426,12 +441,12 @@ namespace DieDiceDie.Sim
                     for (int c = 0; c < SimShop.AllCategories.Count; c++)
                     {
                         double w = weights[SimShop.AllCategories[c]];
-                        stats.WeightSums[c] += w;
+                        stats.WeightSums[c] += Fixed(w);
                         max = Math.Max(max, w);
                         strategy |= w > 1.0;
                     }
 
-                    stats.MaxWeightSum += max;
+                    stats.MaxWeightSum += Fixed(max);
                     if (strategy) stats.VisitsWithStrategy++;
                 }
             }
