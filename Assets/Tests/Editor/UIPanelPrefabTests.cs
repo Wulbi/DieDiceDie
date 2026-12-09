@@ -57,6 +57,7 @@ namespace DieDiceDie.Tests
         [TestCase(DieDiceDie.Shop.ShopChoiceCard.PrefabPath)]
         [TestCase(CasinoShell.SettingsButtonPrefabPath)]
         [TestCase(CasinoShell.BackToMenuButtonPrefabPath)]
+        [TestCase(DieDiceDie.UI.BonusProgressView.PrefabPath)]
         public void ElementPrefabExists(string path)
         {
             Assert.That(Resources.Load<GameObject>(path), Is.Not.Null, "Resources/" + path);
@@ -127,7 +128,8 @@ namespace DieDiceDie.Tests
             foreach (var behaviour in prefab.GetComponentsInChildren<MonoBehaviour>(true))
             {
                 if (behaviour == null || !(behaviour is BasePanel || behaviour is YachtPointContainer
-                    || behaviour is RerollDiceIcons || behaviour is OpponentScoreRow))
+                    || behaviour is RerollDiceIcons || behaviour is OpponentScoreRow
+                    || behaviour is DieDiceDie.UI.BonusProgressView))
                     continue;
                 var type = behaviour.GetType();
                 while (type != null && type != typeof(MonoBehaviour))

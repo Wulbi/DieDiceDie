@@ -15,6 +15,7 @@ namespace DieDiceDie
         // Heading and total ("합계" + number, as on the player's card) are in the prefab; one row prefab copy per
         // category of the current scorecard.
         [SerializeField] TMP_Text totalText;
+        [SerializeField] BonusProgressView bonusProgress;
         [SerializeField] OpponentScoreRow rowPrefab;
 
         readonly List<OpponentScoreRow> rows = new();
@@ -53,6 +54,7 @@ namespace DieDiceDie
                 return;
 
             totalText.text = game.OpponentTotal.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            bonusProgress.Show(game.OpponentBonus);
             int count = game.OpponentCategories.Count;
             if (rows.Count != count)
                 BuildRows(count);

@@ -20,6 +20,9 @@ namespace DieDiceDie
         [SerializeField] YachtPointEnum pointType;
         [SerializeField] TMP_Text nameText;
         [SerializeField] TMP_Text pointText;
+
+        // What the dice alone gave, left of the score box; the score box shows the score after stickers.
+        [SerializeField] TMP_Text dicePointText;
         [SerializeField] SimpleButton pointButton;
 
         // In the prefab: the row art (off until the row has a sprite) and the strip for applied category stickers
@@ -109,7 +112,7 @@ namespace DieDiceDie
 
             if (nameText != null)
             {
-                Layout(nameText.rectTransform, new Vector2(0.30f, 0.20f), new Vector2(0.61f, 0.80f));
+                Layout(nameText.rectTransform, new Vector2(0.29f, 0.20f), new Vector2(0.55f, 0.80f));
                 nameText.enableAutoSizing = true;
                 nameText.fontSizeMin = 16f;
                 nameText.fontSizeMax = 26f;
@@ -209,9 +212,9 @@ namespace DieDiceDie
 
             if (GameManager.Instance.IsSlotScored(slotIndex))
             {
-                ApplyCommittedScore(GameManager.Instance.TryGetSlotScore(slotIndex, out int score)
-                    ? score
-                    : 0);
+                GameManager.Instance.TryGetSlotScore(slotIndex, out int score);
+                GameManager.Instance.TryGetSlotDiceScore(slotIndex, out int diceScore);
+                ApplyCommittedScore(score, diceScore);
                 return;
             }
 
@@ -224,13 +227,23 @@ namespace DieDiceDie
             ApplyPreviewScore();
         }
 
-        void ApplyCommittedScore(int score)
+        void ApplyCommittedScore(int score, int diceScore)
         {
             IsCommitted = true;
+            ShowScores(score, diceScore, CommittedScoreColor);
+        }
+
+        // A score that stickers changed stands out from its dice score in the theme's red.
+        void ShowScores(int score, int diceScore, Color color)
+        {
             Points = score;
-            BasePoints = score;
+            BasePoints = diceScore;
             pointText.text = score.ToString();
-            pointText.color = CommittedScoreColor;
+            pointText.color = score != diceScore
+                ? new Color(CasinoTheme.Crimson.r, CasinoTheme.Crimson.g, CasinoTheme.Crimson.b, color.a)
+                : color;
+            dicePointText.text = diceScore.ToString();
+            dicePointText.color = color;
         }
 
         void ApplyPreviewScore()
@@ -250,10 +263,7 @@ namespace DieDiceDie
                 return;
             }
 
-            BasePoints = result.BaseScore;
-            Points = result.DisplayScore;
-            pointText.text = Points.ToString();
-            pointText.color = PreviewScoreColor;
+            ShowScores(result.DisplayScore, result.BaseScore, PreviewScoreColor);
         }
 
         void ApplyEmptyScore()
@@ -263,6 +273,8 @@ namespace DieDiceDie
             BasePoints = 0;
             pointText.text = EmptyScoreText;
             pointText.color = EmptyScoreColor;
+            dicePointText.text = EmptyScoreText;
+            dicePointText.color = EmptyScoreColor;
         }
 
         void ApplyButtonState()

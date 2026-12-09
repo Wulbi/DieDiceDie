@@ -168,7 +168,9 @@ namespace DieDiceDie.UI
 
                 // Score values keep their committed/preview/empty semantic colors.
                 var scoreRow = label.GetComponentInParent<YachtPointContainer>();
-                if (scoreRow != null && label.name == "PointText")
+                if (scoreRow != null && (label.name == "PointText" || label.name == "DicePointText"))
+                    continue;
+                if (label.name == BonusProgressView.ValueLabelName)
                     continue;
 
                 var owningButton = label.GetComponentInParent<UnityEngine.UI.Button>(true);

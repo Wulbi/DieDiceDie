@@ -15,6 +15,7 @@ namespace DieDiceDie
         [SerializeField] YachtPointPanelCatalog panelCatalog;
         
         [SerializeField] TMP_Text totalPointText;
+        [SerializeField] DieDiceDie.UI.BonusProgressView bonusProgress;
 
         readonly List<GameObject> _spawnedPanels = new();
 
@@ -136,6 +137,9 @@ namespace DieDiceDie
 
         void RefreshTotalPoint()
         {
+            if (bonusProgress != null)
+                bonusProgress.Show(GameManager.Instance != null ? GameManager.Instance.PlayerBonus : default);
+
             if (totalPointText == null)
                 return;
 
