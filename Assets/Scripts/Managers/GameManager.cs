@@ -302,6 +302,7 @@ public class GameManager : MonoBehaviour
 
         YachtPointEnum previous = _activeYachtPointTypes[slotIndex];
         _activeYachtPointTypes[slotIndex] = category;
+        ApplySubtotalBonus(_scorecard, _activeYachtPointTypes);
         WriteShopLog("pencil_number", slotIndex.ToString(), YachtScoreRules.GetLogName(previous),
             YachtScoreRules.GetLogName(category));
         YachtPointTypesChanged?.Invoke();
@@ -327,6 +328,7 @@ public class GameManager : MonoBehaviour
 
         YachtPointEnum previousType = _activeYachtPointTypes[slotIndex];
         _activeYachtPointTypes[slotIndex] = newType;
+        ApplySubtotalBonus(_scorecard, _activeYachtPointTypes);
         WriteShopLog("pencil_special", slotIndex.ToString(), YachtScoreRules.GetLogName(previousType),
             YachtScoreRules.GetLogName(newType));
         YachtPointTypesChanged?.Invoke();
@@ -711,8 +713,6 @@ public class GameManager : MonoBehaviour
     public bool TryGetOpponentSlotScore(int slotIndex, out int score)
         => TryReadScore(_opponentScorecard, slotIndex, out score);
 
-    static bool TryReadScore(ScorecardState card, int slotIndex, out int score)
-    {
     /// <summary>Dice score of a recorded player slot: what the dice gave before stickers.</summary>
     public bool TryGetSlotDiceScore(int slotIndex, out int diceScore)
     {
@@ -734,6 +734,8 @@ public class GameManager : MonoBehaviour
         card?.SetBonus(SubtotalBonusRules.Threshold(categories), SubtotalBonusRules.BonusValue());
     }
 
+    static bool TryReadScore(ScorecardState card, int slotIndex, out int score)
+    {
         score = 0;
         if (card == null || slotIndex < 0 || slotIndex >= card.SlotCount)
             return false;
@@ -842,9 +844,9 @@ public class GameManager : MonoBehaviour
     bool RecordOpponentScore(int rerollsUsed)
     {
         int slot = GameMasterTurnPlanner.ChooseSlot(OpponentCategories, _opponentScorecard, _topValues, out int score);
+        int bonusBefore = _opponentScorecard.Bonus;
         if (slot < 0 || !_opponentScorecard.TryRecord(slot, score))
             return false;
-        int bonusBefore = _opponentScorecard.Bonus;
 
         _playLog?.WriteTurn(new TurnLogEntry(CurrentLogContext(), RollActor.Opponent, slot,
             YachtScoreRules.GetLogName(OpponentCategories[slot]),
