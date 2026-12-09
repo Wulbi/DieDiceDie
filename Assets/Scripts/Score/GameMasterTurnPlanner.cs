@@ -34,7 +34,8 @@ namespace DieDiceDie.Score
             while (rerollsUsed < rerollLimit)
             {
                 int slot = ChooseSlot(categories, scorecard, values, out int score);
-                if (slot < 0 || scorecard.Total + (double)score >= targetAfterTurn)
+                // Null carries no stickers, so its dice score is its score; the bonus this record earns counts.
+                if (slot < 0 || scorecard.TotalIfRecorded(score, score) >= targetAfterTurn)
                     break;
 
                 bool[] keep = ChooseKeep(categories[slot], values);

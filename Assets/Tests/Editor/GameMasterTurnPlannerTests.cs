@@ -96,6 +96,19 @@ public class GameMasterTurnPlannerTests
     }
 
     [Test]
+    public void PlanFaces_StopsRerollingWhenBonusReachesTarget()
+    {
+        // Choice with five D6 scores 5..30: short of the 40 target on its own, past it with the 35 bonus.
+        var categories = new[] { YachtPointEnum.CHOICE };
+        var card = new ScorecardState(1);
+        card.SetBonus(5, 35);
+        var rolls = new List<RollResolution>();
+        GameMasterTurnPlanner.PlanFaces(FiveD6(), categories, card, 40, 3,
+            RollResolver.Uniform(), new RollState(1, 1, 3, 0, 0), new Random(5), rolls, out int rerollsUsed);
+        Assert.That(rerollsUsed, Is.Zero);
+    }
+
+    [Test]
     public void PlansSevenMixedDice()
     {
         var dice = new List<int[]>();
