@@ -9,8 +9,7 @@ using UnityEngine.UI;
 namespace DieDiceDie
 {
     /// <summary>
-    /// Interim 2D dice gacha (stage 2 replaces it with the 3D machine): roll, pick one of three dice,
-    /// then add it or replace one of the player's dice. Returns to the shop hub after taking a die.
+    /// Dice gacha window: reveal three offers, then add one or choose a die to replace.
     /// </summary>
     public class DiceShopPanel : BasePanel
     {
@@ -20,8 +19,11 @@ namespace DieDiceDie
 
         TMP_Text _status;
         TMP_Text _myDice;
+        TMP_Text _credits;
         RectTransform _content;
         bool _built;
+        bool _working;
+        bool _lastUiPaused;
         int _selectedOffer = -1;
         bool _choosingReplace;
         GameManager _game;
@@ -58,6 +60,12 @@ namespace DieDiceDie
             Unsubscribe();
         }
 
+        void Update()
+        {
+            if (_game != null && _lastUiPaused != _game.IsUiPaused)
+                Refresh();
+        }
+
         void Subscribe()
         {
             Unsubscribe();
@@ -68,15 +76,19 @@ namespace DieDiceDie
             _visit = _game.ShopVisit;
             _game.GachaOffersChanged += Refresh;
             _game.PlayerDiceChanged += Refresh;
+            _game.Growth.Changed += Refresh;
             _visit.Changed += Refresh;
+            Localization.Changed += Refresh;
         }
 
         void Unsubscribe()
         {
+            Localization.Changed -= Refresh;
             if (_game != null)
             {
                 _game.GachaOffersChanged -= Refresh;
                 _game.PlayerDiceChanged -= Refresh;
+                _game.Growth.Changed -= Refresh;
             }
 
             if (_visit != null)
@@ -99,37 +111,40 @@ namespace DieDiceDie
                 return;
 
             _built = true;
-            CasinoUI.Label("ShopHeading", transform, new Vector2(0.20f, 0.77f), new Vector2(0.80f, 0.89f),
-                "주사위 뽑기", 42f, CasinoTheme.Ink, TextAlignmentOptions.Center);
-            _status = CasinoUI.Label("GachaStatus", transform, new Vector2(0.10f, 0.70f), new Vector2(0.90f, 0.77f),
-                string.Empty, 30f, CasinoTheme.Ink, TextAlignmentOptions.Center);
-            _myDice = CasinoUI.Label("MyDice", transform, new Vector2(0.10f, 0.62f), new Vector2(0.90f, 0.69f),
+            ShopPanelView.Configure(transform);
+            ShopPanelView.Heading(transform, "ui.shop.panel.dice.title");
+            _status = CasinoUI.Label("GachaStatus", transform, new Vector2(0.06f, 0.145f), new Vector2(0.94f, 0.215f),
+                string.Empty, 29f, CasinoTheme.Ink, TextAlignmentOptions.Center);
+            _myDice = CasinoUI.Label("MyDice", transform, new Vector2(0.06f, 0.79f), new Vector2(0.94f, 0.85f),
                 string.Empty, 28f, CasinoTheme.Ink, TextAlignmentOptions.Center);
-            CasinoUI.Button("BackToShop", transform, new Vector2(0.36f, 0.10f), new Vector2(0.64f, 0.21f),
-                "돌아가기", OnClose);
+            _credits = ShopPanelView.Credits(transform, new Vector2(0.06f, 0.045f), new Vector2(0.45f, 0.13f));
+            ShopPanelView.Back(transform, OnClose);
         }
 
         void Refresh()
         {
-            if (!_built || _game == null)
+            if (!_built || _game == null || _working)
                 return;
 
+            _lastUiPaused = _game.IsUiPaused;
             ResetContent();
             int count = _game.TemplateDieCount;
-            _myDice.text = $"내 주사위 {count}/{ShopTuning.MaxPlayerDice}:  {DiceList(_game)}";
+            _myDice.text = ShopPanelView.Text("dice.owned", count, ShopTuning.MaxPlayerDice, DiceList(_game));
+            _credits.text = Localization.Get("ui.shop.credits", _game.Growth.Credits);
 
             IReadOnlyList<DieKind> offers = _game.GachaOffers;
             if (!_game.CanUseShopAction(ShopAction.Gacha))
             {
                 _status.text = _visit != null && _visit.IsUsed(ShopAction.Gacha)
-                    ? "이번 방문의 뽑기를 사용했습니다."
-                    : "지금은 뽑을 수 없습니다.";
+                    ? ShopPanelView.Text("dice.used")
+                    : ShopPanelView.Text("unavailable");
             }
             else if (offers.Count == 0)
             {
-                _status.text = "뽑기를 눌러 주사위 3개를 뽑으세요.";
-                CasinoUI.Button("RollGacha", _content, new Vector2(0.38f, 0.50f), new Vector2(0.62f, 0.59f),
-                    "뽑기", Roll);
+                _status.text = ShopPanelView.Text("dice.roll_hint");
+                BuildOfferCards(offers, false);
+                CasinoUI.Button("RollGacha", _content, new Vector2(0.34f, 0.29f), new Vector2(0.66f, 0.40f),
+                    ShopPanelView.Text("dice.roll"), Roll);
             }
             else
             {
@@ -144,55 +159,54 @@ namespace DieDiceDie
             if (_selectedOffer >= offers.Count)
                 _selectedOffer = -1;
 
-            for (int i = 0; i < offers.Count; i++)
-            {
-                int index = i;
-                float left = 0.14f + i * 0.25f;
-                string label = i == _selectedOffer ? $"[{offers[i]}]" : offers[i].ToString();
-                CasinoUI.Button("Offer" + i, _content, new Vector2(left, 0.50f), new Vector2(left + 0.22f, 0.59f),
-                    label, () => SelectOffer(index));
-            }
+            BuildOfferCards(offers, true);
 
             if (_selectedOffer < 0)
             {
-                _status.text = "가져갈 주사위를 하나 고르세요.";
+                _status.text = ShopPanelView.Text("dice.pick_hint");
                 return;
             }
 
             DieKind kind = offers[_selectedOffer];
-            Button add = CasinoUI.Button("AddDie", _content, new Vector2(0.26f, 0.38f), new Vector2(0.48f, 0.47f),
-                count >= ShopTuning.MaxPlayerDice ? "추가 (가득 참)" : "추가", () => Take(-1));
+            Button add = CasinoUI.Button("AddDie", _content, new Vector2(0.22f, 0.325f), new Vector2(0.48f, 0.415f),
+                Localization.Get(count >= ShopTuning.MaxPlayerDice ? "ui.shop.add_full" : "ui.shop.add"), () => Take(-1));
             add.interactable = _game.CanAddPlayerDie(kind);
-            Button replace = CasinoUI.Button("ReplaceDie", _content, new Vector2(0.52f, 0.38f),
-                new Vector2(0.74f, 0.47f), _choosingReplace ? "[교체]" : "교체", ChooseReplace);
+            Button replace = CasinoUI.Button("ReplaceDie", _content, new Vector2(0.52f, 0.325f),
+                new Vector2(0.78f, 0.415f), Localization.Get("ui.shop.replace"), ChooseReplace);
             replace.interactable = count > 0;
 
             if (!_choosingReplace)
             {
-                _status.text = $"{kind}: 추가하거나 내 주사위 하나와 교체하세요.";
+                _status.text = ShopPanelView.Text("dice.take_hint", kind);
                 return;
             }
 
-            _status.text = $"{kind}: 바꿀 내 주사위를 고르세요.";
+            _status.text = Localization.Get("ui.shop.gacha.pick_replace", kind);
             for (int i = 0; i < count; i++)
             {
                 int target = i;
                 Die die = _game.GetTemplateDie(i);
-                float left = 0.08f + i * 0.12f;
-                Button button = CasinoUI.Button("ReplaceTarget" + i, _content, new Vector2(left, 0.26f),
-                    new Vector2(left + 0.11f, 0.35f), $"{i + 1}: {DieLabel(die)}", () => Take(target));
+                float width = 0.88f / ShopTuning.MaxPlayerDice;
+                float left = 0.06f + i * width;
+                Button button = CasinoUI.Button("ReplaceTarget" + i, _content, new Vector2(left, 0.225f),
+                    new Vector2(left + width - 0.008f, 0.305f),
+                    ShopPanelView.Text("die_slot", i + 1, DieLabel(die)), () => Take(target));
                 button.interactable = _game.CanReplacePlayerDie(i, kind);
             }
         }
 
         void Roll()
         {
-            if (_game != null && _game.TryRollGacha())
-                Refresh();
+            if (_game == null || _working) return;
+            _working = true;
+            try { _game.TryRollGacha(); }
+            finally { _working = false; }
+            Refresh();
         }
 
         void SelectOffer(int index)
         {
+            if (_game == null || index < 0 || index >= _game.GachaOffers.Count) return;
             _selectedOffer = index;
             _choosingReplace = false;
             Refresh();
@@ -206,11 +220,42 @@ namespace DieDiceDie
 
         void Take(int replaceIndex)
         {
-            if (_game == null || _selectedOffer < 0)
+            if (_game == null || _selectedOffer < 0 || _working)
                 return;
 
-            if (_game.TryTakeGachaDie(_selectedOffer, replaceIndex))
-                ShopPanel.ReturnFromSubShop(TypeOfPanel);
+            bool taken;
+            _working = true;
+            try { taken = _game.TryTakeGachaDie(_selectedOffer, replaceIndex); }
+            finally { _working = false; }
+            if (taken) OnClose();
+            else Refresh();
+        }
+
+        void BuildOfferCards(IReadOnlyList<DieKind> offers, bool available)
+        {
+            for (int i = 0; i < ShopTuning.GachaOfferCount; i++)
+            {
+                int index = i;
+                float left = 0.065f + i * 0.295f;
+                var card = ShopPanelView.Card("Dice Offer Card " + i, _content,
+                    new Vector2(left, 0.435f), new Vector2(left + 0.28f, 0.79f), i == _selectedOffer);
+                CasinoUI.Label("Offer Number", card, new Vector2(0.05f, 0.84f), new Vector2(0.95f, 0.97f),
+                    ShopPanelView.Text("offer", i + 1), 24f, CasinoTheme.Ink, TextAlignmentOptions.Center);
+                bool shown = i < offers.Count;
+                if (shown)
+                {
+                    var preview = CasinoUI.Rect("Die Preview", card,
+                        new Vector2(0.08f, 0.30f), new Vector2(0.92f, 0.85f));
+                    ShopDiePreview.Attach(preview, offers[i]);
+                }
+                CasinoUI.Label("Die Kind", card, new Vector2(0.08f, shown ? 0.185f : 0.31f),
+                    new Vector2(0.92f, shown ? 0.30f : 0.78f),
+                    shown ? offers[i].ToString() : "?", shown ? 32f : 62f,
+                    CasinoTheme.Ink, TextAlignmentOptions.Center);
+                var pick = CasinoUI.Button("Offer" + i, card, new Vector2(0.10f, 0.035f), new Vector2(0.90f, 0.18f),
+                    ShopPanelView.Text(i == _selectedOffer ? "selected" : "choose"), () => SelectOffer(index));
+                pick.interactable = available && shown;
+            }
         }
 
         // Rebuilt on every refresh; the old one is renamed so lookups by name never hit it before it is destroyed.

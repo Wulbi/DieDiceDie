@@ -11,7 +11,7 @@ namespace DieDiceDie.Shop
 {
     /// <summary>
     /// Mouse input for the shop machines. In the overview, the machine under the cursor is highlighted and a left
-    /// click focuses it (<see cref="ShopStage.Focus"/>). While focused, presses, drags and releases go to that machine;
+    /// click focuses it (<see cref="ShopStage.Focus"/>) and opens its selection panel. The panel owns all choices;
     /// right click, Esc or the hub's "뒤로" button return to the overview. Nothing is accepted outside the shop phase,
     /// while the UI is paused (settings) or while Game Master dialogue blocks; a spent machine cannot be focused.
     /// A spot light shines on the hovered machine (and stays on it while it is focused); it fades out, moves and
@@ -35,7 +35,8 @@ namespace DieDiceDie.Shop
         ShopMachine[] _machines = Array.Empty<ShopMachine>();
         ShopMachine _hovered;
         ShopMachine _focused;
-        ShopMachine _pressed;
+        UIPanelType _focusedPanel;
+        RectTransform _modalBlocker;
         int _backByEscapeFrame = -1;
         float _spotFullIntensity;
         float _spotLevel;
@@ -83,7 +84,6 @@ namespace DieDiceDie.Shop
             if (game.IsUiPaused || GameMasterDialogue.IsBlocking)
             {
                 SetHovered(null);
-                ReleasePress();
                 return;
             }
 
@@ -97,37 +97,21 @@ namespace DieDiceDie.Shop
                     Back();
                     return;
                 }
-            }
-
-            if (_pressed != null)
-            {
-                if (IsLeftHeld())
-                    _pressed.OnDrag(GetPointerScreenPosition());
-                else
-                    ReleasePress();
+                if (!UIManager.Instance.IsPanelOpen(_focusedPanel))
+                    Back();
                 return;
             }
 
             bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
-            if (_focused != null)
-            {
-                SetHovered(null);
-                if (WasLeftClickThisFrame() && !overUi && !_focused.IsSpent)
-                {
-                    TryRaycast(out RaycastHit hit);
-                    _pressed = _focused;
-                    _focused.OnPointerDown(hit);
-                }
-
+            if (ShopPanel.IsSubShopOpen)
                 return;
-            }
 
             ShopMachine target = overUi ? null : MachineUnderPointer();
             if (target != null && target.IsSpent)
                 target = null;
             SetHovered(target);
             if (target != null && WasLeftClickThisFrame())
-                Focus(target);
+                TryOpen(target);
         }
 
         void LateUpdate()
@@ -199,44 +183,84 @@ namespace DieDiceDie.Shop
             if (_focused == null)
                 return;
 
-            ReleasePress();
             ShopMachine machine = _focused;
             _focused = null;
+            ShopPanel.SuppressFinishForCurrentFrame();
+            UIManager.Instance.ClosePanel(_focusedPanel);
+            HideModalBlocker();
             machine.OnBack();
             stage.Overview();
             FocusChanged?.Invoke();
         }
 
-        void Focus(ShopMachine machine)
+        /// <summary>Opens a machine's choices without invoking its legacy 3D purchase controls.</summary>
+        public bool TryOpen(ShopMachine machine)
         {
+            var game = GameManager.Instance;
+            if (game == null || !game.HasStarted || game.Phase != GameManager.ProgressPhase.Shop
+                || game.IsUiPaused || GameMasterDialogue.IsBlocking || stage == null || machine == null
+                || machine.IsSpent || _focused != null || ShopPanel.IsSubShopOpen
+                || Array.IndexOf(_machines, machine) < 0 || !TryGetPanelType(machine, out var panelType))
+                return false;
+
             SetHovered(null);
             _focused = machine;
+            _focusedPanel = panelType;
             stage.Focus(machine.transform);
-            machine.OnFocus();
+            ShowModalBlocker();
+            UIManager.Instance.PushPanel(panelType);
             FocusChanged?.Invoke();
+            return true;
+        }
+
+        public static bool TryGetPanelType(ShopMachine machine, out UIPanelType panelType)
+        {
+            if (machine is GachaMachine)
+                panelType = UIPanelType.DICE_SHOP_PANEL;
+            else if (machine is PencilSharpenerMachine)
+                panelType = UIPanelType.PENCIL_SHOP_PANEL;
+            else if (machine is StickerPrinterMachine)
+                panelType = UIPanelType.STICKER_SHOP_PANEL;
+            else
+            {
+                panelType = default;
+                return false;
+            }
+            return true;
+        }
+
+        void ShowModalBlocker()
+        {
+            if (_modalBlocker == null)
+            {
+                _modalBlocker = CasinoUI.Rect("Shop UI Blocker", UIManager.Instance.CanvasTransform,
+                    Vector2.zero, Vector2.one);
+                var image = _modalBlocker.gameObject.AddComponent<UnityEngine.UI.Image>();
+                image.color = new Color(0.025f, 0.01f, 0.015f, 0.72f);
+                image.raycastTarget = true;
+            }
+            _modalBlocker.gameObject.SetActive(true);
+            _modalBlocker.SetAsLastSibling();
+        }
+
+        void HideModalBlocker()
+        {
+            if (_modalBlocker != null)
+                _modalBlocker.gameObject.SetActive(false);
         }
 
         void EndInteraction()
         {
             SetHovered(null);
-            ReleasePress();
+            HideModalBlocker();
             if (_focused == null)
                 return;
 
             ShopMachine machine = _focused;
             _focused = null;
+            UIManager.Instance.ClosePanel(_focusedPanel);
             machine.OnBack();
             FocusChanged?.Invoke();
-        }
-
-        void ReleasePress()
-        {
-            if (_pressed == null)
-                return;
-
-            ShopMachine machine = _pressed;
-            _pressed = null;
-            machine.OnPointerUp();
         }
 
         void SetHovered(ShopMachine machine)
@@ -277,15 +301,6 @@ namespace DieDiceDie.Shop
             return Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
 #else
             return Input.GetMouseButtonDown(0);
-#endif
-        }
-
-        static bool IsLeftHeld()
-        {
-#if ENABLE_INPUT_SYSTEM
-            return Mouse.current != null && Mouse.current.leftButton.isPressed;
-#else
-            return Input.GetMouseButton(0);
 #endif
         }
 

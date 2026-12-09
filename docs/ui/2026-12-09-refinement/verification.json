@@ -1,0 +1,90 @@
+{
+  "date": "2026-12-09",
+  "tests": {
+    "job_id": "070a302924fd4389bc0a6f1bd2dfcfa3",
+    "status": "succeeded",
+    "total": 22,
+    "passed": 22,
+    "failed": 0,
+    "skipped": 0,
+    "mode": "EditMode",
+    "includesRuntimeReactivationRegression": true
+  },
+  "liveSixKinds": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"success\":true,\"message\":\"Code executed successfully.\",\"data\":{\"result\":{\"models\":[{\"name\":\"Check D4\",\"visiblePixels\":21228,\"cornerAlpha\":0,\"physics\":0},{\"name\":\"Check D6\",\"visiblePixels\":51827,\"cornerAlpha\":0,\"physics\":0},{\"name\":\"Check D8\",\"visiblePixels\":17416,\"cornerAlpha\":0,\"physics\":0},{\"name\":\"Check D10\",\"visiblePixels\":29716,\"cornerAlpha\":0,\"physics\":0},{\"name\":\"Check D12\",\"visiblePixels\":32820,\"cornerAlpha\":0,\"physics\":0},{\"name\":\"Check D20\",\"visiblePixels\":30116,\"cornerAlpha\":0,\"physics\":0}],\"opened\":true},\"compiler\":\"codedom\"}}"
+      }
+    ],
+    "structuredContent": {
+      "success": true,
+      "message": "Code executed successfully.",
+      "data": {
+        "result": {
+          "models": [
+            {
+              "name": "Check D4",
+              "visiblePixels": 21228,
+              "cornerAlpha": 0,
+              "physics": 0
+            },
+            {
+              "name": "Check D6",
+              "visiblePixels": 51827,
+              "cornerAlpha": 0,
+              "physics": 0
+            },
+            {
+              "name": "Check D8",
+              "visiblePixels": 17416,
+              "cornerAlpha": 0,
+              "physics": 0
+            },
+            {
+              "name": "Check D10",
+              "visiblePixels": 29716,
+              "cornerAlpha": 0,
+              "physics": 0
+            },
+            {
+              "name": "Check D12",
+              "visiblePixels": 32820,
+              "cornerAlpha": 0,
+              "physics": 0
+            },
+            {
+              "name": "Check D20",
+              "visiblePixels": 30116,
+              "cornerAlpha": 0,
+              "physics": 0
+            }
+          ],
+          "opened": true
+        },
+        "compiler": "codedom"
+      }
+    },
+    "isError": false
+  },
+  "liveChecks": {
+    "visibleRotation": true,
+    "transparentBackground": true,
+    "selectedCardRebuildKeepsThreeCameras": true,
+    "reopenPreservesOffers": true,
+    "gachaAdd": true,
+    "gachaReplace": true,
+    "englishThemeRefresh": true,
+    "pencilSelectionGrid": true,
+    "allThreeShopScreens": true,
+    "previewCamerasAfterClose": 0,
+    "previewScenesAfterClose": 0,
+    "consoleErrors": 0,
+    "consoleWarnings": 0
+  },
+  "limitations": [
+    "Shop was entered through GameManager.EnterShop() as a fixture.",
+    "Button callbacks were invoked in Editor Play; no complete physical-input playthrough or standalone build was run."
+  ],
+  "resolvedIssue": "Same-frame close and reopen reused a scene name before async unload completed. A new serial is now allocated per scene; the runtime reactivation regression passes."
+}

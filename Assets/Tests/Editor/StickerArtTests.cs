@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DieDiceDie.Stickers;
 using GameLogic.Enum;
 using NUnit.Framework;
@@ -5,27 +6,62 @@ using UnityEngine;
 
 public class StickerArtTests
 {
-    static readonly Rect Star = new(0f, 0.5f, 0.5f, 0.5f);
-    static readonly Rect Rainbow = new(0.5f, 0.5f, 0.5f, 0.5f);
-    static readonly Rect Clover = new(0f, 0f, 0.475f, 0.5f);
-    static readonly Rect Devil = new(0.475f, 0f, 0.525f, 0.5f);
-
     [Test]
-    public void EachEffectHasItsOwnQuarterOfTheAtlas()
+    public void BasicCatalogUsesAll28DistinctCleanSprites()
     {
-        Assert.AreEqual(Star, StickerArt.Uv(StickerId.Flat(YachtPointEnum.ONES)));
-        Assert.AreEqual(Rainbow, StickerArt.Uv(StickerId.Mult(YachtPointEnum.ONES)));
-        Assert.AreEqual(Devil, StickerArt.Uv(StickerId.Common(StickerEffect.AllFlat)));
-        Assert.AreEqual(Clover, StickerArt.Uv(StickerId.Common(StickerEffect.ShopFreeReprint)));
-        Assert.AreEqual(Clover, StickerArt.Uv(StickerId.Common(StickerEffect.CreditGain)));
-        Assert.AreEqual(Clover, StickerArt.Uv(StickerId.Common(StickerEffect.DiceReroll)));
+        var sprites = new HashSet<Sprite>();
+        var textures = new HashSet<Texture2D>();
+        foreach (StickerId id in StickerCatalog.All)
+        {
+            Sprite sprite = StickerArt.SpriteFor(id);
+            Assert.That(sprite, Is.Not.Null, id.Key);
+            Assert.That(sprites.Add(sprite), Is.True, id.Key + " reused another basic sticker's art.");
+            Assert.That(textures.Add(sprite.texture), Is.True, id.Key);
+            Assert.That(sprite.texture.width, Is.EqualTo(sprite.texture.height));
+        }
+        Assert.That(sprites.Count, Is.EqualTo(28));
     }
 
     [Test]
-    public void TheArtDependsOnTheEffectNotTheCategory()
+    public void EveryReachableStickerHasMatchingTextureAndUnclippedUv()
     {
-        Assert.AreEqual(StickerArt.Uv(StickerId.Flat(YachtPointEnum.ONES)), StickerArt.Uv(StickerId.Flat(YachtPointEnum.YACHT)));
-        Assert.AreEqual(StickerArt.Uv(StickerId.Mult(YachtPointEnum.SIXES)), StickerArt.Uv(StickerId.Mult(YachtPointEnum.NUM20)));
+        var pool = StickerCatalog.PoolFor(20, null);
+        Assert.That(pool.Count, Is.EqualTo(56));
+        foreach (StickerId id in pool)
+        {
+            Sprite sprite = StickerArt.SpriteFor(id);
+            Assert.That(sprite, Is.Not.Null, id.Key);
+            Assert.That(StickerArt.TextureFor(id), Is.SameAs(sprite.texture), id.Key);
+            Assert.That(StickerArt.Uv(id), Is.EqualTo(new Rect(0f, 0f, 1f, 1f)),
+                id.Key + " must not keep the old atlas-quarter clipping.");
+            if (!id.IsCommon)
+                Assert.That(StickerArt.SpriteFor(StickerId.Flat(id.Category)),
+                    Is.Not.SameAs(StickerArt.SpriteFor(StickerId.Mult(id.Category))), id.Key);
+        }
+    }
+
+    [TestCase(StickerEffect.ShopFreeReprint, "13-reprint-ticket")]
+    [TestCase(StickerEffect.CreditGain, "14-credit-purse")]
+    [TestCase(StickerEffect.DiceReroll, "15-reroll-oath")]
+    [TestCase(StickerEffect.AllFlat, "16-devils-seal")]
+    public void CommonEffectsKeepTheirOwnSymbols(StickerEffect effect, string name)
+    {
+        Assert.That(StickerArt.SpriteFor(StickerId.Common(effect)).name, Is.EqualTo(name));
+    }
+
+    [TestCase(YachtPointEnum.NUM7)]
+    [TestCase(YachtPointEnum.NUM20)]
+    public void ExtendedNumbersUseNeutralSymbolsRatherThanAnIncorrectDieFace(YachtPointEnum category)
+    {
+        Assert.That(StickerArt.SpriteFor(StickerId.Flat(category)).name, Is.EqualTo("24-soul-contract"));
+        Assert.That(StickerArt.SpriteFor(StickerId.Mult(category)).name, Is.EqualTo("23-last-bet-chip"));
+    }
+
+    [Test]
+    public void InvalidCategoryDoesNotBorrowAnotherCategoriesArtwork()
+    {
+        Assert.That(StickerArt.SpriteFor(StickerId.Flat(YachtPointEnum.NONE)), Is.Null);
+        Assert.That(StickerArt.SpriteFor(StickerId.Mult((YachtPointEnum)999)), Is.Null);
     }
 
     [Test]

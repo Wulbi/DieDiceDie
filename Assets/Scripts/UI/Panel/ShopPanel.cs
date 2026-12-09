@@ -10,8 +10,7 @@ namespace DieDiceDie
 {
     public class ShopPanel : BasePanel
     {
-        // The prefab still carries the old 2D sub-shop buttons; the 3D machines replaced them, so they stay hidden
-        // and nothing opens the sub-shop panels any more.
+        // The three 3D machines open their matching selection panels; the old hub shortcuts stay hidden.
         static readonly string[] LegacySubShopButtons = { "DiceShopButton", "PencilShopButton", "StickerShop" };
 
         /// <summary>Top of the hub strip (viewport y); the 3D shop machines are framed above it.</summary>
@@ -25,6 +24,17 @@ namespace DieDiceDie
 
         GrowthShopView growthView;
         RunGrowthState growthState;
+        CanvasGroup interactionGroup;
+        static int subShopClosedFrame = -1;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetInputGuard() => subShopClosedFrame = -1;
+
+        public static void SuppressFinishForCurrentFrame() => subShopClosedFrame = Time.frameCount;
+
+        public static bool IsSubShopOpen => UIManager.Instance.IsPanelOpen(UIPanelType.DICE_SHOP_PANEL)
+            || UIManager.Instance.IsPanelOpen(UIPanelType.PENCIL_SHOP_PANEL)
+            || UIManager.Instance.IsPanelOpen(UIPanelType.STICKER_SHOP_PANEL);
 
         public override UIPanelType TypeOfPanel => UIPanelType.SHOP_PANEL;
         public override UIPanelStyleType TypeOfPanelStyle => UIPanelStyleType.PANEL;
@@ -168,6 +178,17 @@ namespace DieDiceDie
         void Update()
         {
             LayoutBackButton();
+            if (interactionGroup == null)
+            {
+                interactionGroup = GetComponent<CanvasGroup>();
+                if (interactionGroup == null)
+                    interactionGroup = gameObject.AddComponent<CanvasGroup>();
+            }
+            bool subShopOpen = IsSubShopOpen;
+            interactionGroup.interactable = !subShopOpen;
+            interactionGroup.blocksRaycasts = !subShopOpen;
+            if (subShopOpen || subShopClosedFrame == Time.frameCount)
+                return;
             if (!WasContinuePressedThisFrame())
                 return;
 
@@ -176,18 +197,18 @@ namespace DieDiceDie
 
         void ContinueToNextLoop()
         {
-            if (GameManager.Instance == null)
+            if (GameManager.Instance == null || IsSubShopOpen || subShopClosedFrame == Time.frameCount)
                 return;
 
             GameManager.Instance.FinishShop();
         }
 
-        /// <summary>Closes a dice or pencil sub-shop and shows the shop hub again; never starts the next round.
-        /// The hub no longer opens the 2D sub-shops (the 3D machines replaced them); the panels keep this for their
-        /// own close buttons.</summary>
+        /// <summary>Closes a selection panel and returns the camera to the shop overview without ending the visit.</summary>
         public static void ReturnFromSubShop(UIPanelType subPanel)
         {
+            SuppressFinishForCurrentFrame();
             UIManager.Instance.ClosePanel(subPanel);
+            FindAnyObjectByType<ShopInteraction>()?.Back();
             var game = GameManager.Instance;
             if (game != null && game.Phase == GameManager.ProgressPhase.Shop
                 && !UIManager.Instance.IsPanelOpen(UIPanelType.SHOP_PANEL))

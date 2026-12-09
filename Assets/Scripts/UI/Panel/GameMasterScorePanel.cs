@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using DieDiceDie.UI;
 using TMPro;
 using UnityEngine;
 
@@ -12,7 +13,7 @@ namespace DieDiceDie
 
         [SerializeField] TMP_FontAsset font;
 
-        readonly List<(TMP_Text Category, TMP_Text Score)> rows = new();
+        readonly List<(TMP_Text Category, TMP_Text Score, UnityEngine.UI.Image Art)> rows = new();
         TMP_Text profileText;
         TMP_Text totalText;
 
@@ -81,6 +82,8 @@ namespace DieDiceDie
             {
                 var row = rows[i];
                 row.Category.text = YachtScoreRules.GetDisplayName(game.OpponentCategories[i]);
+                row.Art.sprite = CasinoArt.ScoreRow(game.OpponentCategories[i]);
+                row.Art.enabled = row.Art.sprite != null;
                 bool recorded = game.TryGetOpponentSlotScore(i, out int points);
                 row.Score.text = recorded ? points.ToString() : "—";
                 row.Score.color = recorded ? Ink : MutedInk;
@@ -93,8 +96,10 @@ namespace DieDiceDie
             {
                 row.Category.gameObject.SetActive(false);
                 row.Score.gameObject.SetActive(false);
+                row.Art.gameObject.SetActive(false);
                 Destroy(row.Category.gameObject);
                 Destroy(row.Score.gameObject);
+                Destroy(row.Art.gameObject);
             }
             rows.Clear();
 
@@ -102,9 +107,14 @@ namespace DieDiceDie
             {
                 float top = Mathf.Lerp(0.84f, 0.24f, (float)i / count);
                 float bottom = Mathf.Lerp(0.84f, 0.24f, (float)(i + 1) / count);
+                var artRect = CasinoUI.Rect("Category Art", transform,
+                    new Vector2(0.04f, bottom), new Vector2(0.96f, top));
+                var art = artRect.gameObject.AddComponent<UnityEngine.UI.Image>();
+                art.raycastTarget = false;
+                art.preserveAspect = true;
                 rows.Add((
-                    AddLabel($"Category {i + 1}", string.Empty, 26f, 0.06f, bottom, 0.66f, top, TextAlignmentOptions.Left),
-                    AddLabel($"Score {i + 1}", string.Empty, 28f, 0.68f, bottom, 0.94f, top, TextAlignmentOptions.Right)));
+                    AddLabel($"Category {i + 1}", string.Empty, 24f, 0.32f, bottom, 0.63f, top, TextAlignmentOptions.Center),
+                    AddLabel($"Score {i + 1}", string.Empty, 28f, 0.75f, bottom, 0.94f, top, TextAlignmentOptions.Center), art));
             }
         }
 
@@ -116,8 +126,9 @@ namespace DieDiceDie
             label.rectTransform.anchorMin = new Vector2(left, bottom);
             label.rectTransform.anchorMax = new Vector2(right, top);
             label.rectTransform.offsetMin = label.rectTransform.offsetMax = Vector2.zero;
-            if (font != null)
-                label.font = font;
+            TMP_FontAsset themedFont = CasinoTheme.FontFor(objectName);
+            if (themedFont != null || font != null)
+                label.font = themedFont != null ? themedFont : font;
             label.text = content;
             label.alignment = alignment;
             label.color = Ink;

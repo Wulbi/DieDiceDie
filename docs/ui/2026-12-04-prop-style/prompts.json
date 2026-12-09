@@ -1,0 +1,25 @@
+{
+  "date": "2026-12-04",
+  "mode": "built-in image_gen",
+  "reference": "docs/thesis-screenshots/casino/08_toon_rounded_table_closeup.png",
+  "prompts": [
+    [
+      "button",
+      "Use case: stylized-concept. Generate ONE production-ready UI button sprite for the game DieDiceDie. The reference image is ONLY the art direction reference for cel-shaded casino props, not a composition or edit target. Match the physical tray's rounded black lacquer forms, substantial warm gold trim and flat crimson felt. Single wide rounded rectangle, width-to-height about 4:1, straight-on orthographic. Rich flat burgundy-red face, thick warm ochre-gold rim with just TWO crisp color bands to suggest a rounded bevel, near-black outer outline, subtle dark lower edge. Generous completely EMPTY center for overlay text. Clean stylized graphic shapes, simple toon shading like the reference, no photoreal metal, no leather grain, no velvet noise, no tiny engraving, no floral curls, no scrollwork, no gems, no realistic lighting, no glow, no drop shadow, no perspective, no icons, NO TEXT. Entire sprite fully visible with minimal 2 percent transparent margin. Actual transparent background."
+    ],
+    [
+      "paper",
+      "Use case: stylized-concept. Generate ONE production-ready blank paper UI panel sprite for DieDiceDie. The reference image is ONLY the art direction reference: clean cel-shaded casino props and the cream score notepad on the table. Single portrait rectangle about 3:4, front-on perfectly flat. Warm light IVORY blank center matching the physical score pad, broad simple silhouette, gently rounded or slightly uneven corners, a thin dark warm-brown outline and a single flat tan lower edge suggesting paper thickness. Very LIGHT sparse wear just at the outer edge to retain an old gambling contract feeling, while the center is completely quiet, bright, clean and readable. Stylized 2D toon illustration with large flat color regions, matching the reference prop style. No photoreal paper grain, no brown grunge clouds, no ornate vines, no flourishes, no stained center, no grid, no binding strip, no pen, no objects, NO TEXT. Corners suitable for Unity nine-slice. Entire sheet fully visible with only 2 percent transparent margin. Actual transparent background."
+    ],
+    [
+      "panel",
+      "Use case: stylized-concept. Generate ONE production-ready settings window panel sprite for DieDiceDie. The reference image is ONLY an art-direction reference for rounded, cel-shaded casino props. Single square rounded rectangular panel, straight-on orthographic. Very dark burgundy and near-black lacquer center, completely EMPTY and uniformly dark for many lines of settings. Thick warm golden-ochre outer rim that resembles the dice tray and chair trim, with two or three broad flat color bands showing a simple rounded bevel and a dark outer contour. Four very small simple circular brass corner fasteners may be included, no other decoration. Cartoon casino prop aesthetic, bold clean readable silhouette. No photoreal velvet, no texture noise, no metal engraving, no vines, no floral curls, no devil horns, no dice drawings, no icons, no glow, no drop shadows, no perspective, NO TEXT. Clean straight edges for Unity nine-slice; embellishment confined to corners. Fully visible, minimal 2 percent transparent margin, actual transparent background."
+    ]
+  ],
+  "activeAssets": [
+    "Assets/Resources/UI/Art/Toon/button.png",
+    "Assets/Resources/UI/Art/Toon/paper.png",
+    "Assets/Resources/UI/Art/Toon/panel.png"
+  ],
+  "legacyAssetsRetained": true
+}

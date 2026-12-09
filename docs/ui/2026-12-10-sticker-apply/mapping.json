@@ -1,0 +1,282 @@
+[
+  {
+    "id": "ONES.flat",
+    "sprite": "01-infernal-eye",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "ONES.mult",
+    "sprite": "17-black-cat-dealer",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "TWOS.flat",
+    "sprite": "02-crossed-pencils",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "TWOS.mult",
+    "sprite": "18-stake-raven",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "THREES.flat",
+    "sprite": "03-trident",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "THREES.mult",
+    "sprite": "19-last-hourglass",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "FOURS.flat",
+    "sprite": "04-black-clover",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "FOURS.mult",
+    "sprite": "20-forbidden-key",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "FIVES.flat",
+    "sprite": "05-fallen-star",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "FIVES.mult",
+    "sprite": "21-broken-bond",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "SIXES.flat",
+    "sprite": "06-loaded-six",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "SIXES.mult",
+    "sprite": "22-comeback-horseshoe",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "CHOICE.flat",
+    "sprite": "07-gamblers-hand",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "CHOICE.mult",
+    "sprite": "23-last-bet-chip",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "FOURKIND.flat",
+    "sprite": "08-four-of-a-kind",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "FOURKIND.mult",
+    "sprite": "24-soul-contract",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "FULLHOUSE.flat",
+    "sprite": "09-full-house",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "FULLHOUSE.mult",
+    "sprite": "25-grinning-skull",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "SSTRAIGHT.flat",
+    "sprite": "10-small-straight",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "SSTRAIGHT.mult",
+    "sprite": "26-tempting-serpent",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "LSTRAIGHT.flat",
+    "sprite": "11-large-straight",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "LSTRAIGHT.mult",
+    "sprite": "27-last-candle",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "YACHT.flat",
+    "sprite": "12-devils-yacht",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "YACHT.mult",
+    "sprite": "28-thorn-rose",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "common.free_reprint",
+    "sprite": "13-reprint-ticket",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "common.credit_gain",
+    "sprite": "14-credit-purse",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "common.dice_reroll",
+    "sprite": "15-reroll-oath",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "common.all_flat",
+    "sprite": "16-devils-seal",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "NUM7.flat",
+    "sprite": "24-soul-contract",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "NUM7.mult",
+    "sprite": "23-last-bet-chip",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "NUM8.flat",
+    "sprite": "24-soul-contract",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "NUM8.mult",
+    "sprite": "23-last-bet-chip",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "NUM9.flat",
+    "sprite": "24-soul-contract",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "NUM9.mult",
+    "sprite": "23-last-bet-chip",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "NUM10.flat",
+    "sprite": "24-soul-contract",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "NUM10.mult",
+    "sprite": "23-last-bet-chip",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "NUM11.flat",
+    "sprite": "24-soul-contract",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "NUM11.mult",
+    "sprite": "23-last-bet-chip",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "NUM12.flat",
+    "sprite": "24-soul-contract",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "NUM12.mult",
+    "sprite": "23-last-bet-chip",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "NUM13.flat",
+    "sprite": "24-soul-contract",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "NUM13.mult",
+    "sprite": "23-last-bet-chip",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "NUM14.flat",
+    "sprite": "24-soul-contract",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "NUM14.mult",
+    "sprite": "23-last-bet-chip",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "NUM15.flat",
+    "sprite": "24-soul-contract",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "NUM15.mult",
+    "sprite": "23-last-bet-chip",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "NUM16.flat",
+    "sprite": "24-soul-contract",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "NUM16.mult",
+    "sprite": "23-last-bet-chip",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "NUM17.flat",
+    "sprite": "24-soul-contract",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "NUM17.mult",
+    "sprite": "23-last-bet-chip",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "NUM18.flat",
+    "sprite": "24-soul-contract",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "NUM18.mult",
+    "sprite": "23-last-bet-chip",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "NUM19.flat",
+    "sprite": "24-soul-contract",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "NUM19.mult",
+    "sprite": "23-last-bet-chip",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "NUM20.flat",
+    "sprite": "24-soul-contract",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  },
+  {
+    "id": "NUM20.mult",
+    "sprite": "23-last-bet-chip",
+    "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)"
+  }
+]

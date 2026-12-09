@@ -28,36 +28,39 @@ namespace DieDiceDie.UI
 
         public static Color Gold => Current switch
         {
-            CasinoStyle.Contract => new Color(0.72f, 0.48f, 0.22f),
+            CasinoStyle.Contract => new Color(0.85f, 0.60f, 0.22f),
             CasinoStyle.Carnival => new Color(1f, 0.76f, 0.25f),
             _ => new Color(0.89f, 0.72f, 0.42f)
         };
 
         public static Color Ink => Current switch
         {
-            CasinoStyle.Contract => new Color(0.16f, 0.09f, 0.07f),
+            CasinoStyle.Contract => new Color(0.11f, 0.065f, 0.045f),
             CasinoStyle.Carnival => new Color(0.12f, 0.04f, 0.10f),
             _ => new Color(0.07f, 0.045f, 0.05f)
         };
 
         public static Color Crimson => Current switch
         {
-            CasinoStyle.Contract => new Color(0.43f, 0.07f, 0.045f),
+            CasinoStyle.Contract => new Color(0.45f, 0.02f, 0.05f),
             CasinoStyle.Carnival => new Color(0.66f, 0.055f, 0.14f),
             _ => new Color(0.40f, 0.045f, 0.085f)
         };
 
         public static Color Paper => Current switch
         {
-            CasinoStyle.Contract => new Color(0.84f, 0.72f, 0.51f),
+            CasinoStyle.Contract => new Color(0.92f, 0.89f, 0.80f),
             CasinoStyle.Carnival => new Color(0.99f, 0.89f, 0.68f),
             _ => new Color(0.91f, 0.82f, 0.64f)
         };
 
         public static Color Text => new Color(0.99f, 0.95f, 0.84f);
-        public static Sprite PanelSprite => panelSprite != null ? panelSprite : panelSprite = Resources.Load<Sprite>("UI/Art/panel");
-        public static Sprite ButtonSprite => buttonSprite != null ? buttonSprite : buttonSprite = Resources.Load<Sprite>("UI/Art/button");
-        public static Sprite PaperSprite => paperSprite != null ? paperSprite : paperSprite = Resources.Load<Sprite>("UI/Art/paper");
+        public static Sprite PanelSprite => panelSprite != null ? panelSprite
+            : panelSprite = Resources.Load<Sprite>("UI/Art/Toon/panel") ?? Resources.Load<Sprite>("UI/Art/panel");
+        public static Sprite ButtonSprite => buttonSprite != null ? buttonSprite
+            : buttonSprite = Resources.Load<Sprite>("UI/Art/Toon/button") ?? Resources.Load<Sprite>("UI/Art/button");
+        public static Sprite PaperSprite => paperSprite != null ? paperSprite
+            : paperSprite = Resources.Load<Sprite>("UI/Art/Toon/paper") ?? Resources.Load<Sprite>("UI/Art/paper");
 
         /// <summary>Body face: EB Garamond Medium, Korean falls back to Noto Sans KR.</summary>
         public static TMP_FontAsset Font => font != null ? font : font = CreateFont("Fonts/EBGaramond-Medium", "Casino EB Garamond");
@@ -152,7 +155,7 @@ namespace DieDiceDie.UI
                 if (scoreRow != null && label.name == "PointText")
                     continue;
 
-                var owningButton = label.GetComponentInParent<UnityEngine.UI.Button>();
+                var owningButton = label.GetComponentInParent<UnityEngine.UI.Button>(true);
                 bool onButton = owningButton != null;
                 if (onButton && scoreRow == null)
                 {
@@ -163,6 +166,13 @@ namespace DieDiceDie.UI
                 }
                 label.color = paper && (!onButton || scoreRow != null) ? Ink : Text;
             }
+
+            foreach (var row in root.GetComponentsInChildren<YachtPointContainer>(true))
+                row.RefreshArt();
+
+            foreach (var shop in root.GetComponentsInChildren<BasePanel>(true))
+                if (ShopPanelView.Owns(shop.TypeOfPanel))
+                    ShopPanelView.ApplyStyle(shop.transform);
         }
 
         public static void ApplySurface(UnityEngine.UI.Image image, bool paper = false)
@@ -174,8 +184,7 @@ namespace DieDiceDie.UI
                 image.sprite = sprite;
                 image.type = sprite.border.sqrMagnitude > 0f
                     ? UnityEngine.UI.Image.Type.Sliced : UnityEngine.UI.Image.Type.Simple;
-                image.color = Current == CasinoStyle.Contract
-                    ? new Color(1f, 0.92f, 0.80f) : Color.white;
+                image.color = Color.white;
             }
             else
             {
