@@ -21,7 +21,7 @@ namespace DieDiceDie.Rolls.Adjust
     /// lower the candidate's success probability or expected score (PlayerSafety), nothing changes and the
     /// call counts as <see cref="NearMissOutcome.RefusedUnsafe"/>.
     /// </summary>
-    public sealed class NearMissAdjuster : IRollAdjuster
+    public sealed class NearMissAdjuster : IRollAdjuster, IRollAdjusterNoOp
     {
         // Faces whose usefulness is this close to the best one tie with it.
         const double TieTolerance = 1e-9;
@@ -49,6 +49,8 @@ namespace DieDiceDie.Rolls.Adjust
 
         /// <summary>What the last <see cref="Adjust"/> call did; a refusal is a no-op the logs should count.</summary>
         public NearMissOutcome LastOutcome { get; private set; } = NearMissOutcome.NotApplicable;
+
+        public bool LastCallWasNoOp => LastOutcome == NearMissOutcome.RefusedUnsafe;
 
         /// <summary>Adjust calls that applied near-miss since construction or <see cref="ResetCounts"/>.</summary>
         public int AppliedCount { get; private set; }

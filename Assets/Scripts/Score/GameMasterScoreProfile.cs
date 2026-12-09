@@ -26,6 +26,8 @@ namespace DieDiceDie.Score
             [SerializeField, Min(0)] int minTargetScore;
             [SerializeField, Min(0)] int maxTargetScore;
             [SerializeField, Min(0)] int rerollsPerTurn;
+            [Tooltip("Base tolerance ε_band of Null's plausible slack, in expected points (spec 5.2).")]
+            [SerializeField, Min(0f)] float epsilon;
             [SerializeField, Min(1)] int minDuel = 1;
             [SerializeField, Min(1)] int maxDuel = 10;
             [SerializeField, Min(1)] int diceCount = DefaultDicePerHand;
@@ -39,6 +41,8 @@ namespace DieDiceDie.Score
             public int MinTargetScore => minTargetScore;
             public int MaxTargetScore => maxTargetScore;
             public int RerollsPerTurn => rerollsPerTurn;
+            /// <summary>Base tolerance ε_band of Null's plausible slack (expected points).</summary>
+            public double Epsilon => epsilon;
             public int MinDuel => minDuel;
             public int MaxDuel => maxDuel;
             public int DiceCount => diceCount;
@@ -68,6 +72,23 @@ namespace DieDiceDie.Score
                 return count == diceCount;
             }
 
+            /// <summary>Face values of each of the band's dice, in hand order (the input Null's planner takes).</summary>
+            public List<int[]> DiceFaceValues()
+            {
+                var dice = new List<Die>(diceCount);
+                CopyDiceTo(dice);
+                var faces = new List<int[]>(dice.Count);
+                foreach (Die die in dice)
+                {
+                    var values = new int[die.FaceCount];
+                    for (int f = 0; f < values.Length; f++)
+                        values[f] = die.GetFaceValue(f);
+                    faces.Add(values);
+                }
+
+                return faces;
+            }
+
             internal void CopyDiceTo(List<Die> destination)
             {
                 destination.Clear();
@@ -78,6 +99,9 @@ namespace DieDiceDie.Score
         }
 
         [SerializeField] Band[] bands = Array.Empty<Band>();
+
+        /// <summary>Every band in asset order (mirrors <c>SimBands.Default()</c>; a test keeps them equal).</summary>
+        public IReadOnlyList<Band> Bands => bands ?? Array.Empty<Band>();
 
         public bool TrySelectBand(System.Random random, int scoreSlotCount, int duelNumber, out Band selected)
         {

@@ -47,9 +47,9 @@ namespace DieDiceDie.Tests
         public void Headers_AreWrittenOnce()
         {
             using var writer = Create();
-            Assert.AreEqual("run_seed,condition,duel,attempt,turn,actor,roll_index,die_index,faces,fixed,base_probs,final_probs,modules,value", Lines(_rolls)[0]);
-            Assert.AreEqual("run_seed,condition,duel,attempt,turn,actor,slot,category,score,base_score,rerolls_used", Lines(_turns)[0]);
-            Assert.AreEqual("run_seed,condition,duel,attempt,band,target_score,player_total,opponent_total,outcome", Lines(_duels)[0]);
+            Assert.AreEqual("run_seed,condition,duel,attempt,turn,actor,roll_index,die_index,faces,fixed,base_probs,final_probs,modules,value,dda_s,dda_direction,candidates,noop_modules", Lines(_rolls)[0]);
+            Assert.AreEqual("run_seed,condition,duel,attempt,turn,actor,slot,category,score,base_score,rerolls_used,null_decisions,null_suboptimal,null_ev_loss", Lines(_turns)[0]);
+            Assert.AreEqual("run_seed,condition,duel,attempt,band,target_score,player_total,opponent_total,outcome,null_decisions,null_suboptimal,null_ev_loss", Lines(_duels)[0]);
             Assert.AreEqual("run_seed,condition,reached_duel,cleared,total_game_point,end_reason", Lines(_runs)[0]);
             Assert.AreEqual(1, Lines(_rolls).Length);
         }
@@ -68,6 +68,65 @@ namespace DieDiceDie.Tests
             Assert.AreEqual("4", last[13]);
             Assert.AreEqual("2", last[7]);
             Assert.AreEqual("", last[10]);
+        }
+
+        [Test]
+        public void WriteRoll_WritesReadingCandidatesAndNoOps()
+        {
+            using var writer = Create();
+            var open = new[] { GameLogic.Enum.YachtPointEnum.FOURS, GameLogic.Enum.YachtPointEnum.SIXES };
+            var faces = new[] { 1, 2, 3, 4, 5, 6 };
+            double[] p = { 1 / 6.0, 1 / 6.0, 1 / 6.0, 1 / 6.0, 1 / 6.0, 1 / 6.0 };
+            var request = new RollRequest(RollActor.Player, new[] { faces }, new[] { 4 }, new RollState(2, 3, 2, 0, 10),
+                new RollIntent(open, null));
+            var roll = new RollResolution
+            {
+                Request = request,
+                Condition = "all",
+                FaceIndices = new[] { 3 },
+                Dice = new[]
+                {
+                    new DieRollRecord { FaceValues = faces, BaseProbabilities = p, FinalProbabilities = p,
+                        Modules = new string[0], NoOpModules = new[] { "nearmiss" }, FaceIndex = 3, Value = 4 },
+                },
+            };
+
+            writer.WriteRoll(Ctx(), 1, roll, new DieDiceDie.Decision.DdaReading(0.25, -1));
+
+            string[] die = Lines(_rolls)[1].Split(',');
+            Assert.AreEqual("0.2500", die[14]);
+            Assert.AreEqual("-1", die[15]);
+            Assert.AreEqual("Fours", die[16], "the held 4 points at Fours only");
+            Assert.AreEqual("nearmiss", die[17]);
+            string[] held = Lines(_rolls)[2].Split(',');
+            Assert.AreEqual("1", held[9]);
+            Assert.AreEqual("", held[17]);
+        }
+
+        [Test]
+        public void WriteTurn_NullColumnsOnlyForPlannedTurns()
+        {
+            using var writer = Create();
+            writer.WriteTurn(new TurnLogEntry(Ctx(), RollActor.Player, 0, "ONES", 3, 3, 1));
+            writer.WriteTurn(new TurnLogEntry(Ctx(), RollActor.Opponent, 1, "TWOS", 4, 4, 2, 2, 1, 0.5));
+            StringAssert.EndsWith(",1,,,", Lines(_turns)[1]);
+            StringAssert.EndsWith(",2,2,1,0.5000", Lines(_turns)[2]);
+        }
+
+        [Test]
+        public void WriteOffer_WritesHeaderAndRow()
+        {
+            var offers = new StringWriter();
+            using var writer = new PlayLogWriter(new StringWriter(), new StringWriter(), new StringWriter(),
+                new StringWriter(), null, null, null, offers);
+            writer.WriteOffer(new OfferLogEntry(42, "none", "all", 2, "printer", 1, 15, false, 3, "YACHT=3",
+                new[] { "flat.YACHT", "common.credit_gain", "mult.ONES" }, new[] { 0.1, 0.2, 0.3 },
+                new[] { 0.2, 0.2, 0.2 }, 0.1, 0.4, new[] { "strategy", "pity" }, true, "flat.YACHT", true));
+
+            string[] lines = Lines(offers);
+            Assert.AreEqual("run_seed,condition,shop_condition,duel,machine,use_index,cost,free,pity_before,weights,shown,base_probs,final_probs,top_prob_base,top_prob_final,modules,had_top,picked,picked_top", lines[0]);
+            Assert.AreEqual("42,none,all,2,printer,1,15,0,3,YACHT=3,flat.YACHT;common.credit_gain;mult.ONES,"
+                + "0.1000;0.2000;0.3000,0.2000;0.2000;0.2000,0.1000,0.4000,strategy;pity,1,flat.YACHT,1", lines[1]);
         }
 
         [Test]
@@ -106,8 +165,8 @@ namespace DieDiceDie.Tests
             using var writer = Create();
             writer.WriteDuel(new DuelLogEntry(Ctx(), "B", 100, 10, 20, PlayLogOutcome.Forfeit));
             writer.WriteDuel(new DuelLogEntry(Ctx(), "B", 100, 10, 20, PlayLogOutcome.Quit));
-            StringAssert.EndsWith(",forfeit", Lines(_duels)[1]);
-            StringAssert.EndsWith(",quit", Lines(_duels)[2]);
+            Assert.AreEqual("forfeit", Lines(_duels)[1].Split(',')[8]);
+            Assert.AreEqual("quit", Lines(_duels)[2].Split(',')[8]);
         }
 
         [Test]

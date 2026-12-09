@@ -3,11 +3,13 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using DieDiceDie;
+using DieDiceDie.Decision;
 using DieDiceDie.Stickers;
 using DieDiceDie.Dice;
 using DieDiceDie.Dialogue;
 using DieDiceDie.Growth;
 using DieDiceDie.Rolls;
+using DieDiceDie.Rolls.Adjust;
 using DieDiceDie.Shop;
 using DieDiceDie.Score;
 using DieDiceDie.Tutorial;
@@ -39,7 +41,13 @@ public class GameManager : MonoBehaviour
     StickerPrinterState _stickerPrinter;
     readonly List<YachtPointEnum> _pencilOffers = new();
     readonly List<DieKind> _gachaOffers = new();
-    readonly RollResolver _rollResolver = RollResolver.Uniform();
+    // Roll condition, DDA reading of the current turn and Null's planner (built in Awake from rollCondition).
+    GameDuel _duel;
+    ExpectedValueEngine _playerEngine;
+    ExpectedValueEngine _nullEngine;
+    int _nullDecisions;
+    int _nullSubOptimal;
+    double _nullEvLoss;
     readonly List<Die> _rollingDice = new();
     readonly List<int> _fixedRollValues = new();
     int _rollIndexThisTurn;
@@ -96,7 +104,11 @@ public class GameManager : MonoBehaviour
     public IReadOnlyList<YachtPointEnum> OpponentCategories => _opponentCategories;
     public int OpponentTotal => _opponentScorecard?.Total ?? 0;
     public RollResolution LastRoll { get; private set; }
-    public string RollCondition => _rollResolver.Condition;
+    public string RollCondition => Duel.Condition;
+    /// <summary>DDA settings of the roll condition (the F2 overlay reads the strength with them).</summary>
+    public DdaTuning DdaTuning => Duel.Dda;
+    /// <summary>The DDA reading taken when the player's current turn started (used by both sides this turn).</summary>
+    public TurnStartReading TurnReading => Duel.Start;
     public int CurrentAttempt => _run.Attempt;
     /// <summary>Raised once per logical roll (player roll or each planned Null roll).</summary>
     public event Action<RollResolution> RollResolved;
@@ -135,6 +147,9 @@ public class GameManager : MonoBehaviour
     [SerializeField, FormerlySerializedAs("categoryCharms")] StickerBoard stickerBoard;
     [SerializeField] StickerTuning stickerTuning = new();
     [SerializeField] GameMasterScoreProfile gameMasterScoreProfile;
+    [Tooltip("Hidden-adjustment roll condition (RollConditions.Names): none, nearmiss, dda-null-behavior, dda-null-prob, dda-null, dda-player, dda or all.")]
+    [SerializeField] string rollCondition = "none";
+    [SerializeField] DdaTuning ddaTuning = new();
     [SerializeField, Min(1)] int duelsPerRun = RunProgress.DefaultDuelCount;
     [SerializeField] int startingRerolls = 3;
     [SerializeField] CategoryOfferWeight[] pencilOfferWeights = CategoryOfferDrawer.CreateDefaultWeights();
@@ -241,6 +256,7 @@ public class GameManager : MonoBehaviour
         _stickerPrinter.PrintResolved += WriteStickerPrintLog;
 
         _scoreEvaluator = new YachtScoreEvaluator(GetCategoryModifiers);
+        _duel = CreateDuel(rollCondition, ddaTuning, this);
         _run = new RunProgress(duelsPerRun);
         ResetGameProgress();
     }
@@ -669,7 +685,35 @@ public class GameManager : MonoBehaviour
         _currentTurn = startingTurn;
         _rollIndexThisTurn = 0;
         RefillRerolls();
+        TakeTurnReading();
     }
+
+    /// <summary>The player's turn starts: one DDA reading for this turn's player rolls and Null's turn (spec 5.3.1).</summary>
+    void TakeTurnReading() => Duel.BeginPlayerTurn(CurrentDuel, _currentTurn, TotalPoint, OpponentTotal);
+
+    GameDuel Duel => _duel ??= CreateDuel(rollCondition, ddaTuning, this);
+
+    static GameDuel CreateDuel(string condition, DdaTuning dda, UnityEngine.Object context)
+    {
+        dda ??= new DdaTuning();
+        try
+        {
+            return new GameDuel(RollConditions.Create(string.IsNullOrWhiteSpace(condition) ? "none" : condition.Trim(), dda), dda);
+        }
+        catch (ArgumentException e)
+        {
+            Debug.LogError($"GameManager: {e.Message} Using the 'none' roll condition.", context);
+            return new GameDuel(RollConditions.Create("none", dda), dda);
+        }
+    }
+
+    /// <summary>The player's expected-value engine (sticker modifiers included); rebuilt each duel as stickers change in the shop.</summary>
+    ExpectedValueEngine PlayerEngine => _playerEngine ??= new ExpectedValueEngine(ScoreFunctions.From(_scoreEvaluator));
+
+    ExpectedValueEngine NullEngine => _nullEngine ??= new ExpectedValueEngine(ScoreFunctions.Plain());
+
+    RollIntent CurrentPlayerIntent() =>
+        _scorecard == null ? null : new RollIntent(GameDuel.OpenCategories(_activeYachtPointTypes, _scorecard), PlayerEngine);
 
     void RefillRerolls()
     {
@@ -767,12 +811,27 @@ public class GameManager : MonoBehaviour
 
         List<int[]> diceFaceValues = FaceArrays(_opponentTemplates);
 
+        // On the reading taken when the player's turn started, not the totals after the player scored (spec 5.3.1).
         var rolls = new List<RollResolution>();
-        var opponentState = new RollState(CurrentDuel, _currentTurn, _opponentBand.RerollsPerTurn,
-            TotalPoint, OpponentTotal);
-        int[] selectedFaces = GameMasterTurnPlanner.PlanFaces(diceFaceValues, OpponentCategories,
-            _opponentScorecard, _opponentTargetScore, _opponentBand.RerollsPerTurn, _rollResolver,
-            opponentState, _opponentRollRandom, rolls, out int rerollsUsed);
+        NullTurnResult plan;
+        try
+        {
+            plan = Duel.PlanNullTurn(diceFaceValues, OpponentCategories, _opponentScorecard,
+                _opponentBand.RerollsPerTurn, _opponentBand.Epsilon, NullEngine, _opponentRollRandom, rolls);
+        }
+        catch (Exception e)
+        {
+            Debug.LogException(e, this);
+            plan = null;
+        }
+
+        if (plan == null)
+        {
+            InterruptDuel("Null's turn could not be planned.");
+            yield break;
+        }
+
+        int[] selectedFaces = plan.Faces;
         if (diceTray == null || diceTray.SpawnDiceFromTemplates(_opponentTemplates).Count != selectedFaces.Length
             || !diceTray.TryRollDice(quick: true, selectedFaces: selectedFaces))
         {
@@ -783,14 +842,14 @@ public class GameManager : MonoBehaviour
         for (int i = 0; i < rolls.Count; i++)
         {
             LastRoll = rolls[i];
-            _playLog?.WriteRoll(CurrentLogContext(), i, rolls[i]);
+            _playLog?.WriteRoll(CurrentLogContext(), i, rolls[i], Duel.Start.Dda);
             RollResolved?.Invoke(rolls[i]);
         }
 
         EventManager.Instance.TriggerEvent(GameProgressEventType.DICE_ROLLED);
         yield return new WaitUntil(() => _topValues.Count == selectedFaces.Length);
 
-        if (!RecordOpponentScore(rerollsUsed))
+        if (!RecordOpponentScore(plan))
         {
             InterruptDuel("Null has no valid unrecorded category.");
             yield break;
@@ -816,16 +875,28 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    bool RecordOpponentScore(int rerollsUsed)
+    /// <summary>Records Null's turn from the faces that settled (= the planned faces), in the slot the plan chose.</summary>
+    bool RecordOpponentScore(NullTurnResult plan)
     {
-        int slot = GameMasterTurnPlanner.ChooseSlot(OpponentCategories, _opponentScorecard, _topValues, out int score);
+        if (_opponentScorecard == null || _opponentScorecard.IsComplete)
+            return false;
+
+        SlotChoice choice = NullEngine.ChooseSlot(OpponentCategories, _opponentScorecard, _topValues);
+        Debug.Assert(choice.Slot == plan.Slot,
+            $"GameManager: Null's settled faces chose slot {choice.Slot}, the plan chose {plan.Slot}.", this);
+        int slot = choice.Slot;
+        int score = choice.Score;
         if (slot < 0 || !_opponentScorecard.TryRecord(slot, score))
             return false;
 
+        _nullDecisions += plan.Decisions;
+        _nullSubOptimal += plan.SubOptimalDecisions;
+        _nullEvLoss += plan.EvLoss;
         _playLog?.WriteTurn(new TurnLogEntry(CurrentLogContext(), RollActor.Opponent, slot,
             YachtScoreRules.GetLogName(OpponentCategories[slot]),
-            score, score, rerollsUsed));
-        OpponentLastPlayInfo = new OpponentPlayInfo(true, _topValues.ToArray(), OpponentCategories[slot], score, rerollsUsed);
+            score, score, plan.RerollsUsed, plan.Decisions, plan.SubOptimalDecisions, plan.EvLoss));
+        OpponentLastPlayInfo = new OpponentPlayInfo(true, _topValues.ToArray(), OpponentCategories[slot], score,
+            plan.RerollsUsed);
         return true;
     }
 
@@ -960,7 +1031,7 @@ public class GameManager : MonoBehaviour
 
     void WriteDuelLog(string outcome) =>
         _playLog?.WriteDuel(new DuelLogEntry(CurrentLogContext(), _opponentBand?.DisplayName,
-            _opponentTargetScore, TotalPoint, OpponentTotal, outcome));
+            _opponentTargetScore, TotalPoint, OpponentTotal, outcome, _nullDecisions, _nullSubOptimal, _nullEvLoss));
 
     void WriteRunLog(string endReason) =>
         _playLog?.WriteRun(new RunLogEntry(RunSeed, RollCondition, CurrentDuel, RunCleared, _totalGamePoint,
@@ -1024,6 +1095,11 @@ public class GameManager : MonoBehaviour
         OpponentLastPlayInfo = default;
         _scorecard?.Reset();
         _opponentScorecard?.Reset();
+        // Stickers may have changed in the shop: the player's engine scores with the current ones.
+        _playerEngine = null;
+        _nullDecisions = 0;
+        _nullSubOptimal = 0;
+        _nullEvLoss = 0;
         ResetTurnState();
         CategoryScoresChanged?.Invoke();
         DuelChanged?.Invoke();
@@ -1088,6 +1164,7 @@ public class GameManager : MonoBehaviour
             _rollIndexThisTurn = 0;
             RefillRerolls();
             ClearAllDiceAndTopValues();
+            TakeTurnReading();
         }
 
         EventManager.Instance.TriggerEvent(GameProgressEventType.TURN_ENDED);
@@ -1252,9 +1329,9 @@ public class GameManager : MonoBehaviour
         }
         else if (diceTray.TryCollectRollingDice(_rollingDice, _fixedRollValues))
         {
-            var request = new RollRequest(RollActor.Player, FaceArrays(_rollingDice), _fixedRollValues.ToArray(),
-                new RollState(CurrentDuel, _currentTurn, _rerollsRemaining, TotalPoint, OpponentTotal));
-            resolution = _rollResolver.Resolve(request, _playerRollRandom);
+            // Rolls left including this one, on the reading taken when this turn started.
+            resolution = Duel.ResolvePlayerRoll(FaceArrays(_rollingDice), _fixedRollValues.ToArray(), _rerollsRemaining,
+                CurrentPlayerIntent(), _playerRollRandom);
             selectedFaces = resolution.FaceIndices;
         }
         else
@@ -1275,7 +1352,7 @@ public class GameManager : MonoBehaviour
         {
             _rollIndexThisTurn++;
             LastRoll = resolution;
-            _playLog?.WriteRoll(CurrentLogContext(), _rollIndexThisTurn - 1, resolution);
+            _playLog?.WriteRoll(CurrentLogContext(), _rollIndexThisTurn - 1, resolution, Duel.Start.Dda);
             RollResolved?.Invoke(resolution);
         }
         RefreshTopValues();

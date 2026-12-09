@@ -33,8 +33,13 @@ namespace DieDiceDie.Rolls
                 var baseProbs = Normalize(weights);
 
                 var modules = new List<string>();
+                List<string> noOps = null;
                 foreach (var adjuster in adjusters)
+                {
                     if (adjuster.Adjust(request, d, resolved.ToArray(), weights)) modules.Add(adjuster.Name);
+                    else if (adjuster is IRollAdjusterNoOp reporter && reporter.LastCallWasNoOp)
+                        (noOps ??= new List<string>()).Add(adjuster.Name);
+                }
 
                 var finalProbs = Normalize(weights);
                 double total = Sum(weights);
@@ -58,6 +63,7 @@ namespace DieDiceDie.Rolls
                     BaseProbabilities = baseProbs,
                     FinalProbabilities = finalProbs,
                     Modules = modules.ToArray(),
+                    NoOpModules = noOps != null ? noOps.ToArray() : Array.Empty<string>(),
                     FaceIndex = pick,
                     Value = faces[pick],
                 });

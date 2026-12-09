@@ -24,6 +24,13 @@ namespace DieDiceDie.Rolls
     {
         public TurnLogEntry(LogContext context, RollActor actor, int slot, string category,
             int score, int baseScore, int rerollsUsed)
+            : this(context, actor, slot, category, score, baseScore, rerollsUsed, -1, 0, 0)
+        {
+        }
+
+        /// <param name="nullDecisions">Null's keep decisions this turn; -1 for a turn not planned by Null (empty columns).</param>
+        public TurnLogEntry(LogContext context, RollActor actor, int slot, string category,
+            int score, int baseScore, int rerollsUsed, int nullDecisions, int nullSubOptimal, double nullEvLoss)
         {
             Context = context;
             Actor = actor;
@@ -32,6 +39,9 @@ namespace DieDiceDie.Rolls
             Score = score;
             BaseScore = baseScore;
             RerollsUsed = rerollsUsed;
+            NullDecisions = nullDecisions;
+            NullSubOptimal = nullSubOptimal;
+            NullEvLoss = nullEvLoss;
         }
 
         public LogContext Context { get; }
@@ -41,12 +51,18 @@ namespace DieDiceDie.Rolls
         public int Score { get; }
         public int BaseScore { get; }
         public int RerollsUsed { get; }
+        /// <summary>Null's keep decisions this turn, or -1 when the turn was not planned by Null.</summary>
+        public int NullDecisions { get; }
+        /// <summary>Decisions whose expected score was below the best keep (plausible slack).</summary>
+        public int NullSubOptimal { get; }
+        /// <summary>Summed expected-score loss of those decisions.</summary>
+        public double NullEvLoss { get; }
     }
 
     public readonly struct DuelLogEntry
     {
         public DuelLogEntry(LogContext context, string band, int targetScore, int playerTotal,
-            int opponentTotal, string outcome)
+            int opponentTotal, string outcome, int nullDecisions = 0, int nullSubOptimal = 0, double nullEvLoss = 0)
         {
             Context = context;
             Band = band;
@@ -54,6 +70,9 @@ namespace DieDiceDie.Rolls
             PlayerTotal = playerTotal;
             OpponentTotal = opponentTotal;
             Outcome = outcome;
+            NullDecisions = nullDecisions;
+            NullSubOptimal = nullSubOptimal;
+            NullEvLoss = nullEvLoss;
         }
 
         public LogContext Context { get; }
@@ -63,6 +82,10 @@ namespace DieDiceDie.Rolls
         public int OpponentTotal { get; }
         /// <summary>win, tie, loss, forfeit, interrupted or quit (see <see cref="PlayLogOutcome"/>).</summary>
         public string Outcome { get; }
+        /// <summary>Null's keep decisions over the duel's turns.</summary>
+        public int NullDecisions { get; }
+        public int NullSubOptimal { get; }
+        public double NullEvLoss { get; }
     }
 
     public readonly struct RunLogEntry
@@ -156,6 +179,63 @@ namespace DieDiceDie.Rolls
         public string Detail { get; }
         public string Before { get; }
         public string After { get; }
+    }
+
+    /// <summary>One offers.csv row: one use of a shop machine. Primitives only (names are log names / sticker keys).</summary>
+    public readonly struct OfferLogEntry
+    {
+        public OfferLogEntry(int runSeed, string condition, string shopCondition, int duel, string machine, int useIndex,
+            int cost, bool free, int pityBefore, string weights, string[] shown, double[] baseProbs, double[] finalProbs,
+            double topProbBase, double topProbFinal, string[] modules, bool hadTop, string picked, bool pickedTop)
+        {
+            RunSeed = runSeed;
+            Condition = condition;
+            ShopCondition = shopCondition;
+            Duel = duel;
+            Machine = machine;
+            UseIndex = useIndex;
+            Cost = cost;
+            Free = free;
+            PityBefore = pityBefore;
+            Weights = weights;
+            Shown = shown;
+            BaseProbs = baseProbs;
+            FinalProbs = finalProbs;
+            TopProbBase = topProbBase;
+            TopProbFinal = topProbFinal;
+            Modules = modules;
+            HadTop = hadTop;
+            Picked = picked;
+            PickedTop = pickedTop;
+        }
+
+        public int RunSeed { get; }
+        /// <summary>The roll condition (as in the other files).</summary>
+        public string Condition { get; }
+        /// <summary>The offer modules switched on: none, strategy, pity, reject, all or a '+' combination.</summary>
+        public string ShopCondition { get; }
+        /// <summary>The duel just won (the shop visit number).</summary>
+        public int Duel { get; }
+        /// <summary>gacha, number_pencil, special_pencil, face_pencil or printer.</summary>
+        public string Machine { get; }
+        /// <summary>0 = the machine's first use this visit.</summary>
+        public int UseIndex { get; }
+        public int Cost { get; }
+        /// <summary>The use was one of the visit's free uses (ShopFreeReprint stickers).</summary>
+        public bool Free { get; }
+        public int PityBefore { get; }
+        /// <summary>Strategy weights the use saw: categories with W ≠ 1 as "NAME=W" joined by ';'.</summary>
+        public string Weights { get; }
+        public string[] Shown { get; }
+        public double[] BaseProbs { get; }
+        public double[] FinalProbs { get; }
+        public double TopProbBase { get; }
+        public double TopProbFinal { get; }
+        public string[] Modules { get; }
+        public bool HadTop { get; }
+        /// <summary>The item taken from the strip (empty if passed over), or what a pencil wrote.</summary>
+        public string Picked { get; }
+        public bool PickedTop { get; }
     }
 
     /// <summary>Outcome and end-reason values written to duels.csv and runs.csv.</summary>
