@@ -19,6 +19,7 @@ namespace DieDiceDie
         readonly GameObject[] _slots = new GameObject[SlotCount];
         readonly RawImage[] _slotArt = new RawImage[SlotCount];
         readonly AspectRatioFitter[] _slotAspect = new AspectRatioFitter[SlotCount];
+        readonly TMP_Text[] _slotName = new TMP_Text[SlotCount];
         readonly TMP_Text[] _slotText = new TMP_Text[SlotCount];
         readonly Button[] _pickButtons = new Button[SlotCount];
         Button _reprintButton;
@@ -126,8 +127,14 @@ namespace DieDiceDie
                 aspect.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
                 _slotAspect[i] = aspect;
 
+                // Name on one line (shrinks to fit), the effect below it.
+                _slotName[i] = DieDiceDie.UI.CasinoUI.Label("StickerName" + i, slot,
+                    new Vector2(0.06f, 0.345f), new Vector2(0.94f, 0.43f), string.Empty, 26f,
+                    DieDiceDie.UI.CasinoTheme.Ink, TextAlignmentOptions.Center);
+                _slotName[i].fontStyle = FontStyles.Bold;
+                _slotName[i].textWrappingMode = TextWrappingModes.NoWrap;
                 _slotText[i] = DieDiceDie.UI.CasinoUI.Label("StickerText" + i, slot,
-                    new Vector2(0.06f, 0.23f), new Vector2(0.94f, 0.43f), string.Empty, 26f,
+                    new Vector2(0.06f, 0.23f), new Vector2(0.94f, 0.34f), string.Empty, 22f,
                     DieDiceDie.UI.CasinoTheme.Ink, TextAlignmentOptions.Center);
                 _pickButtons[i] = DieDiceDie.UI.CasinoUI.Button("PickSticker" + i, slot,
                     new Vector2(0.12f, 0.055f), new Vector2(0.88f, 0.195f),
@@ -177,7 +184,9 @@ namespace DieDiceDie
                 bool hasArt = texture != null && uv.width > 0f && uv.height > 0f;
                 _slotArt[i].enabled = hasArt;
                 _slotAspect[i].aspectRatio = hasArt ? uv.width * texture.width / (uv.height * texture.height) : 1f;
-                _slotText[i].text = StickerText.Describe(id, game.StickerTuning);
+                SlotTexts(id, game.StickerTuning, out string name, out string description);
+                _slotName[i].text = name;
+                _slotText[i].text = description;
                 _pickButtons[i].interactable = !picked;
                 bool chosen = picked && ReferenceEquals(strip, _pickedStrip) && i == _pickedIndex;
                 _slotArt[i].color = picked && !chosen ? new Color(1f, 1f, 1f, 0.45f) : Color.white;
@@ -197,10 +206,23 @@ namespace DieDiceDie
             if (!picked)
                 _pickedLabel.text = ShopPanelView.Text(hasStrip ? "sticker.hint" : "sticker.empty");
             else if (ReferenceEquals(strip, _pickedStrip))
-                _pickedLabel.text = ShopPanelView.Text("sticker.picked_detail", StickerText.Describe(_pickedId, game.StickerTuning));
+                _pickedLabel.text = PickedDetail(_pickedId, game.StickerTuning);
             else
                 _pickedLabel.text = ShopPanelView.Text("sticker.picked");
             CasinoTheme.Apply(transform);
+        }
+
+        /// <summary>What a card shows: the sticker's name and, below it, its effect.</summary>
+        internal static void SlotTexts(StickerId id, StickerTuning tuning, out string name, out string description)
+        {
+            name = StickerText.Name(id);
+            description = StickerText.Describe(id, tuning);
+        }
+
+        /// <summary>The line under the cards once a sticker is picked: its name and effect.</summary>
+        internal static string PickedDetail(StickerId id, StickerTuning tuning)
+        {
+            return ShopPanelView.Text("sticker.picked_detail", StickerText.Name(id), StickerText.Describe(id, tuning));
         }
 
         void Pick(int index)
