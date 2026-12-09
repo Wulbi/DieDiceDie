@@ -185,6 +185,7 @@ namespace DieDiceDie.Dialogue
             CasinoTheme.Apply(_card);
             bool popup = !_blocking && !_tutorial;
             var background = _card.GetComponent<Image>();
+            Sprite dialoguePanel = CasinoArt.DialoguePanel;
             if (popup)
             {
                 if (_popupSprite == null)
@@ -194,22 +195,62 @@ namespace DieDiceDie.Dialogue
                 background.color = _popupSprite != null ? new Color(1f, 1f, 1f, 0.86f)
                     : new Color(0.07f, 0.025f, 0.035f, 0.86f);
             }
+            else if (dialoguePanel != null)
+            {
+                background.sprite = dialoguePanel;
+                background.type = Image.Type.Simple;
+                background.color = Color.white;
+            }
             var outline = _card.GetComponent<Outline>();
             if (outline != null)
-                outline.enabled = !popup;
+                outline.enabled = !popup && dialoguePanel == null;
             if (_line != null)
             {
-                Layout(_line.rectTransform, popup ? new Vector2(0.12f, 0.22f) : new Vector2(0.05f, 0.13f),
-                    popup ? new Vector2(0.88f, 0.59f) : new Vector2(0.80f, 0.67f));
-                _line.color = popup ? CasinoTheme.Text
+                Layout(_line.rectTransform, popup ? new Vector2(0.12f, 0.22f) : new Vector2(0.065f, 0.21f),
+                    popup ? new Vector2(0.88f, 0.59f) : new Vector2(0.935f, 0.77f));
+                _line.color = popup || dialoguePanel != null ? CasinoTheme.Text
                     : CasinoTheme.Current == CasinoStyle.Contract ? CasinoTheme.Ink : CasinoTheme.Text;
             }
             if (_speaker != null)
             {
-                Layout(_speaker.rectTransform, popup ? new Vector2(0.12f, 0.60f) : new Vector2(0.05f, 0.68f),
-                    popup ? new Vector2(0.88f, 0.82f) : new Vector2(0.80f, 0.94f));
-                _speaker.color = popup ? CasinoTheme.Gold
+                Layout(_speaker.rectTransform, popup ? new Vector2(0.12f, 0.60f) : new Vector2(0.065f, 0.80f),
+                    popup ? new Vector2(0.88f, 0.82f) : new Vector2(0.25f, 0.97f));
+                _speaker.alignment = popup ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.Center;
+                _speaker.color = popup ? CasinoTheme.Gold : dialoguePanel != null ? CasinoTheme.Text
                     : CasinoTheme.Current == CasinoStyle.Contract ? CasinoTheme.Crimson : CasinoTheme.Gold;
+            }
+            if (_languageToggle != null)
+                Layout((RectTransform)_languageToggle.transform, new Vector2(0.035f, 0.025f), new Vector2(0.13f, 0.15f));
+            ConfigureAdvance();
+        }
+
+        void ConfigureAdvance()
+        {
+            if (_advance == null || _advanceLabel == null)
+                return;
+
+            var image = (Image)_advance.targetGraphic;
+            Sprite icon = CasinoArt.DialogueAdvance;
+            bool dieIndicator = !_tutorial && icon != null;
+            _advanceLabel.gameObject.SetActive(!dieIndicator);
+            image.preserveAspect = dieIndicator;
+            if (dieIndicator)
+            {
+                Layout((RectTransform)_advance.transform, new Vector2(0.92f, 0.015f), new Vector2(0.98f, 0.18f));
+                image.sprite = icon;
+                image.type = Image.Type.Simple;
+                image.color = Color.white;
+                var colors = _advance.colors;
+                colors.normalColor = Color.white;
+                colors.highlightedColor = colors.selectedColor = new Color(1f, 0.94f, 0.75f);
+                colors.pressedColor = new Color(0.80f, 0.72f, 0.56f);
+                colors.disabledColor = new Color(1f, 1f, 1f, 0.4f);
+                _advance.colors = colors;
+            }
+            else
+            {
+                Layout((RectTransform)_advance.transform, new Vector2(0.73f, 0.025f), new Vector2(0.96f, 0.15f));
+                CasinoTheme.ApplyButton(_advance);
             }
         }
 
@@ -222,8 +263,8 @@ namespace DieDiceDie.Dialogue
             _blocking = block;
             _onComplete = onComplete;
             _reactionEnds = Time.unscaledTime + 2.6f;
-            Layout(_card, block ? new Vector2(0.20f, 0.14f) : new Vector2(0.32f, 0.74f),
-                block ? new Vector2(0.80f, 0.33f) : new Vector2(0.68f, 0.92f));
+            Layout(_card, block ? new Vector2(0.12f, 0.08f) : new Vector2(0.32f, 0.74f),
+                block ? new Vector2(0.88f, 0.40f) : new Vector2(0.68f, 0.92f));
             _card.GetComponent<Image>().raycastTarget = block;
             _advance.gameObject.SetActive(block);
             _languageToggle.gameObject.SetActive(block);
@@ -251,8 +292,8 @@ namespace DieDiceDie.Dialogue
             _languageLabel.text = korean ? "EN" : "한국어";
             _speaker.text = "Null";
             _line.text = Localization.Get(LineKey(_eventId, _lineIndex + 1));
-            _line.fontSizeMax = 26f * TextScale;
-            _line.fontSizeMin = 15f * TextScale;
+            _line.fontSizeMax = (_blocking ? 34f : 26f) * TextScale;
+            _line.fontSizeMin = (_blocking ? 24f : 15f) * TextScale;
             bool lastLine = _lineIndex == _lineCount - 1;
             _advanceLabel.text = Localization.Get(lastLine ? "ui.dialogue.close" : "ui.dialogue.next");
         }
@@ -297,7 +338,8 @@ namespace DieDiceDie.Dialogue
             _line.text = game.TutorialInstruction;
             _line.fontSizeMin = 30f * TextScale * scale;
             _line.fontSizeMax = 36f * TextScale * scale;
-            _line.color = CasinoTheme.Current == CasinoStyle.Contract ? CasinoTheme.Ink : CasinoTheme.Text;
+            _line.color = CasinoArt.DialoguePanel != null ? CasinoTheme.Text
+                : CasinoTheme.Current == CasinoStyle.Contract ? CasinoTheme.Ink : CasinoTheme.Text;
             _languageLabel.text = korean ? "EN" : "한국어";
             _advanceLabel.text = Localization.Get(game.TutorialComplete ? "ui.dialogue.start_duel" : "ui.dialogue.skip");
             _advanceLabel.fontSizeMin = 15f * scale;

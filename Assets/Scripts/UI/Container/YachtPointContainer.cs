@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using DieDiceDie.Score;
 using DieDiceDie.Stickers;
+using DieDiceDie.UI;
 using GameLogic.Enum;
 using TMPro;
 using UnityEngine;
@@ -14,8 +15,8 @@ namespace DieDiceDie
         static readonly Color PreviewScoreColor = new(0.35f, 0.35f, 0.35f, 1f);
         static readonly Color EmptyScoreColor = new(0.35f, 0.35f, 0.35f, 0.5f);
         // Applied category stickers: small icons in the gap between the name and the score box.
-        static readonly Vector2 StickerIconsMin = new(0.545f, 0.1f);
-        static readonly Vector2 StickerIconsMax = new(0.635f, 0.9f);
+        static readonly Vector2 StickerIconsMin = new(0.64f, 0.24f);
+        static readonly Vector2 StickerIconsMax = new(0.74f, 0.76f);
 
         [SerializeField] YachtPointEnum pointType;
         [SerializeField] TMP_Text nameText;
@@ -23,6 +24,7 @@ namespace DieDiceDie
         [SerializeField] SimpleButton pointButton;
 
         int slotIndex = -1;
+        Image categoryArt;
         RectTransform stickerIcons;
         readonly List<RawImage> stickerIconImages = new();
 
@@ -83,10 +85,63 @@ namespace DieDiceDie
 
         public void RefreshDisplay()
         {
+            RefreshArt();
             ApplyCategoryLabel();
             ApplyScoreLabel();
             ApplyButtonState();
             ApplyStickerIcons();
+        }
+
+        /// <summary>Restores row-specific artwork after a shared theme pass.</summary>
+        public void RefreshArt()
+        {
+            Sprite sprite = CasinoArt.ScoreRow(pointType);
+            if (sprite == null)
+                return;
+
+            if (categoryArt == null)
+            {
+                var rect = CasinoUI.Rect("Category Art", transform, Vector2.zero, Vector2.one);
+                rect.SetAsFirstSibling();
+                categoryArt = rect.gameObject.AddComponent<Image>();
+                categoryArt.raycastTarget = false;
+                categoryArt.preserveAspect = true;
+                categoryArt.type = Image.Type.Simple;
+            }
+            categoryArt.sprite = sprite;
+            if (TryGetComponent(out Image oldSurface))
+                oldSurface.enabled = false;
+
+            if (nameText != null)
+            {
+                Layout(nameText.rectTransform, new Vector2(0.30f, 0.20f), new Vector2(0.61f, 0.80f));
+                nameText.enableAutoSizing = true;
+                nameText.fontSizeMin = 16f;
+                nameText.fontSizeMax = 26f;
+                nameText.textWrappingMode = TextWrappingModes.Normal;
+                nameText.alignment = TextAlignmentOptions.Center;
+                nameText.color = CasinoTheme.Ink;
+            }
+            if (pointButton != null)
+            {
+                Layout((RectTransform)pointButton.transform, new Vector2(0.76f, 0.27f), new Vector2(0.97f, 0.73f));
+                if (pointButton.TryGetComponent(out Image hitArea))
+                {
+                    hitArea.sprite = null;
+                    hitArea.color = Color.clear;
+                    hitArea.raycastTarget = true;
+                }
+                var button = pointButton.GetComponent<Button>();
+                if (button != null)
+                    button.transition = Selectable.Transition.None;
+            }
+        }
+
+        static void Layout(RectTransform rect, Vector2 min, Vector2 max)
+        {
+            rect.anchorMin = min;
+            rect.anchorMax = max;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
         }
 
         // The icons are sized in pixels from the row's height: lay them out again when the row is resized.
@@ -118,7 +173,6 @@ namespace DieDiceDie
                 var go = new GameObject("StickerIcon", typeof(RectTransform));
                 go.transform.SetParent(stickerIcons, false);
                 var image = go.AddComponent<RawImage>();
-                image.texture = StickerArt.Atlas;
                 image.raycastTarget = false;
                 stickerIconImages.Add(image);
             }
@@ -136,12 +190,17 @@ namespace DieDiceDie
                 if (!shown)
                     continue;
 
+                Texture2D texture = StickerArt.TextureFor(icons[i]);
                 Rect uv = StickerArt.Uv(icons[i]);
+                image.texture = texture;
                 image.uvRect = uv;
+                bool hasArt = texture != null && uv.width > 0f && uv.height > 0f;
+                image.enabled = hasArt;
+                float aspect = hasArt ? uv.width * texture.width / (uv.height * texture.height) : 1f;
                 var rect = image.rectTransform;
                 rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
                 rect.pivot = new Vector2(0.5f, 1f);
-                rect.sizeDelta = new Vector2(size * uv.width / uv.height, size);
+                rect.sizeDelta = new Vector2(size * aspect, size);
                 rect.anchoredPosition = new Vector2(0f, top - i * pitch);
             }
         }

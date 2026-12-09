@@ -1,0 +1,134 @@
+{
+  "date": "2026-12-10",
+  "unity": "6000.3.10f1",
+  "tests": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"success\":true,\"message\":\"Test job status retrieved.\",\"error\":null,\"data\":{\"job_id\":\"e0c073f4da9c4f7daee6f619afdf31d0\",\"status\":\"succeeded\",\"mode\":\"EditMode\",\"started_unix_ms\":1796840209663,\"finished_unix_ms\":1796840214052,\"last_update_unix_ms\":1796840214052,\"progress\":{\"completed\":55,\"total\":55,\"current_test_full_name\":null,\"current_test_started_unix_ms\":null,\"last_finished_test_full_name\":\"StickerPrinterViewTests.OnlyAPrintedSlotBeforeAPickCanBeChosen\",\"last_finished_unix_ms\":1796840213862,\"stuck_suspected\":false,\"editor_is_focused\":false,\"run_in_background\":true,\"focus_nudge_attempts\":null,\"focus_nudge_limit\":null,\"focus_nudge_status\":null,\"blocked_reason\":null,\"failures_so_far\":[],\"failures_capped\":false},\"error\":null,\"result\":{\"mode\":\"EditMode\",\"summary\":{\"total\":55,\"passed\":55,\"failed\":0,\"skipped\":0,\"durationSeconds\":0.6735465,\"resultState\":\"Passed\"},\"results\":[]}},\"hint\":null}"
+      }
+    ],
+    "structuredContent": {
+      "result": {
+        "success": true,
+        "message": "Test job status retrieved.",
+        "error": null,
+        "data": {
+          "job_id": "e0c073f4da9c4f7daee6f619afdf31d0",
+          "status": "succeeded",
+          "mode": "EditMode",
+          "started_unix_ms": 1796840209663,
+          "finished_unix_ms": 1796840214052,
+          "last_update_unix_ms": 1796840214052,
+          "progress": {
+            "completed": 55,
+            "total": 55,
+            "current_test_full_name": null,
+            "current_test_started_unix_ms": null,
+            "last_finished_test_full_name": "StickerPrinterViewTests.OnlyAPrintedSlotBeforeAPickCanBeChosen",
+            "last_finished_unix_ms": 1796840213862,
+            "stuck_suspected": false,
+            "editor_is_focused": false,
+            "run_in_background": true,
+            "focus_nudge_attempts": null,
+            "focus_nudge_limit": null,
+            "focus_nudge_status": null,
+            "blocked_reason": null,
+            "failures_so_far": [],
+            "failures_capped": false
+          },
+          "error": null,
+          "result": {
+            "mode": "EditMode",
+            "summary": {
+              "total": 55,
+              "passed": 55,
+              "failed": 0,
+              "skipped": 0,
+              "durationSeconds": 0.6735465,
+              "resultState": "Passed"
+            },
+            "results": []
+          }
+        },
+        "hint": null
+      }
+    },
+    "isError": false
+  },
+  "assets": "asset-verification.json",
+  "mapping": "mapping.json",
+  "live": {
+    "openingShowsCleanArt": true,
+    "allThreePrinterSpritesMatchUI": true,
+    "freeReprintChangesTextures": true,
+    "freeReprintDoesNotSpendCredits": true,
+    "nextReprintCost": 4,
+    "reopenPreservesOffers": true,
+    "pickOnlyAppliesOnce": true,
+    "afterShopDialogueReturnsToPlaying": true,
+    "scorecardTexture": "02-crossed-pencils",
+    "consoleErrors": 0,
+    "consoleWarnings": 0
+  },
+  "pick": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"success\":true,\"message\":\"Code executed successfully.\",\"data\":{\"result\":{\"reopened\":true,\"preserved\":true,\"picked\":true,\"applied\":[\"TWOS.flat\"],\"art\":[\"02-crossed-pencils\",\"25-grinning-skull\",\"13-reprint-ticket\"]},\"compiler\":\"codedom\"}}"
+      }
+    ],
+    "structuredContent": {
+      "success": true,
+      "message": "Code executed successfully.",
+      "data": {
+        "result": {
+          "reopened": true,
+          "preserved": true,
+          "picked": true,
+          "applied": [
+            "TWOS.flat"
+          ],
+          "art": [
+            "02-crossed-pencils",
+            "25-grinning-skull",
+            "13-reprint-ticket"
+          ]
+        },
+        "compiler": "codedom"
+      }
+    },
+    "isError": false
+  },
+  "scorecard": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"success\":true,\"message\":\"Code executed successfully.\",\"data\":{\"result\":{\"phase\":\"Playing\",\"icons\":[{\"texture\":\"02-crossed-pencils\",\"uv\":\"(x:0.00, y:0.00, width:1.00, height:1.00)\",\"enabled\":true}]},\"compiler\":\"codedom\"}}"
+      }
+    ],
+    "structuredContent": {
+      "success": true,
+      "message": "Code executed successfully.",
+      "data": {
+        "result": {
+          "phase": "Playing",
+          "icons": [
+            {
+              "texture": "02-crossed-pencils",
+              "uv": "(x:0.00, y:0.00, width:1.00, height:1.00)",
+              "enabled": true
+            }
+          ]
+        },
+        "compiler": "codedom"
+      }
+    },
+    "isError": false
+  },
+  "limitations": [
+    "Shop was entered through GameManager.EnterShop() as a fixture rather than winning a complete duel.",
+    "Real UI button callbacks were invoked in Editor Play. Scorecard panels were opened through UIManager for visual verification.",
+    "A complete physical mouse/keyboard playthrough and standalone build were not run."
+  ]
+}

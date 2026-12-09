@@ -1,0 +1,142 @@
+[
+  {
+    "image": "01-infernal-eye",
+    "resource": "UI/Art/StickersClean/01-infernal-eye",
+    "sha256": "8DCFA5FBF4D9B28E2CF5FF627407E1CBF330E86EA5D0640DC46681E3925AD602"
+  },
+  {
+    "image": "02-crossed-pencils",
+    "resource": "UI/Art/StickersClean/02-crossed-pencils",
+    "sha256": "ED1CBCEDA926B7CE9AE38EB1733D758FC1BD29B606EA774E2D2C25B703B6397E"
+  },
+  {
+    "image": "03-trident",
+    "resource": "UI/Art/StickersClean/03-trident",
+    "sha256": "C93B61F0C6E67819F69CE42899491BE48019090EBD043EF0A11379381B8502D7"
+  },
+  {
+    "image": "04-black-clover",
+    "resource": "UI/Art/StickersClean/04-black-clover",
+    "sha256": "7FE3647B02848DE6BBA2F82035F440F3A339799B3C13F93BF9070D2D52223477"
+  },
+  {
+    "image": "05-fallen-star",
+    "resource": "UI/Art/StickersClean/05-fallen-star",
+    "sha256": "A07DED9EB02CFFABF2BFBAE99BD31DF56698E7F5CC321C30C299465F4214534D"
+  },
+  {
+    "image": "06-loaded-six",
+    "resource": "UI/Art/StickersClean/06-loaded-six",
+    "sha256": "9A0AC41EF6E2194DABBD84A2CE13460932490EDB073F6272CAD4BBA8D962EC43"
+  },
+  {
+    "image": "07-gamblers-hand",
+    "resource": "UI/Art/StickersClean/07-gamblers-hand",
+    "sha256": "9577BD163611C745EFACC551DE1C77B18C5433CF2C4C39552CCA38EFC1195344"
+  },
+  {
+    "image": "08-four-of-a-kind",
+    "resource": "UI/Art/StickersClean/08-four-of-a-kind",
+    "sha256": "6CE1A70DA5D6CE1678D684D268DF108157E2EF75D905290FB97CA054E2F15FB2"
+  },
+  {
+    "image": "09-full-house",
+    "resource": "UI/Art/StickersClean/09-full-house",
+    "sha256": "3B2F688D10F00B40C46FC6B90A2BC7AB2B289434A5DDA34A664EAA58194CFFC8"
+  },
+  {
+    "image": "10-small-straight",
+    "resource": "UI/Art/StickersClean/10-small-straight",
+    "sha256": "0C95EEA4BA837611978A6D208BCE5CA0CF3794B1DA2285B4C5402B9A17CFF81B"
+  },
+  {
+    "image": "11-large-straight",
+    "resource": "UI/Art/StickersClean/11-large-straight",
+    "sha256": "CF0CB0BDEFB44CB3D12865BD66447AF2CD8AF890EE4AC5FF0239B9F5FF55F7C9"
+  },
+  {
+    "image": "12-devils-yacht",
+    "resource": "UI/Art/StickersClean/12-devils-yacht",
+    "sha256": "7AE7106780F0CFD1829BBB7FFC711622268F3FE7F1B735ACC657CAB748D4F777"
+  },
+  {
+    "image": "13-reprint-ticket",
+    "resource": "UI/Art/StickersClean/13-reprint-ticket",
+    "sha256": "1A6E0272B5E9EB493F0E173A846D53E4343211B14AD991242E3B102C934C447F"
+  },
+  {
+    "image": "14-credit-purse",
+    "resource": "UI/Art/StickersClean/14-credit-purse",
+    "sha256": "366DBCB6F7DF1346621834039E8D7B7F950F31D916A0635CF5507D283F65B75A"
+  },
+  {
+    "image": "15-reroll-oath",
+    "resource": "UI/Art/StickersClean/15-reroll-oath",
+    "sha256": "9928605E39BDA2EDF830FF6CD7697140377C008F39D5A0194958F231DEEC8601"
+  },
+  {
+    "image": "16-devils-seal",
+    "resource": "UI/Art/StickersClean/16-devils-seal",
+    "sha256": "FFD8BE4EBAC6E9314C1EE9A8AD45D75ABEE8D62750818A2E0D247563AF134A9E"
+  },
+  {
+    "image": "17-black-cat-dealer",
+    "resource": "UI/Art/StickersClean/17-black-cat-dealer",
+    "sha256": "9B070B89FA372288C675FB1317F323C85E92D1526B8C05A03C74C9CFAE8A15C1"
+  },
+  {
+    "image": "18-stake-raven",
+    "resource": "UI/Art/StickersClean/18-stake-raven",
+    "sha256": "2AD4967A4745B6BA94F116ED70C827A9429B14C06612BBFB6A731D62B8A633AD"
+  },
+  {
+    "image": "19-last-hourglass",
+    "resource": "UI/Art/StickersClean/19-last-hourglass",
+    "sha256": "16B4BA2584EC5A20D9B4FDB4BFAEE3C15ED46B4E9B2D511060D0460BF117F6FD"
+  },
+  {
+    "image": "20-forbidden-key",
+    "resource": "UI/Art/StickersClean/20-forbidden-key",
+    "sha256": "2F38541A470B4A2FE96DFA2EAF63EA5A8B0A8626C56D3116F1B238AE95903668"
+  },
+  {
+    "image": "21-broken-bond",
+    "resource": "UI/Art/StickersClean/21-broken-bond",
+    "sha256": "E933546B77F3D1FEDDE3424C964343BFBD3E5066EA732C3CB38969B68B19133D"
+  },
+  {
+    "image": "22-comeback-horseshoe",
+    "resource": "UI/Art/StickersClean/22-comeback-horseshoe",
+    "sha256": "3B2B37A1754202126BDF2B0D76E7DC278FA56C1B92465CD01EEF292DFDD5B5FF"
+  },
+  {
+    "image": "23-last-bet-chip",
+    "resource": "UI/Art/StickersClean/23-last-bet-chip",
+    "sha256": "EA67F496C2286548A195B60E99AAEE8437A109439CB0BFC687334FC8F98D6FCC"
+  },
+  {
+    "image": "24-soul-contract",
+    "resource": "UI/Art/StickersClean/24-soul-contract",
+    "sha256": "9A5B90BE71D13DD5B98CDAAA5E951451F3D4B9E41211548147A46D933E7B93C4"
+  },
+  {
+    "image": "25-grinning-skull",
+    "resource": "UI/Art/StickersClean/25-grinning-skull",
+    "sha256": "7FC320A78CDFC72155D8229E3BC9DA1EF96819D9685ACE3B4418FD65B77DB76D"
+  },
+  {
+    "image": "26-tempting-serpent",
+    "resource": "UI/Art/StickersClean/26-tempting-serpent",
+    "sha256": "89A79AF59D1C2646495702AFF38310171B9FB9153D209E9FFA71105E871C6E9C"
+  },
+  {
+    "image": "27-last-candle",
+    "resource": "UI/Art/StickersClean/27-last-candle",
+    "sha256": "B24AAB9E58548302CB2BC35460E6CFAF81D8A994FA591D45515417EE16FBF7EE"
+  },
+  {
+    "image": "28-thorn-rose",
+    "resource": "UI/Art/StickersClean/28-thorn-rose",
+    "sha256": "6AF105B20B996C7AFF9F1366A423B41A70D158121F2CC2521C08AFDDA38B00C4"
+  }
+]

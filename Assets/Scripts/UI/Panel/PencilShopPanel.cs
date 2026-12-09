@@ -12,26 +12,33 @@ using UnityEngine.UI;
 namespace DieDiceDie
 {
     /// <summary>
-    /// Interim 2D pencil shop (stage 2 replaces it with the 3D sharpener): three pencil tabs, each usable once
+    /// Pencil workshop: three pencil tabs, each usable once
     /// per visit — number (slot → 1..max face), special (slot → offered category), face (die → face → 1..faces).
-    /// Returns to the shop hub after a successful write.
+    /// A successful write stays in this window so the other pencils remain available.
     /// </summary>
     public class PencilShopPanel : BasePanel
     {
         static readonly (ShopAction Action, string Label)[] Tabs =
         {
-            (ShopAction.NumberPencil, "숫자 연필"),
-            (ShopAction.SpecialPencil, "족보 연필"),
-            (ShopAction.FacePencil, "면 연필"),
+            (ShopAction.NumberPencil, "ui.shop.pencil.title.number"),
+            (ShopAction.SpecialPencil, "ui.shop.pencil.title.special"),
+            (ShopAction.FacePencil, "ui.shop.pencil.title.face"),
+        };
+        static readonly Color[] TabColors =
+        {
+            new(0.30f, 0.39f, 0.46f), new(0.48f, 0.22f, 0.24f), new(0.29f, 0.38f, 0.29f)
         };
 
         // Grid regions below the tabs, as anchor fractions of the panel.
-        const float RegionBottom = 0.18f;
-        const float RegionTop = 0.58f;
+        const float RegionBottom = 0.235f;
+        const float RegionTop = 0.62f;
 
         TMP_Text _status;
+        TMP_Text _credits;
         RectTransform _content;
         bool _built;
+        bool _working;
+        bool _lastUiPaused;
         ShopAction _tab;
         int _selectedSlot = -1;
         int _selectedDie = -1;
@@ -69,6 +76,12 @@ namespace DieDiceDie
             Unsubscribe();
         }
 
+        void Update()
+        {
+            if (_game != null && _lastUiPaused != _game.IsUiPaused)
+                Refresh();
+        }
+
         void Subscribe()
         {
             Unsubscribe();
@@ -79,15 +92,19 @@ namespace DieDiceDie
             _visit = _game.ShopVisit;
             _game.YachtPointTypesChanged += Refresh;
             _game.PlayerDiceChanged += Refresh;
+            _game.Growth.Changed += Refresh;
             _visit.Changed += Refresh;
+            Localization.Changed += Refresh;
         }
 
         void Unsubscribe()
         {
+            Localization.Changed -= Refresh;
             if (_game != null)
             {
                 _game.YachtPointTypesChanged -= Refresh;
                 _game.PlayerDiceChanged -= Refresh;
+                _game.Growth.Changed -= Refresh;
             }
 
             if (_visit != null)
@@ -102,12 +119,12 @@ namespace DieDiceDie
                 return;
 
             _built = true;
-            CasinoUI.Label("ShopHeading", transform, new Vector2(0.20f, 0.85f), new Vector2(0.80f, 0.95f),
-                "연필 상점", 40f, CasinoTheme.Ink, TextAlignmentOptions.Center);
-            _status = CasinoUI.Label("PencilStatus", transform, new Vector2(0.08f, 0.65f), new Vector2(0.92f, 0.72f),
-                string.Empty, 30f, CasinoTheme.Ink, TextAlignmentOptions.Center);
-            CasinoUI.Button("BackToShop", transform, new Vector2(0.36f, 0.04f), new Vector2(0.64f, 0.15f),
-                "돌아가기", OnClose);
+            ShopPanelView.Configure(transform);
+            ShopPanelView.Heading(transform, "ui.shop.panel.pencil.title");
+            _status = CasinoUI.Label("PencilStatus", transform, new Vector2(0.06f, 0.145f), new Vector2(0.94f, 0.215f),
+                string.Empty, 29f, CasinoTheme.Ink, TextAlignmentOptions.Center);
+            _credits = ShopPanelView.Credits(transform, new Vector2(0.06f, 0.045f), new Vector2(0.45f, 0.13f));
+            ShopPanelView.Back(transform, OnClose);
         }
 
         void ClearSelection()
@@ -132,22 +149,24 @@ namespace DieDiceDie
 
         void Refresh()
         {
-            if (!_built || _game == null)
+            if (!_built || _game == null || _working)
                 return;
 
+            _lastUiPaused = _game.IsUiPaused;
             ResetContent();
+            _credits.text = Localization.Get("ui.shop.credits", _game.Growth.Credits);
             BuildTabs();
 
             if (IsUsed(_tab))
             {
                 _status.text = IsUsed(ShopAction.NumberPencil) && IsUsed(ShopAction.SpecialPencil)
                     && IsUsed(ShopAction.FacePencil)
-                    ? "이번 방문의 연필을 모두 사용했습니다."
-                    : "이 연필은 이번 방문에 사용했습니다.";
+                    ? ShopPanelView.Text("pencil.all_used")
+                    : ShopPanelView.Text("pencil.used");
             }
             else if (!_game.CanUseShopAction(_tab))
             {
-                _status.text = "지금은 연필을 쓸 수 없습니다.";
+                _status.text = ShopPanelView.Text("unavailable");
             }
             else
             {
@@ -168,41 +187,44 @@ namespace DieDiceDie
             {
                 ShopAction action = Tabs[i].Action;
                 float left = 0.12f + i * 0.26f;
-                string label = Tabs[i].Label;
+                string label = Localization.Get(Tabs[i].Label);
                 if (IsUsed(action))
-                    label += " (사용함)";
+                    label += " · " + Localization.Get("ui.shop.spent");
                 else if (action == _tab)
                     label = $"[{label}]";
-                Button tab = CasinoUI.Button("Tab_" + action, _content, new Vector2(left, 0.74f),
-                    new Vector2(left + 0.24f, 0.83f), label, () => SelectTab(action));
+                Button tab = CasinoUI.Button("Tab_" + action, _content, new Vector2(left, 0.73f),
+                    new Vector2(left + 0.24f, 0.825f), label, () => SelectTab(action));
                 tab.interactable = !IsUsed(action);
+                ShopPanelView.Accent("Pencil Color", tab.transform, new Vector2(0.08f, 0.07f),
+                    new Vector2(0.92f, 0.12f), TabColors[i]);
             }
         }
 
         void BuildNumberTab()
         {
+            BuildTargetCards();
             BuildSlotColumn(new Vector2(0.06f, 0.44f));
             if (_selectedSlot < 0)
             {
-                _status.text = "숫자 칸으로 바꿀 칸을 고르세요.";
+                _status.text = ShopPanelView.Text("pencil.pick_number_slot");
                 return;
             }
 
             var numbers = new List<int>();
             for (int n = 1; n <= _game.MaxPlayerFace; n++)
             {
-                if (!_game.YachtPointTypes.Contains(YachtScoreRules.NumberCategory(n)))
+                if (PencilRules.CanWriteNumber(_game.YachtPointTypes, _selectedSlot, n, _game.MaxPlayerFace))
                     numbers.Add(n);
             }
 
             if (numbers.Count == 0)
             {
-                _status.text = $"1..{_game.MaxPlayerFace}의 숫자 칸이 이미 모두 있습니다.";
+                _status.text = ShopPanelView.Text("pencil.no_numbers");
                 return;
             }
 
-            _status.text = $"{_selectedSlot + 1}번 칸: 쓸 숫자를 고르세요 (1..{_game.MaxPlayerFace}).";
-            Header("NumberHeader", 0.52f, 0.94f, "숫자");
+            _status.text = ShopPanelView.Text("pencil.write_number", _selectedSlot + 1, _game.MaxPlayerFace);
+            Header("NumberHeader", 0.52f, 0.94f, ShopPanelView.Text("step.number"));
             Grid("Number", 0.52f, 0.94f, numbers.Count, 4, 5,
                 i => YachtScoreRules.GetDisplayName(YachtScoreRules.NumberCategory(numbers[i])),
                 i => true,
@@ -211,18 +233,19 @@ namespace DieDiceDie
 
         void BuildSpecialTab()
         {
+            BuildTargetCards();
             BuildSlotColumn(new Vector2(0.06f, 0.44f));
             if (_selectedSlot < 0)
             {
-                _status.text = "족보로 바꿀 칸을 고르세요.";
+                _status.text = ShopPanelView.Text("pencil.pick_special_slot");
                 return;
             }
 
             IReadOnlyList<YachtPointEnum> offers = _game.PencilOffers;
             YachtPointEnum current = _game.YachtPointTypes[_selectedSlot];
-            _status.text = $"{_selectedSlot + 1}번 칸: 새 족보를 고르세요.";
-            Header("OfferHeader", 0.52f, 0.94f, "새 족보");
-            Grid("Offer", 0.52f, 0.94f, offers.Count, 1, 8,
+            _status.text = ShopPanelView.Text("pencil.write_special", _selectedSlot + 1);
+            Header("OfferHeader", 0.52f, 0.94f, ShopPanelView.Text("step.special"));
+            Grid("Offer", 0.52f, 0.94f, offers.Count, 1, 6,
                 i => YachtScoreRules.GetDisplayName(offers[i]),
                 i => offers[i] != current,
                 i => WriteSpecial(offers[i]));
@@ -230,8 +253,11 @@ namespace DieDiceDie
 
         void BuildFaceTab()
         {
+            ShopPanelView.Card("Die Target Card", _content, new Vector2(0.03f, 0.225f), new Vector2(0.23f, 0.69f));
+            ShopPanelView.Card("Face Target Card", _content, new Vector2(0.25f, 0.225f), new Vector2(0.59f, 0.69f));
+            ShopPanelView.Card("Face Value Card", _content, new Vector2(0.61f, 0.225f), new Vector2(0.97f, 0.69f));
             int dieCount = _game.TemplateDieCount;
-            Header("DieHeader", 0.04f, 0.22f, "주사위");
+            Header("DieHeader", 0.04f, 0.22f, ShopPanelView.Text("step.die"));
             Grid("Die", 0.04f, 0.22f, dieCount, 1, ShopTuning.MaxPlayerDice,
                 i => i == _selectedDie ? $"[{i + 1}: {DiceShopPanel.DieLabel(_game.GetTemplateDie(i))}]"
                     : $"{i + 1}: {DiceShopPanel.DieLabel(_game.GetTemplateDie(i))}",
@@ -241,25 +267,26 @@ namespace DieDiceDie
             Die die = _game.GetTemplateDie(_selectedDie);
             if (die == null)
             {
-                _status.text = "면을 고칠 주사위를 고르세요.";
+                _status.text = ShopPanelView.Text("pencil.pick_die");
                 return;
             }
 
-            Header("FaceHeader", 0.26f, 0.58f, "면");
+            Header("FaceHeader", 0.26f, 0.58f, ShopPanelView.Text("step.face"));
             Grid("Face", 0.26f, 0.58f, die.FaceCount, 4, 5,
-                i => i == _selectedFace ? $"[{i + 1}면: {die.GetFaceValue(i)}]" : $"{i + 1}면: {die.GetFaceValue(i)}",
+                i => i == _selectedFace ? "[" + ShopPanelView.Text("pencil.face_cell", i + 1, die.GetFaceValue(i)) + "]"
+                    : ShopPanelView.Text("pencil.face_cell", i + 1, die.GetFaceValue(i)),
                 i => true,
                 i => SelectFace(i));
 
             if (_selectedFace < 0 || _selectedFace >= die.FaceCount)
             {
-                _status.text = $"{_selectedDie + 1}번 주사위(D{die.FaceCount}): 고칠 면을 고르세요.";
+                _status.text = ShopPanelView.Text("pencil.pick_face", _selectedDie + 1, die.FaceCount);
                 return;
             }
 
             int current = die.GetFaceValue(_selectedFace);
-            _status.text = $"{_selectedDie + 1}번 주사위 {_selectedFace + 1}면: 새 값을 고르세요 (1..{die.FaceCount}).";
-            Header("ValueHeader", 0.62f, 0.96f, "값");
+            _status.text = ShopPanelView.Text("pencil.write_face", _selectedDie + 1, _selectedFace + 1, die.FaceCount);
+            Header("ValueHeader", 0.62f, 0.96f, ShopPanelView.Text("step.value"));
             Grid("Value", 0.62f, 0.96f, die.FaceCount, 4, 5,
                 i => (i + 1).ToString(),
                 i => i + 1 != current,
@@ -269,8 +296,8 @@ namespace DieDiceDie
         void BuildSlotColumn(Vector2 xRange)
         {
             IReadOnlyList<YachtPointEnum> types = _game.YachtPointTypes;
-            Header("SlotHeader", xRange.x, xRange.y, "칸");
-            Grid("Slot", xRange.x, xRange.y, types.Count, types.Count > 8 ? 2 : 1, 8,
+            Header("SlotHeader", xRange.x, xRange.y, ShopPanelView.Text("step.slot"));
+            Grid("Slot", xRange.x, xRange.y, types.Count, types.Count > 8 ? 2 : 1, 6,
                 i => i == _selectedSlot
                     ? $"[{i + 1}. {YachtScoreRules.GetDisplayName(types[i])}]"
                     : $"{i + 1}. {YachtScoreRules.GetDisplayName(types[i])}",
@@ -338,21 +365,41 @@ namespace DieDiceDie
 
         void WriteNumber(int number)
         {
-            if (_game != null && _selectedSlot >= 0 && _game.TryWriteNumberCategory(_selectedSlot, number))
-                ShopPanel.ReturnFromSubShop(TypeOfPanel);
+            if (_game != null && _selectedSlot >= 0)
+                ApplyWrite(() => _game.TryWriteNumberCategory(_selectedSlot, number));
         }
 
         void WriteSpecial(YachtPointEnum category)
         {
-            if (_game != null && _selectedSlot >= 0 && _game.TryReplaceYachtPointType(_selectedSlot, category))
-                ShopPanel.ReturnFromSubShop(TypeOfPanel);
+            if (_game != null && _selectedSlot >= 0)
+                ApplyWrite(() => _game.TryReplaceYachtPointType(_selectedSlot, category));
         }
 
         void WriteFace(int value)
         {
-            if (_game != null && _selectedDie >= 0 && _selectedFace >= 0
-                && _game.TrySetTemplateDieFaceValue(_selectedDie, _selectedFace, value))
-                ShopPanel.ReturnFromSubShop(TypeOfPanel);
+            if (_game != null && _selectedDie >= 0 && _selectedFace >= 0)
+                ApplyWrite(() => _game.TrySetTemplateDieFaceValue(_selectedDie, _selectedFace, value));
+        }
+
+        void ApplyWrite(Func<bool> write)
+        {
+            if (_working) return;
+            bool written;
+            _working = true;
+            try { written = write(); }
+            finally { _working = false; }
+            if (written)
+            {
+                ClearSelection();
+                _tab = FirstOpenTab();
+            }
+            Refresh();
+        }
+
+        void BuildTargetCards()
+        {
+            ShopPanelView.Card("Scorecard Target Card", _content, new Vector2(0.05f, 0.225f), new Vector2(0.45f, 0.69f));
+            ShopPanelView.Card("Pencil Choice Card", _content, new Vector2(0.51f, 0.225f), new Vector2(0.95f, 0.69f));
         }
 
         // Rebuilt on every refresh; the old one is renamed so lookups by name never hit it before it is destroyed.

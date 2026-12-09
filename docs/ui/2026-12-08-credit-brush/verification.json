@@ -1,0 +1,42 @@
+{
+  "date": "2026-12-08",
+  "assets": [
+    "Assets/Resources/UI/Art/Toon/credit.png",
+    "Assets/Resources/UI/Art/Toon/brush-popup.png"
+  ],
+  "spriteImport": {
+    "type": "Sprite Single",
+    "alphaIsTransparency": true,
+    "mipmaps": false,
+    "compression": "Uncompressed",
+    "pixelsPerUnit": 100
+  },
+  "popup": {
+    "opacity": 0.86,
+    "backgroundRaycast": false,
+    "blocksGameplay": false,
+    "koreanOverflow": false,
+    "englishOverflow": false
+  },
+  "credits": {
+    "iconSize": [
+      40,
+      40
+    ],
+    "raycast": false,
+    "verifiedBalanceAfterAwardAndSpend": 225
+  },
+  "paperRestoration": {
+    "blockingDialogue": true,
+    "tutorial": true,
+    "tutorialOverflow": false
+  },
+  "testJob": "e63523fcd01846f99c940796f889f35b",
+  "tests": {
+    "total": 3,
+    "passed": 3,
+    "failed": 0
+  },
+  "consoleErrors": 0,
+  "editorRestoredToStopped": true
+}

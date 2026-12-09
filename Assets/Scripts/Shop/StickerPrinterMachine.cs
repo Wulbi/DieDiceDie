@@ -88,7 +88,6 @@ namespace DieDiceDie.Shop
         readonly Vector3[] _slotPositions = new Vector3[SlotCount];
         readonly Quaternion[] _slotRotations = new Quaternion[SlotCount];
         readonly List<Transform> _decor = new();
-        readonly Dictionary<Rect, Sprite> _sprites = new();
         bool _partsFound;
 
         Transform _output;
@@ -150,13 +149,6 @@ namespace DieDiceDie.Shop
 
         void OnDestroy()
         {
-            foreach (Sprite sprite in _sprites.Values)
-            {
-                if (sprite != null)
-                    Destroy(sprite);
-            }
-
-            _sprites.Clear();
             if (_keyDisabledMaterial != null)
                 Destroy(_keyDisabledMaterial);
         }
@@ -539,7 +531,7 @@ namespace DieDiceDie.Shop
 
             view.Id = id;
             view.HasId = true;
-            Sprite sprite = SpriteFor(StickerArt.Uv(id));
+            Sprite sprite = StickerArt.SpriteFor(id);
             view.Art.sprite = sprite;
             if (sprite != null)
             {
@@ -549,22 +541,6 @@ namespace DieDiceDie.Shop
             }
 
             view.Caption.text = _game != null ? StickerText.Describe(id, _game.StickerTuning) : string.Empty;
-        }
-
-        Sprite SpriteFor(Rect uv)
-        {
-            if (_sprites.TryGetValue(uv, out Sprite sprite) && sprite != null)
-                return sprite;
-
-            Texture2D atlas = StickerArt.Atlas;
-            if (atlas == null)
-                return null;
-
-            var pixels = new Rect(uv.x * atlas.width, uv.y * atlas.height, uv.width * atlas.width, uv.height * atlas.height);
-            sprite = Sprite.Create(atlas, pixels, new Vector2(0.5f, 0.5f), Mathf.Max(pixels.width, pixels.height));
-            sprite.name = "Sticker " + uv;
-            _sprites[uv] = sprite;
-            return sprite;
         }
 
         void CreateKey()

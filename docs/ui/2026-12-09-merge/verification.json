@@ -1,0 +1,132 @@
+{
+  "date": "2026-12-09",
+  "unity": "6000.3.10f1",
+  "regression": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"success\":true,\"message\":\"Test job status retrieved.\",\"error\":null,\"data\":{\"job_id\":\"6b0691f0af82424e9417cacba538d590\",\"status\":\"succeeded\",\"mode\":\"EditMode\",\"started_unix_ms\":1796746922673,\"finished_unix_ms\":1796746926758,\"last_update_unix_ms\":1796746926758,\"progress\":{\"completed\":59,\"total\":59,\"current_test_full_name\":null,\"current_test_started_unix_ms\":null,\"last_finished_test_full_name\":\"UIResourceTests.YachtPointPanelCatalog_HasPanelForEveryCategory\",\"last_finished_unix_ms\":1796746926610,\"stuck_suspected\":false,\"editor_is_focused\":false,\"run_in_background\":true,\"focus_nudge_attempts\":null,\"focus_nudge_limit\":null,\"focus_nudge_status\":null,\"blocked_reason\":null,\"failures_so_far\":[],\"failures_capped\":false},\"error\":null,\"result\":null},\"hint\":null}"
+      }
+    ],
+    "structuredContent": {
+      "result": {
+        "success": true,
+        "message": "Test job status retrieved.",
+        "error": null,
+        "data": {
+          "job_id": "6b0691f0af82424e9417cacba538d590",
+          "status": "succeeded",
+          "mode": "EditMode",
+          "started_unix_ms": 1796746922673,
+          "finished_unix_ms": 1796746926758,
+          "last_update_unix_ms": 1796746926758,
+          "progress": {
+            "completed": 59,
+            "total": 59,
+            "current_test_full_name": null,
+            "current_test_started_unix_ms": null,
+            "last_finished_test_full_name": "UIResourceTests.YachtPointPanelCatalog_HasPanelForEveryCategory",
+            "last_finished_unix_ms": 1796746926610,
+            "stuck_suspected": false,
+            "editor_is_focused": false,
+            "run_in_background": true,
+            "focus_nudge_attempts": null,
+            "focus_nudge_limit": null,
+            "focus_nudge_status": null,
+            "blocked_reason": null,
+            "failures_so_far": [],
+            "failures_capped": false
+          },
+          "error": null,
+          "result": null
+        },
+        "hint": null
+      }
+    },
+    "isError": false
+  },
+  "finalUI": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"success\":true,\"message\":\"Test job status retrieved.\",\"error\":null,\"data\":{\"job_id\":\"e0ed90733e6e4d938d86208f11fc97d1\",\"status\":\"succeeded\",\"mode\":\"EditMode\",\"started_unix_ms\":1796748349957,\"finished_unix_ms\":1796748354610,\"last_update_unix_ms\":1796748354610,\"progress\":{\"completed\":17,\"total\":17,\"current_test_full_name\":null,\"current_test_started_unix_ms\":null,\"last_finished_test_full_name\":\"UIResourceTests.YachtPointPanelCatalog_HasPanelForEveryCategory\",\"last_finished_unix_ms\":1796748354440,\"stuck_suspected\":false,\"editor_is_focused\":false,\"run_in_background\":true,\"focus_nudge_attempts\":null,\"focus_nudge_limit\":null,\"focus_nudge_status\":null,\"blocked_reason\":null,\"failures_so_far\":[],\"failures_capped\":false},\"error\":null,\"result\":{\"mode\":\"EditMode\",\"summary\":{\"total\":17,\"passed\":17,\"failed\":0,\"skipped\":0,\"durationSeconds\":1.0352141,\"resultState\":\"Passed\"},\"results\":[]}},\"hint\":null}"
+      }
+    ],
+    "structuredContent": {
+      "result": {
+        "success": true,
+        "message": "Test job status retrieved.",
+        "error": null,
+        "data": {
+          "job_id": "e0ed90733e6e4d938d86208f11fc97d1",
+          "status": "succeeded",
+          "mode": "EditMode",
+          "started_unix_ms": 1796748349957,
+          "finished_unix_ms": 1796748354610,
+          "last_update_unix_ms": 1796748354610,
+          "progress": {
+            "completed": 17,
+            "total": 17,
+            "current_test_full_name": null,
+            "current_test_started_unix_ms": null,
+            "last_finished_test_full_name": "UIResourceTests.YachtPointPanelCatalog_HasPanelForEveryCategory",
+            "last_finished_unix_ms": 1796748354440,
+            "stuck_suspected": false,
+            "editor_is_focused": false,
+            "run_in_background": true,
+            "focus_nudge_attempts": null,
+            "focus_nudge_limit": null,
+            "focus_nudge_status": null,
+            "blocked_reason": null,
+            "failures_so_far": [],
+            "failures_capped": false
+          },
+          "error": null,
+          "result": {
+            "mode": "EditMode",
+            "summary": {
+              "total": 17,
+              "passed": 17,
+              "failed": 0,
+              "skipped": 0,
+              "durationSeconds": 1.0352141,
+              "resultState": "Passed"
+            },
+            "results": []
+          }
+        },
+        "hint": null
+      }
+    },
+    "isError": false
+  },
+  "live": {
+    "threeMachineRoutes": true,
+    "modalBlocksWorld": true,
+    "gachaRevealAndReopen": true,
+    "gachaAdd": true,
+    "gachaReplace": true,
+    "pencilNumberAllowsDuplicates": true,
+    "pencilAllThreeActions": true,
+    "settingsLanguageResume": true,
+    "stickerReopenPreservesStrip": true,
+    "stickerReprintCredits": [
+      50,
+      50,
+      46
+    ],
+    "stickerNextReprintCosts": [
+      0,
+      4,
+      6
+    ],
+    "stickerSinglePick": true,
+    "sameFrameExitGuard": true,
+    "afterShopDialogueReturnsToDuel": true,
+    "consoleErrors": 0
+  },
+  "limitations": [
+    "Shop phase was entered through GameManager.EnterShop() as a fixture rather than playing a complete won duel.",
+    "UI actions were invoked through their real button callbacks; a full physical mouse and keyboard playthrough and standalone build were not run."
+  ]
+}
