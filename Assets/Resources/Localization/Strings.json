@@ -381,6 +381,156 @@
             "en": "All scores +{0}"
         },
         {
+            "key": "sticker.name.infernal_eye",
+            "ko": "지옥의 눈",
+            "en": "Infernal Eye"
+        },
+        {
+            "key": "sticker.name.crossed_pencils",
+            "ko": "엇갈린 연필",
+            "en": "Crossed Pencils"
+        },
+        {
+            "key": "sticker.name.trident",
+            "ko": "삼지창",
+            "en": "Trident"
+        },
+        {
+            "key": "sticker.name.black_clover",
+            "ko": "검은 클로버",
+            "en": "Black Clover"
+        },
+        {
+            "key": "sticker.name.fallen_star",
+            "ko": "떨어진 별",
+            "en": "Fallen Star"
+        },
+        {
+            "key": "sticker.name.loaded_six",
+            "ko": "조작된 6",
+            "en": "Loaded Six"
+        },
+        {
+            "key": "sticker.name.gamblers_hand",
+            "ko": "도박사의 손",
+            "en": "Gambler's Hand"
+        },
+        {
+            "key": "sticker.name.four_of_a_kind",
+            "ko": "네 쌍둥이 패",
+            "en": "Four of a Kind"
+        },
+        {
+            "key": "sticker.name.full_house",
+            "ko": "만석의 집",
+            "en": "Full House"
+        },
+        {
+            "key": "sticker.name.small_straight",
+            "ko": "짧은 계단",
+            "en": "Small Straight"
+        },
+        {
+            "key": "sticker.name.large_straight",
+            "ko": "긴 계단",
+            "en": "Large Straight"
+        },
+        {
+            "key": "sticker.name.devils_yacht",
+            "ko": "악마의 요트",
+            "en": "Devil's Yacht"
+        },
+        {
+            "key": "sticker.name.reprint_ticket",
+            "ko": "재인쇄권",
+            "en": "Reprint Ticket"
+        },
+        {
+            "key": "sticker.name.credit_purse",
+            "ko": "크레딧 지갑",
+            "en": "Credit Purse"
+        },
+        {
+            "key": "sticker.name.reroll_oath",
+            "ko": "리롤의 맹세",
+            "en": "Reroll Oath"
+        },
+        {
+            "key": "sticker.name.devils_seal",
+            "ko": "악마의 인장",
+            "en": "Devil's Seal"
+        },
+        {
+            "key": "sticker.name.black_cat_dealer",
+            "ko": "검은 고양이 딜러",
+            "en": "Black Cat Dealer"
+        },
+        {
+            "key": "sticker.name.stake_raven",
+            "ko": "판돈 까마귀",
+            "en": "Stake Raven"
+        },
+        {
+            "key": "sticker.name.last_hourglass",
+            "ko": "마지막 모래시계",
+            "en": "Last Hourglass"
+        },
+        {
+            "key": "sticker.name.forbidden_key",
+            "ko": "금지된 열쇠",
+            "en": "Forbidden Key"
+        },
+        {
+            "key": "sticker.name.broken_bond",
+            "ko": "끊어진 인연",
+            "en": "Broken Bond"
+        },
+        {
+            "key": "sticker.name.comeback_horseshoe",
+            "ko": "역전의 말굽",
+            "en": "Comeback Horseshoe"
+        },
+        {
+            "key": "sticker.name.last_bet_chip",
+            "ko": "마지막 베팅 칩",
+            "en": "Last Bet Chip"
+        },
+        {
+            "key": "sticker.name.soul_contract",
+            "ko": "영혼 계약",
+            "en": "Soul Contract"
+        },
+        {
+            "key": "sticker.name.grinning_skull",
+            "ko": "웃는 해골",
+            "en": "Grinning Skull"
+        },
+        {
+            "key": "sticker.name.tempting_serpent",
+            "ko": "유혹하는 뱀",
+            "en": "Tempting Serpent"
+        },
+        {
+            "key": "sticker.name.last_candle",
+            "ko": "마지막 촛불",
+            "en": "Last Candle"
+        },
+        {
+            "key": "sticker.name.thorn_rose",
+            "ko": "가시 장미",
+            "en": "Thorn Rose"
+        },
+        {
+            "key": "sticker.name.number_flat",
+            "ko": "{0}의 계약",
+            "en": "Pact of {0}"
+        },
+        {
+            "key": "sticker.name.number_mult",
+            "ko": "{0}의 칩",
+            "en": "Chip of {0}"
+        },
+        {
             "key": "ui.shop.next_round",
             "ko": "다음 라운드",
             "en": "Next round"
