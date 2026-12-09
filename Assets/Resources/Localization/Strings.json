@@ -937,8 +937,8 @@
         },
         {
             "key": "ui.shop.panel.sticker.picked_detail",
-            "ko": "골랐습니다: {0}",
-            "en": "Chosen: {0}"
+            "ko": "골랐습니다: {0} — {1}",
+            "en": "Chosen: {0} — {1}"
         }
     ]
 }

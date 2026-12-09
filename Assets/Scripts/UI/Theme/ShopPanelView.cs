@@ -13,6 +13,7 @@ namespace DieDiceDie.UI
         public static readonly Color Brass = new(0.57f, 0.46f, 0.31f);
         public static readonly Color Letter = new(0.88f, 0.83f, 0.72f);
         public static readonly Color MutedLetter = new(0.66f, 0.61f, 0.53f);
+        public static readonly Color HeadingLetter = new(0.76f, 0.64f, 0.44f);
 
         public static string Text(string key, params object[] args) => Localization.Get("ui.shop.panel." + key, args);
 
@@ -121,8 +122,9 @@ namespace DieDiceDie.UI
             {
                 var button = label.GetComponentInParent<UnityEngine.UI.Button>(true);
                 label.color = button != null && !button.interactable ? MutedLetter : Letter;
-                if (label.name == "ShopHeading") label.color = new Color(0.76f, 0.64f, 0.44f);
+                if (label.name == "ShopHeading") label.color = HeadingLetter;
                 else if (label.name == "Offer Number" || label.name == "MyDice") label.color = MutedLetter;
+                else if (label.name.StartsWith("StickerName", System.StringComparison.Ordinal)) label.color = HeadingLetter;
             }
         }
 
