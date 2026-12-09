@@ -108,7 +108,7 @@ namespace DieDiceDie.UI
         {
             slider.onValueChanged.AddListener(current =>
             {
-                amount.text = Percent(current);
+                ShowPercent(amount, current);
                 changed(current);
             });
         }
@@ -116,10 +116,11 @@ namespace DieDiceDie.UI
         static void ShowValue(Slider slider, TMP_Text amount, float value)
         {
             slider.SetValueWithoutNotify(value);
-            amount.text = Percent(value);
+            ShowPercent(amount, value);
         }
 
-        static string Percent(float value) => Mathf.RoundToInt(value * 100f) + "%";
+        static void ShowPercent(TMP_Text amount, float value)
+            => amount.GetComponent<LocalizedText>().SetKey("ui.settings.percent", Mathf.RoundToInt(value * 100f));
 
         static void SetVolume(string key, float value)
         {
@@ -142,7 +143,7 @@ namespace DieDiceDie.UI
             bool fullscreen = !Screen.fullScreen;
             Screen.fullScreen = fullscreen;
             PlayerPrefs.SetInt(CasinoShell.FullscreenKey, fullscreen ? 1 : 0);
-            fullscreenLabel.text = Localization.Get(fullscreen ? "ui.settings.fullscreen" : "ui.settings.windowed");
+            fullscreenLabel.GetComponent<LocalizedText>().SetKey(fullscreen ? "ui.settings.fullscreen" : "ui.settings.windowed");
         }
 
         void ToggleReactions()
@@ -155,13 +156,21 @@ namespace DieDiceDie.UI
 
         void RefreshControlLabels()
         {
-            fullscreenLabel.text = Localization.Get(Screen.fullScreen ? "ui.settings.fullscreen" : "ui.settings.windowed");
-            languageLabel.text = Localization.Language == Localization.Korean ? "한국어" : "English";
-            reactionsLabel.text = Localization.Get(GameMasterDialogue.ReactionsEnabled ? "ui.settings.shown" : "ui.settings.hidden");
+            fullscreenLabel.GetComponent<LocalizedText>().SetKey(Screen.fullScreen ? "ui.settings.fullscreen" : "ui.settings.windowed");
+            languageLabel.GetComponent<LocalizedText>().SetKey(Localization.Language == Localization.Korean
+                ? "ui.settings.language.ko" : "ui.settings.language.en");
+            reactionsLabel.GetComponent<LocalizedText>().SetKey(GameMasterDialogue.ReactionsEnabled
+                ? "ui.settings.shown" : "ui.settings.hidden");
         }
 
         void RefreshTheme()
         {
+            if (card.GetComponent<MenuSurface>() != null)
+            {
+                MenuUiTheme.Apply(card);
+                return;
+            }
+
             Color carnivalGold = new Color(0.95f, 0.70f, 0.26f);
             Color carnivalCrimson = new Color(0.55f, 0.025f, 0.07f);
             var background = card.GetComponent<Image>();

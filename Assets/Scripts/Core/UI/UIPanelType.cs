@@ -12,6 +12,7 @@ public enum UIPanelType
     SETTINGS_PANEL,
     DIALOGUE_PANEL,
     RUN_RESULT_PANEL,
+    RETURN_TO_MENU_PANEL,
 }
 
 public enum UIPanelStyleType

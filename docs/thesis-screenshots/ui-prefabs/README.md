@@ -13,3 +13,4 @@ UI 프리팹화 뒤의 화면(모든 화면 UI가 UIManager 패널 프리팹 또
 - 11_scorecards.png — 내 점수표와 Null 점수표(상대 행은 OpponentScoreRow 프리팹)
 - 12_scorecards_aligned.png — Null 점수표를 내 점수표와 같은 배치로 맞춘 뒤: 가운데 제목, 같은 줄 높이·점수 칸, '합계'와 숫자를 양 끝에 둠
 - 13_scorecards_without_forfeit.png — '런 포기' 버튼과 Null 정보 줄(스탠더드 · 5×D6 …)을 뺀 두 점수표
+- 14_dialogue_without_buttons.png — 대사 창에서 줄을 덮던 클릭 영역 버튼과 언어(EN) 버튼을 뺀 뒤: 아무 키나 클릭으로 다음 대사

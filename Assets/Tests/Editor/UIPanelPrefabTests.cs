@@ -42,6 +42,7 @@ namespace DieDiceDie.Tests
         [TestCase(UIPanelType.SETTINGS_PANEL)]
         [TestCase(UIPanelType.DIALOGUE_PANEL)]
         [TestCase(UIPanelType.RUN_RESULT_PANEL)]
+        [TestCase(UIPanelType.RETURN_TO_MENU_PANEL)]
         public void ScreenOverlaysUseTheOverlayLayer(UIPanelType type)
         {
             var prefab = Resources.Load<GameObject>(LoadRegistry()[type]);
@@ -55,6 +56,7 @@ namespace DieDiceDie.Tests
         [TestCase(RerollDiceIcons.PrefabPath)]
         [TestCase(DieDiceDie.Shop.ShopChoiceCard.PrefabPath)]
         [TestCase(CasinoShell.SettingsButtonPrefabPath)]
+        [TestCase(CasinoShell.BackToMenuButtonPrefabPath)]
         public void ElementPrefabExists(string path)
         {
             Assert.That(Resources.Load<GameObject>(path), Is.Not.Null, "Resources/" + path);
@@ -67,6 +69,56 @@ namespace DieDiceDie.Tests
                 AssertNoMissingReferences(Resources.Load<GameObject>(path), path);
             AssertNoMissingReferences(Resources.Load<GameObject>("UI/Containers/YachtPointContainerOnes"),
                 "UI/Containers/YachtPointContainerOnes");
+        }
+
+        [Test]
+        public void NavigationUsesIconsWithSettingsToTheLeftOfReturnToMenu()
+        {
+            var settings = Resources.Load<GameObject>(CasinoShell.SettingsButtonPrefabPath)
+                .GetComponentInChildren<UnityEngine.UI.Button>(true);
+            var back = Resources.Load<GameObject>(CasinoShell.BackToMenuButtonPrefabPath)
+                .GetComponentInChildren<UnityEngine.UI.Button>(true);
+            Assert.That(settings.GetComponentsInChildren<TMPro.TMP_Text>(true), Is.Empty);
+            Assert.That(back.GetComponentsInChildren<TMPro.TMP_Text>(true), Is.Empty);
+            Assert.That(settings.GetComponentInChildren<MenuIcon>(true).Kind, Is.EqualTo(MenuIconKind.Settings));
+            Assert.That(back.GetComponentInChildren<MenuIcon>(true).Kind, Is.EqualTo(MenuIconKind.Back));
+            Assert.That(settings.GetComponentInChildren<MenuIcon>(true).GetComponent<CanvasRenderer>(), Is.Not.Null);
+            Assert.That(back.GetComponentInChildren<MenuIcon>(true).GetComponent<CanvasRenderer>(), Is.Not.Null);
+            var left = (RectTransform)settings.transform;
+            var right = (RectTransform)back.transform;
+            Assert.That(left.anchorMin, Is.EqualTo(right.anchorMin));
+            Assert.That(left.anchoredPosition.x, Is.LessThan(right.anchoredPosition.x));
+        }
+
+        [Test]
+        public void ReturnQuestionAndBothChoicesHaveExistingLocalizedBindings()
+        {
+            var prefab = Resources.Load<GameObject>("UI/Panel/ReturnToMenuPanel");
+            var keys = new HashSet<string>();
+            foreach (var text in prefab.GetComponentsInChildren<TMPro.TMP_Text>(true))
+            {
+                var binding = text.GetComponent<DieDiceDie.LocalizedText>();
+                Assert.That(binding, Is.Not.Null, text.name);
+                Assert.That(DieDiceDie.Localization.Has(binding.Key), Is.True, binding.Key);
+                keys.Add(binding.Key);
+            }
+            Assert.That(keys, Is.EquivalentTo(new[]
+            {
+                "ui.return_menu.question", "ui.return_menu.yes", "ui.return_menu.no"
+            }));
+        }
+
+        [Test]
+        public void SettingsHeaderAndCloseIconsHaveRenderers()
+        {
+            var prefab = Resources.Load<GameObject>("UI/Panel/SettingsPanel");
+            var kinds = new HashSet<MenuIconKind>();
+            foreach (var icon in prefab.GetComponentsInChildren<MenuIcon>(true))
+            {
+                Assert.That(icon.GetComponent<CanvasRenderer>(), Is.Not.Null, icon.name);
+                kinds.Add(icon.Kind);
+            }
+            Assert.That(kinds, Is.EquivalentTo(new[] { MenuIconKind.Settings, MenuIconKind.Close }));
         }
 
         // Every serialized object field on the panel's own scripts is set (none were left for code to build).

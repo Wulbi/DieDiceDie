@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// UI 패널들을 관리하는 클래스
@@ -7,6 +8,29 @@ using UnityEngine;
 public class UIManager
 {
     private static UIManager _instance;
+
+    /// <summary>Releases scene object references after the old scene finishes unloading, before the new scene starts.</summary>
+    public static void ResetForSceneReload()
+    {
+        // Keep the current manager alive for old-scene OnDisable/OnDestroy callbacks. Clearing it here
+        // would let those callbacks create a new manager and scan objects while Unity unloads them.
+        SceneManager.sceneLoaded -= OnSceneReloaded;
+        SceneManager.sceneLoaded += OnSceneReloaded;
+    }
+
+    static void OnSceneReloaded(Scene scene, LoadSceneMode mode)
+    {
+        _instance = null;
+        SceneManager.sceneLoaded -= OnSceneReloaded;
+    }
+
+    /// <summary>Queries the live manager without finding scene objects or constructing one during teardown.</summary>
+    public static bool TryGetInstance(out UIManager manager)
+    {
+        manager = _instance;
+        return manager != null;
+    }
+
     public static UIManager Instance
     {
         get

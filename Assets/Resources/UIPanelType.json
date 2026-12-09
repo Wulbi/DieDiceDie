@@ -43,6 +43,10 @@
     {
       "panelTypeString": "RUN_RESULT_PANEL",
       "path": "UI/Panel/RunResultPanel"
+    },
+    {
+      "panelTypeString": "RETURN_TO_MENU_PANEL",
+      "path": "UI/Panel/ReturnToMenuPanel"
     }
   ]
 }

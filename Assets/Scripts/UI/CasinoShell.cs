@@ -10,8 +10,8 @@ namespace DieDiceDie.UI
 {
     /// <summary>
     /// Sits on the scene's UI Canvas: keeps the 1920x1080 PanelRoot scaled to the screen, makes the full-screen
-    /// OverlayRoot above it, applies the saved preferences, and shows the settings button
-    /// (Resources/UI/Hud/SettingsButton). The settings window itself is a UIManager panel (<see cref="SettingsPanel"/>).
+    /// OverlayRoot above it, applies the saved preferences, and shows the settings and main-menu buttons.
+    /// Both windows are UIManager overlay panels.
     /// </summary>
     public sealed class CasinoShell : MonoBehaviour
     {
@@ -24,14 +24,18 @@ namespace DieDiceDie.UI
         internal const string TextScaleKey = PreferencePrefix + "TextScale";
         internal const string FullscreenKey = PreferencePrefix + "Fullscreen";
         public const string SettingsButtonPrefabPath = "UI/Hud/SettingsButton";
+        public const string BackToMenuButtonPrefabPath = "UI/Hud/BackToMenuButton";
 
         public static CasinoShell Instance { get; private set; }
 
         Button settingsButton;
+        Button backToMenuButton;
         RectTransform panelRoot;
         Vector2 lastViewportSize;
 
         static bool IsSettingsOpen => UIManager.Instance.IsPanelOpen(UIPanelType.SETTINGS_PANEL);
+        static bool IsReturnToMenuOpen => UIManager.Instance.IsPanelOpen(UIPanelType.RETURN_TO_MENU_PANEL);
+        static bool IsMenuOpen => IsSettingsOpen || IsReturnToMenuOpen;
 
         void Awake()
         {
@@ -43,7 +47,9 @@ namespace DieDiceDie.UI
             Instance = this;
             BuildRoots();
             ApplySavedPreferences();
-            CreateSettingsButton();
+            settingsButton = CreateNavigationButton(SettingsButtonPrefabPath, OpenSettings);
+            backToMenuButton = CreateNavigationButton(BackToMenuButtonPrefabPath, OpenReturnToMenu);
+            RefreshButton();
         }
 
         void OnEnable()
@@ -62,26 +68,29 @@ namespace DieDiceDie.UI
         {
             CasinoTheme.Changed -= RefreshButton;
             if (Instance == this)
-                CloseSettings();
+                CloseMenusForTeardown();
         }
 
         void OnDestroy()
         {
             if (Instance != this)
                 return;
-            CloseSettings();
+            CloseMenusForTeardown();
             Instance = null;
+        }
+
+        static void CloseMenusForTeardown()
+        {
+            if (!UIManager.TryGetInstance(out var manager))
+                return;
+            manager.ClosePanel(UIPanelType.SETTINGS_PANEL);
+            manager.ClosePanel(UIPanelType.RETURN_TO_MENU_PANEL);
         }
 
         void Update()
         {
             FitPanelViewport();
-            if (settingsButton != null)
-            {
-                bool showSettings = GameManager.Instance != null && GameManager.Instance.HasStarted && !IsSettingsOpen;
-                if (settingsButton.gameObject.activeSelf != showSettings)
-                    settingsButton.gameObject.SetActive(showSettings);
-            }
+            RefreshNavigationVisibility();
 #if ENABLE_INPUT_SYSTEM
             bool escape = Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
 #else
@@ -89,7 +98,9 @@ namespace DieDiceDie.UI
 #endif
             if (!escape)
                 return;
-            if (IsSettingsOpen)
+            if (IsReturnToMenuOpen)
+                CloseReturnToMenu();
+            else if (IsSettingsOpen)
                 CloseSettings();
             else if (GameManager.Instance != null && GameManager.Instance.HasStarted)
                 OpenSettings();
@@ -97,11 +108,10 @@ namespace DieDiceDie.UI
 
         public void OpenSettings()
         {
-            if (IsSettingsOpen || GameManager.Instance == null || !GameManager.Instance.HasStarted)
+            if (IsMenuOpen || GameManager.Instance == null || !GameManager.Instance.HasStarted)
                 return;
             UIManager.Instance.PushPanel(UIPanelType.SETTINGS_PANEL);
-            if (settingsButton != null)
-                settingsButton.gameObject.SetActive(false);
+            RefreshNavigationVisibility();
         }
 
         public void CloseSettings()
@@ -109,8 +119,36 @@ namespace DieDiceDie.UI
             if (!IsSettingsOpen)
                 return;
             UIManager.Instance.ClosePanel(UIPanelType.SETTINGS_PANEL);
-            if (settingsButton != null)
-                settingsButton.gameObject.SetActive(GameManager.Instance != null && GameManager.Instance.HasStarted);
+            RefreshNavigationVisibility();
+        }
+
+        public void OpenReturnToMenu()
+        {
+            if (IsMenuOpen || GameManager.Instance == null || !GameManager.Instance.HasStarted)
+                return;
+            UIManager.Instance.PushPanel(UIPanelType.RETURN_TO_MENU_PANEL);
+            RefreshNavigationVisibility();
+        }
+
+        public void CloseReturnToMenu()
+        {
+            if (!IsReturnToMenuOpen)
+                return;
+            UIManager.Instance.ClosePanel(UIPanelType.RETURN_TO_MENU_PANEL);
+            RefreshNavigationVisibility();
+        }
+
+        void RefreshNavigationVisibility()
+        {
+            bool visible = GameManager.Instance != null && GameManager.Instance.HasStarted && !IsMenuOpen;
+            SetButtonVisible(settingsButton, visible);
+            SetButtonVisible(backToMenuButton, visible);
+        }
+
+        static void SetButtonVisible(Button button, bool visible)
+        {
+            if (button != null && button.gameObject.activeSelf != visible)
+                button.gameObject.SetActive(visible);
         }
 
         void OnApplicationPause(bool paused)
@@ -175,28 +213,28 @@ namespace DieDiceDie.UI
             panelRoot.localScale = Vector3.one * Mathf.Min(size.x / 1920f, size.y / 1080f);
         }
 
-        void CreateSettingsButton()
+        Button CreateNavigationButton(string prefabPath, UnityEngine.Events.UnityAction onClick)
         {
-            var prefab = Resources.Load<GameObject>(SettingsButtonPrefabPath);
+            var prefab = Resources.Load<GameObject>(prefabPath);
             if (prefab == null)
             {
-                Debug.LogError($"[CasinoShell] Missing Resources/{SettingsButtonPrefabPath}.", this);
-                return;
+                Debug.LogError($"[CasinoShell] Missing Resources/{prefabPath}.", this);
+                return null;
             }
             var layer = Instantiate(prefab, transform.Find("OverlayRoot"), false);
             layer.name = prefab.name;
-            settingsButton = layer.GetComponentInChildren<Button>(true);
-            settingsButton.onClick.AddListener(OpenSettings);
-            settingsButton.gameObject.SetActive(false);
-            RefreshButton();
+            var button = layer.GetComponentInChildren<Button>(true);
+            button.onClick.AddListener(onClick);
+            button.gameObject.SetActive(false);
+            return button;
         }
 
         void RefreshButton()
         {
-            if (settingsButton == null)
-                return;
-            CasinoTheme.ApplyButton(settingsButton);
-            CasinoTheme.ApplyFonts(settingsButton.transform);
+            if (settingsButton != null)
+                MenuUiTheme.Apply(settingsButton.transform);
+            if (backToMenuButton != null)
+                MenuUiTheme.Apply(backToMenuButton.transform);
         }
     }
 }
