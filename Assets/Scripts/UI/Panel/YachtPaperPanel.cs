@@ -169,38 +169,8 @@ namespace DieDiceDie
             if (panelCatalog == null)
                 panelCatalog = Resources.Load<YachtPointPanelCatalog>("YachtPointPanelCatalog");
 
+            // The "Player Heading" label and the forfeit button's localized label are in the prefab.
             ResolvePointRoots();
-            EnsureGameEndButtonReceivesClicks();
-            if (totalPointText != null)
-            {
-                TMP_Text heading = Instantiate(totalPointText, transform, false);
-                heading.name = "Player Heading";
-                heading.gameObject.AddComponent<LocalizedText>().SetKey("ui.scorecard.heading");
-                heading.alignment = TextAlignmentOptions.Center;
-                heading.raycastTarget = false;
-                heading.enableAutoSizing = true;
-                heading.fontSizeMin = 14f;
-                heading.fontSizeMax = 34f;
-                var rect = heading.rectTransform;
-                rect.anchorMin = new Vector2(0.06f, 0.86f);
-                rect.anchorMax = new Vector2(0.94f, 0.97f);
-                rect.offsetMin = rect.offsetMax = Vector2.zero;
-            }
-        }
-
-        void EnsureGameEndButtonReceivesClicks()
-        {
-            if (gameEndButton == null)
-                return;
-
-            foreach (TMP_Text label in gameEndButton.GetComponentsInChildren<TMP_Text>(true))
-            {
-                var localized = label.GetComponent<LocalizedText>();
-                if (localized == null)
-                    localized = label.gameObject.AddComponent<LocalizedText>();
-                localized.SetKey("ui.duel.forfeit");
-                label.raycastTarget = false;
-            }
         }
 
         void BindGameEndButton()

@@ -14,6 +14,7 @@ public class BasePanel : MonoBehaviour {
         get { return UIPanelStyleType.PANEL; }
         private set { }
     }
+    public virtual UIPanelLayer Layer => UIPanelLayer.Panel;
     
     public virtual void OnEnter(params object[] datas)
     {

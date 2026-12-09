@@ -7,7 +7,11 @@ using DieDiceDie.UI;
 
 namespace DieDiceDie.Dialogue
 {
-    public sealed class GameMasterDialogue : MonoBehaviour
+    /// <summary>
+    /// Null's dialogue card (Resources/UI/Panel/DialoguePanel), an overlay panel UIManager opens while a line, a
+    /// reaction or the tutorial is on screen. The static calls are the API; layouts per mode stay in code.
+    /// </summary>
+    public sealed class GameMasterDialogue : BasePanel
     {
         static GameMasterDialogue _view;
         static float _textScale = 1f;
@@ -30,13 +34,17 @@ namespace DieDiceDie.Dialogue
         int _lineIndex;
         float _reactionEnds;
         Action _onComplete;
-        RectTransform _card;
-        TMP_Text _speaker;
-        TMP_Text _line;
-        Button _advance;
-        TMP_Text _advanceLabel;
-        Button _languageToggle;
-        TMP_Text _languageLabel;
+        [SerializeField] RectTransform _card;
+        [SerializeField] TMP_Text _speaker;
+        [SerializeField] TMP_Text _line;
+        [SerializeField] Button _advance;
+        [SerializeField] TMP_Text _advanceLabel;
+        [SerializeField] Button _languageToggle;
+        [SerializeField] TMP_Text _languageLabel;
+
+        public override UIPanelType TypeOfPanel => UIPanelType.DIALOGUE_PANEL;
+        public override UIPanelStyleType TypeOfPanelStyle => UIPanelStyleType.WINDOW;
+        public override UIPanelLayer Layer => UIPanelLayer.Overlay;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
@@ -81,8 +89,7 @@ namespace DieDiceDie.Dialogue
             _view._card.GetComponent<Image>().raycastTarget = false;
             _view._advance.gameObject.SetActive(true);
             _view._languageToggle.gameObject.SetActive(true);
-            _view.transform.SetAsLastSibling();
-            _view._card.gameObject.SetActive(true);
+            _view.ShowCard();
             _view.ApplyTheme();
             _view.ShowLine();
         }
@@ -92,7 +99,7 @@ namespace DieDiceDie.Dialogue
             if (_view == null || !_view._tutorial)
                 return;
             _view._tutorial = false;
-            _view._card.gameObject.SetActive(false);
+            _view.HideCard();
         }
 
         public static void RefreshAppearance()
@@ -101,7 +108,7 @@ namespace DieDiceDie.Dialogue
                 return;
             if (!ReactionsEnabled && !_view._blocking && !_view._tutorial)
             {
-                _view._card.gameObject.SetActive(false);
+                _view.HideCard();
                 return;
             }
             _view.ApplyTheme();
@@ -133,16 +140,41 @@ namespace DieDiceDie.Dialogue
         {
             if (_view == null)
             {
-                var canvas = GameObject.Find("UI Canvas");
-                if (canvas == null)
+                if (GameObject.Find("UI Canvas") == null)
                     return false;
-                var host = new GameObject("Game Master Dialogue", typeof(RectTransform));
-                host.transform.SetParent(canvas.transform, false);
-                _view = host.AddComponent<GameMasterDialogue>();
-                _view.BuildView();
+                _view = UIManager.Instance.GetPanel(UIPanelType.DIALOGUE_PANEL) as GameMasterDialogue;
             }
 
-            return true;
+            return _view != null;
+        }
+
+        public override void OnEnter(params object[] datas) => gameObject.SetActive(true);
+
+        public override void OnExit() => gameObject.SetActive(false);
+
+        public override void OnClose() => HideCard();
+
+        // The panel is open exactly while the card shows; UIManager puts it above the other overlay panels.
+        void ShowCard()
+        {
+            if (UIManager.Instance.IsPanelOpen(TypeOfPanel))
+                transform.SetAsLastSibling();
+            else
+                UIManager.Instance.PushPanel(TypeOfPanel);
+            _card.gameObject.SetActive(true);
+        }
+
+        void HideCard()
+        {
+            _card.gameObject.SetActive(false);
+            if (UIManager.Instance.IsPanelOpen(TypeOfPanel))
+                UIManager.Instance.ClosePanel(TypeOfPanel);
+        }
+
+        void Awake()
+        {
+            _advance.onClick.AddListener(Advance);
+            _languageToggle.onClick.AddListener(CasinoShell.ToggleSavedLanguage);
         }
 
         void Update()
@@ -161,7 +193,7 @@ namespace DieDiceDie.Dialogue
                 return;
             }
             if (!_blocking && _card.gameObject.activeSelf && Time.unscaledTime >= _reactionEnds)
-                _card.gameObject.SetActive(false);
+                HideCard();
         }
 
         void OnEnable()
@@ -268,8 +300,7 @@ namespace DieDiceDie.Dialogue
             _card.GetComponent<Image>().raycastTarget = block;
             _advance.gameObject.SetActive(block);
             _languageToggle.gameObject.SetActive(block);
-            transform.SetAsLastSibling();
-            _card.gameObject.SetActive(true);
+            ShowCard();
             ApplyTheme();
             ShowLine();
         }
@@ -316,7 +347,7 @@ namespace DieDiceDie.Dialogue
             var complete = _onComplete;
             _onComplete = null;
             _blocking = false;
-            _card.gameObject.SetActive(false);
+            HideCard();
             complete?.Invoke();
         }
 
@@ -344,58 +375,6 @@ namespace DieDiceDie.Dialogue
             _advanceLabel.text = Localization.Get(game.TutorialComplete ? "ui.dialogue.start_duel" : "ui.dialogue.skip");
             _advanceLabel.fontSizeMin = 15f * scale;
             _advanceLabel.fontSizeMax = 22f * scale;
-        }
-
-        void BuildView()
-        {
-            Layout((RectTransform)transform, Vector2.zero, Vector2.one);
-            _card = MakeRect("Dialogue Card", transform, new Vector2(0.20f, 0.14f), new Vector2(0.80f, 0.33f));
-            CasinoTheme.ApplySurface(_card.gameObject.AddComponent<Image>());
-            _speaker = MakeLabel("Speaker", _card, new Vector2(0.05f, 0.68f), new Vector2(0.80f, 0.94f), 28f);
-            _speaker.color = CasinoTheme.Gold;
-            _line = MakeLabel("Line", _card, new Vector2(0.05f, 0.13f), new Vector2(0.80f, 0.67f), 26f);
-
-            var button = MakeRect("Advance", _card, new Vector2(0.82f, 0.12f), new Vector2(0.95f, 0.42f));
-            var advanceImage = button.gameObject.AddComponent<Image>();
-            _advance = button.gameObject.AddComponent<Button>();
-            _advance.targetGraphic = advanceImage;
-            CasinoTheme.ApplyButton(_advance);
-            _advance.onClick.AddListener(Advance);
-            _advanceLabel = MakeLabel("Label", button, Vector2.zero, Vector2.one, 22f);
-            _advanceLabel.alignment = TextAlignmentOptions.Center;
-
-            var toggle = MakeRect("Language", _card, new Vector2(0.82f, 0.63f), new Vector2(0.95f, 0.91f));
-            var toggleImage = toggle.gameObject.AddComponent<Image>();
-            _languageToggle = toggle.gameObject.AddComponent<Button>();
-            _languageToggle.targetGraphic = toggleImage;
-            CasinoTheme.ApplyButton(_languageToggle);
-            _languageToggle.onClick.AddListener(CasinoShell.ToggleSavedLanguage);
-            _languageLabel = MakeLabel("Label", toggle, Vector2.zero, Vector2.one, 20f);
-            _languageLabel.alignment = TextAlignmentOptions.Center;
-            ApplyTheme();
-        }
-
-        static TMP_Text MakeLabel(string objectName, Transform parent, Vector2 min, Vector2 max, float size)
-        {
-            var rect = MakeRect(objectName, parent, min, max);
-            var label = rect.gameObject.AddComponent<TextMeshProUGUI>();
-            label.font = CasinoTheme.FontFor(objectName);
-            label.fontSizeMin = 15f;
-            label.fontSizeMax = size;
-            label.enableAutoSizing = true;
-            label.richText = false;
-            label.raycastTarget = false;
-            label.alignment = TextAlignmentOptions.MidlineLeft;
-            label.color = CasinoTheme.Text;
-            return label;
-        }
-
-        static RectTransform MakeRect(string objectName, Transform parent, Vector2 min, Vector2 max)
-        {
-            var rect = (RectTransform)new GameObject(objectName, typeof(RectTransform)).transform;
-            rect.SetParent(parent, false);
-            Layout(rect, min, max);
-            return rect;
         }
 
         static void Layout(RectTransform rect, Vector2 min, Vector2 max)

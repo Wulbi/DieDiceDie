@@ -4,7 +4,8 @@ using UnityEngine.UI;
 
 namespace DieDiceDie.UI
 {
-    /// <summary>Shared dark ledger, brass trim and restrained controls for the three shop windows.</summary>
+    /// <summary>Shared dark ledger, brass trim and restrained controls for the three shop windows. Their fixed frame
+    /// (header, footer, status, credits, back) is in each panel prefab.</summary>
     public static class ShopPanelView
     {
         public static readonly Color Surface = new(0.075f, 0.055f, 0.059f);
@@ -20,69 +21,22 @@ namespace DieDiceDie.UI
         public static bool Owns(UIPanelType type) => type == UIPanelType.SHOP_PANEL || type == UIPanelType.DICE_SHOP_PANEL
             || type == UIPanelType.PENCIL_SHOP_PANEL || type == UIPanelType.STICKER_SHOP_PANEL;
 
-        public static void Configure(Transform panel)
-        {
-            var rect = (RectTransform)panel;
-            rect.anchorMin = new Vector2(0.10f, 0.08f);
-            rect.anchorMax = new Vector2(0.90f, 0.92f);
-            rect.offsetMin = rect.offsetMax = Vector2.zero;
-            rect.localScale = Vector3.one;
-            Accent("Shop Header Field", panel, new Vector2(0.015f, 0.875f), new Vector2(0.985f, 0.98f),
-                new Color(0.11f, 0.055f, 0.065f));
-            Accent("Shop Header Rule", panel, new Vector2(0.045f, 0.866f), new Vector2(0.955f, 0.868f), Brass);
-            Accent("Shop Footer Field", panel, new Vector2(0.015f, 0.02f), new Vector2(0.985f, 0.135f),
-                new Color(0.055f, 0.042f, 0.045f));
-            Accent("Shop Footer Rule", panel, new Vector2(0.045f, 0.135f), new Vector2(0.955f, 0.136f),
-                new Color(Brass.r, Brass.g, Brass.b, 0.45f));
-        }
+        public const string CardPrefabPath = "UI/Elements/ShopCard";
+        static GameObject cardPrefab;
 
-        public static TMP_Text Heading(Transform parent, string key)
-        {
-            var label = CasinoUI.Label("ShopHeading", parent, new Vector2(0.06f, 0.89f),
-                new Vector2(0.94f, 0.96f), string.Empty, 36f, Letter, TextAlignmentOptions.MidlineLeft);
-            label.characterSpacing = 3f;
-            Localize(label, key);
-            return label;
-        }
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => cardPrefab = null;
 
-        public static void Localize(TMP_Text label, string key)
-        {
-            var localized = label.GetComponent<LocalizedText>() ?? label.gameObject.AddComponent<LocalizedText>();
-            localized.SetKey(key);
-        }
-
-        public static UnityEngine.UI.Button Back(Transform parent, UnityEngine.Events.UnityAction action)
-        {
-            var button = CasinoUI.Button("BackToShop", parent, new Vector2(0.75f, 0.045f),
-                new Vector2(0.94f, 0.13f), string.Empty, action);
-            Localize(button.GetComponentInChildren<TMP_Text>(true), "ui.shop.back");
-            return button;
-        }
-
-        public static TMP_Text Credits(Transform parent, Vector2 min, Vector2 max)
-        {
-            var label = CasinoUI.Label("Shop Credits", parent, min, max, string.Empty, 27f,
-                Letter, TextAlignmentOptions.MidlineLeft);
-            var rect = CasinoUI.Rect("Credit Icon", label.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f));
-            rect.pivot = new Vector2(0f, 0.5f);
-            rect.sizeDelta = new Vector2(36f, 36f);
-            var image = rect.gameObject.AddComponent<UnityEngine.UI.Image>();
-            image.sprite = Resources.Load<Sprite>("UI/Art/Toon/credit");
-            image.preserveAspect = true;
-            image.raycastTarget = false;
-            label.margin = new Vector4(44f, 0f, 0f, 0f);
-            return label;
-        }
-
+        /// <summary>An offer or target card (Resources/UI/Elements/ShopCard) for content laid out from data.</summary>
         public static RectTransform Card(string name, Transform parent, Vector2 min, Vector2 max, bool selected = false)
         {
-            var rect = CasinoUI.Rect(name, parent, min, max);
-            var image = rect.gameObject.AddComponent<UnityEngine.UI.Image>();
-            image.color = selected ? SelectedSurface : CardSurface;
-            image.raycastTarget = false;
-            var outline = rect.gameObject.AddComponent<UnityEngine.UI.Outline>();
-            outline.effectColor = selected ? Letter : new Color(Brass.r, Brass.g, Brass.b, 0.55f);
-            outline.effectDistance = new Vector2(1f, -1f);
+            if (cardPrefab == null)
+                cardPrefab = Resources.Load<GameObject>(CardPrefabPath);
+            if (cardPrefab == null)
+                throw new System.InvalidOperationException($"Missing Resources/{CardPrefabPath}.");
+            var rect = CasinoUI.Spawn(cardPrefab, name, parent, min, max);
+            rect.GetComponent<UnityEngine.UI.Image>().color = selected ? SelectedSurface : CardSurface;
+            rect.GetComponent<UnityEngine.UI.Outline>().effectColor = selected ? Letter : new Color(Brass.r, Brass.g, Brass.b, 0.55f);
             return rect;
         }
 

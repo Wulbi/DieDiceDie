@@ -13,15 +13,12 @@ namespace DieDiceDie
     /// </summary>
     public class DiceShopPanel : BasePanel
     {
-        // Legacy prefab UI (old face editor and reroll upgrade). The face pencil now lives in the pencil shop.
-        [SerializeField] GameObject buttonPanel;
-        [SerializeField] GameObject dicePanel;
-
-        TMP_Text _status;
-        TMP_Text _myDice;
-        TMP_Text _credits;
+        // The fixed frame is in the prefab; the offer cards and their buttons are rebuilt from the offers.
+        [SerializeField] TMP_Text _status;
+        [SerializeField] TMP_Text _myDice;
+        [SerializeField] TMP_Text _credits;
+        [SerializeField] Button _back;
         RectTransform _content;
-        bool _built;
         bool _working;
         bool _lastUiPaused;
         int _selectedOffer = -1;
@@ -36,8 +33,6 @@ namespace DieDiceDie
         {
             base.OnEnter(datas);
             gameObject.SetActive(true);
-            HideLegacyUi();
-            Build();
             _selectedOffer = -1;
             _choosingReplace = false;
             Subscribe();
@@ -54,6 +49,8 @@ namespace DieDiceDie
         {
             ShopPanel.ReturnFromSubShop(TypeOfPanel);
         }
+
+        void Awake() => _back.onClick.AddListener(OnClose);
 
         void OnDisable()
         {
@@ -97,33 +94,9 @@ namespace DieDiceDie
             _visit = null;
         }
 
-        void HideLegacyUi()
-        {
-            if (buttonPanel != null)
-                buttonPanel.SetActive(false);
-            if (dicePanel != null)
-                dicePanel.SetActive(false);
-        }
-
-        void Build()
-        {
-            if (_built)
-                return;
-
-            _built = true;
-            ShopPanelView.Configure(transform);
-            ShopPanelView.Heading(transform, "ui.shop.panel.dice.title");
-            _status = CasinoUI.Label("GachaStatus", transform, new Vector2(0.06f, 0.145f), new Vector2(0.94f, 0.215f),
-                string.Empty, 29f, CasinoTheme.Ink, TextAlignmentOptions.Center);
-            _myDice = CasinoUI.Label("MyDice", transform, new Vector2(0.06f, 0.79f), new Vector2(0.94f, 0.85f),
-                string.Empty, 28f, CasinoTheme.Ink, TextAlignmentOptions.Center);
-            _credits = ShopPanelView.Credits(transform, new Vector2(0.06f, 0.045f), new Vector2(0.45f, 0.13f));
-            ShopPanelView.Back(transform, OnClose);
-        }
-
         void Refresh()
         {
-            if (!_built || _game == null || _working)
+            if (_game == null || _working)
                 return;
 
             _lastUiPaused = _game.IsUiPaused;

@@ -28,9 +28,8 @@ public class UIManager
         if (canvas == null)
             return;
 
-        // Reuse scene panels when Unity reloads scripts during Play mode.
-        var root = canvas.transform.Find("PanelRoot") ?? canvas.transform;
-        foreach (var panel in root.GetComponentsInChildren<BasePanel>(true))
+        // Reuse scene panels when Unity reloads scripts during Play mode (under PanelRoot and OverlayRoot).
+        foreach (var panel in canvas.GetComponentsInChildren<BasePanel>(true))
         {
             panelDict[panel.TypeOfPanel] = panel;
             if (panel.gameObject.activeInHierarchy)
@@ -61,6 +60,30 @@ public class UIManager
             return canvasTransform;
         }
     }
+
+    /// <summary>
+    /// Full-screen root above PanelRoot for overlay panels (settings, dialogue, run result). CasinoShell creates it;
+    /// without one the canvas itself is used.
+    /// </summary>
+    public Transform OverlayTransform
+    {
+        get
+        {
+            if (overlayTransform != null)
+                return overlayTransform;
+
+            var canvas = GameObject.Find("UI Canvas");
+            if (canvas == null)
+                return null;
+
+            Transform overlayRoot = canvas.transform.Find("OverlayRoot");
+            if (overlayRoot == null)
+                return canvas.transform;
+            overlayTransform = overlayRoot;
+            return overlayTransform;
+        }
+    }
+    private Transform overlayTransform;
 
     private Dictionary<UIPanelType, string>         panelPathDict;
     private Dictionary<UIPanelType, BasePanel>      panelDict;
@@ -103,7 +126,9 @@ public class UIManager
             panelStack = new Stack<BasePanel>();
 
         BasePanel panel = GetPanel(panelType);
-        
+        if (panel == null)
+            return;
+
         if (panelStack.Count > 0)
         {
             BasePanel topPanel = panelStack.Peek();
@@ -200,9 +225,18 @@ public class UIManager
 
         if (panel == null) 
         {
-            string path = panelPathDict.TryGet(panelType); 
-            GameObject insPanel = GameObject.Instantiate(Resources.Load(path)) as GameObject;
-            insPanel.transform.SetParent(CanvasTransform,false); 
+            string path = panelPathDict.TryGet(panelType);
+            var prefab = string.IsNullOrEmpty(path) ? null : Resources.Load<GameObject>(path);
+            var prefabPanel = prefab != null ? prefab.GetComponent<BasePanel>() : null;
+            if (prefabPanel == null)
+            {
+                Debug.LogError($"<b>[UIManager]</b> No panel prefab for {panelType} (path '{path}').");
+                return null;
+            }
+
+            Transform parent = prefabPanel.Layer == UIPanelLayer.Overlay ? OverlayTransform : CanvasTransform;
+            GameObject insPanel = GameObject.Instantiate(prefab, parent, false);
+            insPanel.name = prefab.name;
 
             BasePanel newPanel = insPanel.GetComponent<BasePanel>();
             insPanel.SetActive(false);

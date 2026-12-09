@@ -60,9 +60,8 @@ namespace DieDiceDie.Tests
         [Test]
         public void EachSlotHasASingleLineNameLabelAboveTheDescription()
         {
-            _host = new GameObject("Sticker shop panel test", typeof(RectTransform));
-            var panel = _host.AddComponent<StickerShopPanel>();
-            panel.OnEnter();
+            _host = Object.Instantiate(Resources.Load<GameObject>("UI/Panel/StickerShopPanel"));
+            _host.GetComponent<StickerShopPanel>().OnEnter();
 
             for (int i = 0; i < 3; i++)
             {
@@ -82,7 +81,7 @@ namespace DieDiceDie.Tests
             foreach (var label in _host.GetComponentsInChildren<TMP_Text>(true))
                 if (label.name == labelName)
                     return label;
-            Assert.Fail(labelName + " was not built.");
+            Assert.Fail(labelName + " is not in the prefab.");
             return null;
         }
     }

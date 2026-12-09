@@ -33,10 +33,11 @@ namespace DieDiceDie
         const float RegionBottom = 0.235f;
         const float RegionTop = 0.62f;
 
-        TMP_Text _status;
-        TMP_Text _credits;
+        // The fixed frame is in the prefab; tabs, cards and grids are rebuilt from the scorecard and dice.
+        [SerializeField] TMP_Text _status;
+        [SerializeField] TMP_Text _credits;
+        [SerializeField] Button _back;
         RectTransform _content;
-        bool _built;
         bool _working;
         bool _lastUiPaused;
         ShopAction _tab;
@@ -53,7 +54,6 @@ namespace DieDiceDie
         {
             base.OnEnter(datas);
             gameObject.SetActive(true);
-            Build();
             Subscribe();
             ClearSelection();
             _tab = FirstOpenTab();
@@ -70,6 +70,8 @@ namespace DieDiceDie
         {
             ShopPanel.ReturnFromSubShop(TypeOfPanel);
         }
+
+        void Awake() => _back.onClick.AddListener(OnClose);
 
         void OnDisable()
         {
@@ -113,20 +115,6 @@ namespace DieDiceDie
             _visit = null;
         }
 
-        void Build()
-        {
-            if (_built)
-                return;
-
-            _built = true;
-            ShopPanelView.Configure(transform);
-            ShopPanelView.Heading(transform, "ui.shop.panel.pencil.title");
-            _status = CasinoUI.Label("PencilStatus", transform, new Vector2(0.06f, 0.145f), new Vector2(0.94f, 0.215f),
-                string.Empty, 29f, CasinoTheme.Ink, TextAlignmentOptions.Center);
-            _credits = ShopPanelView.Credits(transform, new Vector2(0.06f, 0.045f), new Vector2(0.45f, 0.13f));
-            ShopPanelView.Back(transform, OnClose);
-        }
-
         void ClearSelection()
         {
             _selectedSlot = -1;
@@ -149,7 +137,7 @@ namespace DieDiceDie
 
         void Refresh()
         {
-            if (!_built || _game == null || _working)
+            if (_game == null || _working)
                 return;
 
             _lastUiPaused = _game.IsUiPaused;
