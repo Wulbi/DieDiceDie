@@ -49,4 +49,80 @@ public class ScorecardStateTests
         Assert.That(card.RecordedCount, Is.EqualTo(1));
         Assert.That(card.Total, Is.EqualTo(int.MaxValue));
     }
+
+    [Test]
+    public void DiceScoreIsKeptApartFromScore()
+    {
+        var card = new ScorecardState(2);
+        card.TryRecord(0, 14, 9);
+        card.TryRecord(1, 5);
+        Assert.That(card.GetScore(0), Is.EqualTo(14));
+        Assert.That(card.GetDiceScore(0), Is.EqualTo(9));
+        Assert.That(card.GetDiceScore(1), Is.EqualTo(5));
+        Assert.That(card.DiceSubtotal, Is.EqualTo(14));
+        Assert.That(card.Total, Is.EqualTo(19));
+    }
+
+    [Test]
+    public void BonusJoinsTotalWhenDiceSubtotalReachesThreshold()
+    {
+        var card = new ScorecardState(3);
+        card.SetBonus(20, 35);
+        card.TryRecord(0, 10, 10);
+        Assert.That(card.BonusEarned, Is.False);
+        Assert.That(card.Bonus, Is.Zero);
+        Assert.That(card.TotalIfRecorded(10, 10), Is.EqualTo(55));
+        Assert.That(card.TotalIfRecorded(9, 9), Is.EqualTo(19));
+        Assert.That(card.Total, Is.EqualTo(10), "TotalIfRecorded does not record");
+        card.TryRecord(1, 10, 10); // exactly at the threshold
+        Assert.That(card.BonusEarned, Is.True);
+        Assert.That(card.Bonus, Is.EqualTo(35));
+        Assert.That(card.Total, Is.EqualTo(55));
+    }
+
+    [Test]
+    public void StickerScoreAloneDoesNotEarnBonus()
+    {
+        var card = new ScorecardState(2);
+        card.SetBonus(20, 35);
+        card.TryRecord(0, 40, 10);
+        card.TryRecord(1, 40, 9);
+        Assert.That(card.BonusEarned, Is.False);
+        Assert.That(card.Total, Is.EqualTo(80));
+    }
+
+    [Test]
+    public void ResetClearsScoresButKeepsBonusSetup()
+    {
+        var card = new ScorecardState(1);
+        card.SetBonus(5, 35);
+        card.TryRecord(0, 6, 6);
+        card.Reset();
+        Assert.That(card.GetDiceScore(0), Is.Null);
+        Assert.That(card.Total, Is.Zero);
+        Assert.That(card.DiceSubtotal, Is.Zero);
+        Assert.That(card.BonusEarned, Is.False);
+        Assert.That(card.BonusThreshold, Is.EqualTo(5));
+        Assert.That(card.BonusValue, Is.EqualTo(35));
+    }
+
+    [Test]
+    public void WithoutSetBonusNothingChanges()
+    {
+        var card = new ScorecardState(1);
+        Assert.That(card.BonusThreshold, Is.Zero);
+        card.TryRecord(0, 100, 100);
+        Assert.That(card.BonusEarned, Is.False);
+        Assert.That(card.Total, Is.EqualTo(100));
+    }
+
+    [Test]
+    public void BonusOverflowDoesNotRecord()
+    {
+        var card = new ScorecardState(1);
+        card.SetBonus(1, 35);
+        Assert.Throws<OverflowException>(() => card.TryRecord(0, int.MaxValue - 10, 1));
+        Assert.That(card.GetScore(0), Is.Null);
+        Assert.That(card.DiceSubtotal, Is.Zero);
+    }
 }
