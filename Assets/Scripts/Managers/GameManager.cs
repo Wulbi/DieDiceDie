@@ -280,6 +280,7 @@ public class GameManager : MonoBehaviour
 
         turnsPerLoop = _activeYachtPointTypes.Count;
         _scorecard = turnsPerLoop > 0 ? new ScorecardState(turnsPerLoop) : null;
+        ApplySubtotalBonus(_scorecard, _activeYachtPointTypes);
     }
 
     public bool TryWriteNumberCategory(int slotIndex, int number)
@@ -712,6 +713,27 @@ public class GameManager : MonoBehaviour
 
     static bool TryReadScore(ScorecardState card, int slotIndex, out int score)
     {
+    /// <summary>Dice score of a recorded player slot: what the dice gave before stickers.</summary>
+    public bool TryGetSlotDiceScore(int slotIndex, out int diceScore)
+    {
+        diceScore = 0;
+        if (_scorecard == null || slotIndex < 0 || slotIndex >= _scorecard.SlotCount)
+            return false;
+
+        int? recorded = _scorecard.GetDiceScore(slotIndex);
+        diceScore = recorded.GetValueOrDefault();
+        return recorded.HasValue;
+    }
+
+    public BonusProgress PlayerBonus => BonusProgress.From(_scorecard);
+    public BonusProgress OpponentBonus => BonusProgress.From(_opponentScorecard);
+
+    // The card's slots decide its threshold. Bonus stickers will later pass a relax amount and a multiplier here.
+    static void ApplySubtotalBonus(ScorecardState card, IReadOnlyList<YachtPointEnum> categories)
+    {
+        card?.SetBonus(SubtotalBonusRules.Threshold(categories), SubtotalBonusRules.BonusValue());
+    }
+
         score = 0;
         if (card == null || slotIndex < 0 || slotIndex >= card.SlotCount)
             return false;
@@ -746,12 +768,13 @@ public class GameManager : MonoBehaviour
             return true;
         }
 
-        if (!_scorecard.TryRecord(slotIndex, result.DisplayScore))
+        int bonusBefore = _scorecard.Bonus;
+        if (!_scorecard.TryRecord(slotIndex, result.DisplayScore, result.BaseScore))
             return false;
 
         _playLog?.WriteTurn(new TurnLogEntry(CurrentLogContext(), RollActor.Player, slotIndex,
             YachtScoreRules.GetLogName(category), result.DisplayScore, result.BaseScore,
-            Math.Max(0, _rollIndexThisTurn - 1)));
+            Math.Max(0, _rollIndexThisTurn - 1), _scorecard.Bonus - bonusBefore));
         Phase = ProgressPhase.OpponentTurn;
         CategoryScoresChanged?.Invoke();
         StartCoroutine(PlayOpponentTurn());
@@ -821,10 +844,11 @@ public class GameManager : MonoBehaviour
         int slot = GameMasterTurnPlanner.ChooseSlot(OpponentCategories, _opponentScorecard, _topValues, out int score);
         if (slot < 0 || !_opponentScorecard.TryRecord(slot, score))
             return false;
+        int bonusBefore = _opponentScorecard.Bonus;
 
         _playLog?.WriteTurn(new TurnLogEntry(CurrentLogContext(), RollActor.Opponent, slot,
             YachtScoreRules.GetLogName(OpponentCategories[slot]),
-            score, score, rerollsUsed));
+            score, score, rerollsUsed, _opponentScorecard.Bonus - bonusBefore));
         OpponentLastPlayInfo = new OpponentPlayInfo(true, _topValues.ToArray(), OpponentCategories[slot], score, rerollsUsed);
         return true;
     }
@@ -1039,6 +1063,7 @@ public class GameManager : MonoBehaviour
         _opponentCategories.Clear();
         _opponentCategories.AddRange(_opponentBand.Categories);
         _opponentScorecard = new ScorecardState(_opponentCategories.Count);
+        ApplySubtotalBonus(_opponentScorecard, _opponentCategories);
         int min = _opponentBand.MinTargetScore;
         int max = _opponentBand.MaxTargetScore;
         _opponentTargetScore = min + (int)(_profileRandom.NextDouble() * ((long)max - min + 1));

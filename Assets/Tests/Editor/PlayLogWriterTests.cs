@@ -48,10 +48,25 @@ namespace DieDiceDie.Tests
         {
             using var writer = Create();
             Assert.AreEqual("run_seed,condition,duel,attempt,turn,actor,roll_index,die_index,faces,fixed,base_probs,final_probs,modules,value", Lines(_rolls)[0]);
-            Assert.AreEqual("run_seed,condition,duel,attempt,turn,actor,slot,category,score,base_score,rerolls_used", Lines(_turns)[0]);
+            Assert.AreEqual("run_seed,condition,duel,attempt,turn,actor,slot,category,score,base_score,rerolls_used,bonus", Lines(_turns)[0]);
             Assert.AreEqual("run_seed,condition,duel,attempt,band,target_score,player_total,opponent_total,outcome", Lines(_duels)[0]);
             Assert.AreEqual("run_seed,condition,reached_duel,cleared,total_game_point,end_reason", Lines(_runs)[0]);
             Assert.AreEqual(1, Lines(_rolls).Length);
+        }
+
+        [Test]
+        public void WriteTurn_EndsWithBonusEarnedByThatRecord()
+        {
+            using var writer = Create();
+            writer.WriteTurn(new TurnLogEntry(Ctx(), RollActor.Player, 2, "Threes", 14, 9, 1, 35));
+            writer.WriteTurn(new TurnLogEntry(Ctx(), RollActor.Opponent, 0, "Ones", 3, 3, 0));
+            string[] lines = Lines(_turns);
+            string[] earned = lines[1].Split(',');
+            Assert.AreEqual(12, earned.Length);
+            Assert.AreEqual("14", earned[8]);
+            Assert.AreEqual("9", earned[9]);
+            Assert.AreEqual("35", earned[11]);
+            Assert.AreEqual("0", lines[2].Split(',')[11]);
         }
 
         [Test]

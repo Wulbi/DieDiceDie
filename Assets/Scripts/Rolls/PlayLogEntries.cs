@@ -23,7 +23,7 @@ namespace DieDiceDie.Rolls
     public readonly struct TurnLogEntry
     {
         public TurnLogEntry(LogContext context, RollActor actor, int slot, string category,
-            int score, int baseScore, int rerollsUsed)
+            int score, int baseScore, int rerollsUsed, int bonus = 0)
         {
             Context = context;
             Actor = actor;
@@ -32,6 +32,7 @@ namespace DieDiceDie.Rolls
             Score = score;
             BaseScore = baseScore;
             RerollsUsed = rerollsUsed;
+            Bonus = bonus;
         }
 
         public LogContext Context { get; }
@@ -41,6 +42,9 @@ namespace DieDiceDie.Rolls
         public int Score { get; }
         public int BaseScore { get; }
         public int RerollsUsed { get; }
+
+        /// <summary>Subtotal bonus this record earned (0 if none).</summary>
+        public int Bonus { get; }
     }
 
     public readonly struct DuelLogEntry

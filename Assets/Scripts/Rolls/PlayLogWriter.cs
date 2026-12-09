@@ -11,7 +11,7 @@ namespace DieDiceDie.Rolls
     public sealed class PlayLogWriter : IDisposable
     {
         const string RollsHeader = "run_seed,condition,duel,attempt,turn,actor,roll_index,die_index,faces,fixed,base_probs,final_probs,modules,value";
-        const string TurnsHeader = "run_seed,condition,duel,attempt,turn,actor,slot,category,score,base_score,rerolls_used";
+        const string TurnsHeader = "run_seed,condition,duel,attempt,turn,actor,slot,category,score,base_score,rerolls_used,bonus";
         const string DuelsHeader = "run_seed,condition,duel,attempt,band,target_score,player_total,opponent_total,outcome";
         const string RunsHeader = "run_seed,condition,reached_duel,cleared,total_game_point,end_reason";
 
@@ -121,7 +121,7 @@ namespace DieDiceDie.Rolls
                 LogContext c = e.Context;
                 WriteLine(_turns, string.Join(",", Num(c.RunSeed), Text(c.Condition), Num(c.Duel),
                     Num(c.Attempt), Num(c.Turn), Actor(e.Actor), Num(e.Slot), Text(e.Category),
-                    Num(e.Score), Num(e.BaseScore), Num(e.RerollsUsed)));
+                    Num(e.Score), Num(e.BaseScore), Num(e.RerollsUsed), Num(e.Bonus)));
             }
             catch (Exception ex) { Fail(ex); }
         }
