@@ -531,13 +531,16 @@ namespace DieDiceDie.Decision
         }
 
         /// <summary>
-        /// Solvers by key, most recently used last, plus score tables by (face groups, category). Least
-        /// recently used solvers go once the cached states pass <see cref="CellBudget"/>; score tables
-        /// go with the last solver of their face groups.
+        /// Solvers by key, most recently used last, plus score tables by (face groups, category). On every
+        /// lookup the least recently used solvers go while all memos (solvers and score tables, counted
+        /// by <see cref="Memo.Cells"/>) pass <see cref="CellBudget"/>; the solver being used is never
+        /// dropped. Score tables go with the last solver of their face groups.
         /// </summary>
         sealed class SolverCache
         {
-            // 4M memo cells = 32 MB of doubles held by cached solvers and score tables.
+            // 4M cells ≈ 32 MB. After each trim the cache holds at most this, or only the solver in use
+            // (with its score tables) when that alone is larger. A call grows only its own solver, each
+            // paged memo by at most Memo.PagedLimit cells.
             const long CellBudget = 1L << 22;
             const int MaxSolvers = 64;
 
@@ -558,13 +561,15 @@ namespace DieDiceDie.Decision
                     _recent.Add(key);
                 }
 
+                // Cached solvers grow when reused, so check the budget on hits too (keeping this one).
+                Trim(1);
                 return solver;
             }
 
             /// <summary>Makes room, then builds and caches the solver for a key <see cref="Find"/> did not have.</summary>
             public DiceSolver Add(SolverKey key, Layout layout, Terminal terminal, int seed, int samples, int exactOutcomeLimit)
             {
-                Trim();
+                Trim(0);
                 var solver = new DiceSolver(SolverKey.Groups(layout), layout, terminal, seed, samples, exactOutcomeLimit);
                 _solvers[key] = solver;
                 _recent.Add(key);
@@ -589,9 +594,10 @@ namespace DieDiceDie.Decision
                 return table;
             }
 
-            void Trim()
+            // Drops least recently used solvers, never the `keep` most recent ones.
+            void Trim(int keep)
             {
-                while (_recent.Count > 0 && (_recent.Count >= MaxSolvers || Cells() > CellBudget))
+                while (_recent.Count > keep && (_recent.Count >= MaxSolvers || Cells() > CellBudget))
                 {
                     SolverKey oldest = _recent[0];
                     _recent.RemoveAt(0);
@@ -630,14 +636,12 @@ namespace DieDiceDie.Decision
 
         /// <summary>
         /// One search target over one face-group layout. A state key packs, per face group, the index of
-        /// the multiset of known values in that group: in bit fields when they fit in a long (fast to
-        /// decode), else mixed radix. Sampling is always seeded from the mixed-radix key. Levels count
-        /// rerolls still to spend.
+        /// the multiset of known values in that group: in bit fields when they span at most
+        /// <see cref="Memo.PagedLimit"/> keys (fast to decode), else mixed radix. Sampling is always
+        /// seeded from the mixed-radix key. Levels count rerolls still to spend.
         /// </summary>
         sealed class DiceSolver
         {
-            const int MaxPackedBits = 62;
-
             readonly Group[] _groups;
             // Key = Σ index_g × _strides[g]; bit fields (_strides[g] = 1 << _shifts[g]) when _packed.
             readonly long[] _strides;
@@ -694,7 +698,8 @@ namespace DieDiceDie.Decision
                     bits += width;
                 }
 
-                _packed = bits <= MaxPackedBits;
+                // Bit fields leave gaps in the key space, so pack only while that space still pages.
+                _packed = bits <= Memo.PagedBits;
                 if (_packed)
                 {
                     _strides = new long[groupCount];
@@ -995,10 +1000,13 @@ namespace DieDiceDie.Decision
         /// </summary>
         sealed class Memo
         {
+            public const int PagedBits = 24;
+            public const long PagedLimit = 1L << PagedBits;
             const int PageBits = 9;
             const int PageSize = 1 << PageBits;
             const long PageMask = PageSize - 1;
-            const long PagedLimit = 1L << 26;
+            // Rough 8-byte words per dictionary entry (key, value, hash and link, bucket).
+            const int SparseEntryCells = 4;
 
             readonly double[][] _pages;
             readonly Dictionary<long, double> _sparse;
@@ -1006,11 +1014,18 @@ namespace DieDiceDie.Decision
             public Memo(long size)
             {
                 if (size <= PagedLimit)
+                {
                     _pages = new double[(size + PageSize - 1) >> PageBits][];
+                    // The page directory costs one reference (8 bytes) per page.
+                    Cells = _pages.Length;
+                }
                 else
+                {
                     _sparse = new Dictionary<long, double>();
+                }
             }
 
+            /// <summary>Memory held, in 8-byte cells (pages, page directory, dictionary entries).</summary>
             public long Cells { get; private set; }
 
             public bool TryGet(long key, out double value)
@@ -1034,7 +1049,7 @@ namespace DieDiceDie.Decision
                 if (_pages == null)
                 {
                     _sparse[key] = value;
-                    Cells = _sparse.Count;
+                    Cells = (long)_sparse.Count * SparseEntryCells;
                     return;
                 }
 
