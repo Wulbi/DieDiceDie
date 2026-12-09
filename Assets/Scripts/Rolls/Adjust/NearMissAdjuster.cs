@@ -72,6 +72,65 @@ namespace DieDiceDie.Rolls.Adjust
             return LastOutcome == NearMissOutcome.Applied;
         }
 
+        /// <summary>
+        /// The near-miss roles of rolling die <paramref name="dieIndex"/> for the player's single candidate:
+        /// <paramref name="gains"/> per face index (<see cref="FaceUsefulness.Gains"/>), the most useful face values S
+        /// (ties included) and the "almost" values A (S ± 1 that the die has and that are not in S; the lowest and
+        /// highest faces are not neighbours). False when the roll is not the player's, the held dice do not point at
+        /// exactly one open category, or no face helps it. A may be empty. The simulator's metrics use the same sets.
+        /// </summary>
+        public static bool TryFaceRoles(RollRequest request, int dieIndex, IReadOnlyList<int> resolvedSoFar,
+            out double[] gains, out HashSet<int> useful, out HashSet<int> almost)
+        {
+            if (request == null)
+                throw new ArgumentNullException(nameof(request));
+
+            gains = null;
+            useful = null;
+            almost = null;
+            if (request.Actor != RollActor.Player || request.Intent?.Engine == null)
+                return false;
+
+            List<YachtPointEnum> candidates = IntentReader.Candidates(request.FixedValues, request.Intent.OpenCategories);
+            if (candidates.Count != 1)
+                return false;
+
+            double[] g = FaceUsefulness.Gains(request, dieIndex, resolvedSoFar, candidates[0]);
+            int[] faces = request.RollingFaceValues[dieIndex];
+
+            double best = 0;
+            foreach (double x in g)
+                best = Math.Max(best, x);
+            if (best <= 0)
+                return false; // no face helps the candidate, so nothing is "almost" it
+
+            // S and A by face value: faces sharing a value share their role.
+            var s = new HashSet<int>();
+            var present = new HashSet<int>();
+            for (int f = 0; f < faces.Length; f++)
+            {
+                present.Add(faces[f]);
+                if (g[f] >= best - TieTolerance * Math.Max(1.0, best))
+                    s.Add(faces[f]);
+            }
+
+            var a = new HashSet<int>();
+            foreach (int v in s)
+            {
+                // Plain ±1 on values: the lowest and highest faces are not neighbours (no wrap).
+                foreach (int n in new[] { v - 1, v + 1 })
+                {
+                    if (present.Contains(n) && !s.Contains(n))
+                        a.Add(n);
+                }
+            }
+
+            gains = g;
+            useful = s;
+            almost = a;
+            return true;
+        }
+
         NearMissOutcome Apply(RollRequest request, int dieIndex, IReadOnlyList<int> resolvedSoFar, double[] weights)
         {
             if (request == null)
@@ -79,46 +138,11 @@ namespace DieDiceDie.Rolls.Adjust
             if (weights == null)
                 throw new ArgumentNullException(nameof(weights));
 
-            if (request.Actor != RollActor.Player || request.Intent?.Engine == null)
-                return NearMissOutcome.NotApplicable;
+            if (!TryFaceRoles(request, dieIndex, resolvedSoFar, out double[] gains, out HashSet<int> useful,
+                    out HashSet<int> almost) || almost.Count == 0)
+                return NearMissOutcome.NotApplicable; // no single candidate, no face helps it, or nothing is "almost" it
 
-            List<YachtPointEnum> candidates = IntentReader.Candidates(request.FixedValues, request.Intent.OpenCategories);
-            if (candidates.Count != 1)
-                return NearMissOutcome.NotApplicable;
-
-            double[] gains = FaceUsefulness.Gains(request, dieIndex, resolvedSoFar, candidates[0]);
             int[] faces = request.RollingFaceValues[dieIndex];
-
-            double best = 0;
-            foreach (double g in gains)
-                best = Math.Max(best, g);
-            if (best <= 0)
-                return NearMissOutcome.NotApplicable; // no face helps the candidate, so nothing is "almost" it
-
-            // S and A by face value: faces sharing a value share their role.
-            var useful = new HashSet<int>();
-            var present = new HashSet<int>();
-            for (int f = 0; f < faces.Length; f++)
-            {
-                present.Add(faces[f]);
-                if (gains[f] >= best - TieTolerance * Math.Max(1.0, best))
-                    useful.Add(faces[f]);
-            }
-
-            var almost = new HashSet<int>();
-            foreach (int v in useful)
-            {
-                // Plain ±1 on values: the lowest and highest faces are not neighbours (no wrap).
-                foreach (int n in new[] { v - 1, v + 1 })
-                {
-                    if (present.Contains(n) && !useful.Contains(n))
-                        almost.Add(n);
-                }
-            }
-
-            if (almost.Count == 0)
-                return NearMissOutcome.NotApplicable;
-
             double k = K(DdaStrength.Of(request.State.PlayerTotal - request.State.OpponentTotal, _tuning), _tuning, _riseWhenAhead);
             var incoming = (double[])weights.Clone();
 
