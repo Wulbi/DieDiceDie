@@ -1,6 +1,6 @@
 # 논문 데이터 설명
 
-상점 곡선(`sticker_hit_curves.csv`, `shop_hit_curves.csv`), 게임 로그(`stickers.csv` 등), 런 시뮬레이션 집계(`sim_*.csv`)의 설명이다.
+상점 곡선(`sticker_hit_curves.csv`, `shop_hit_curves.csv`), 게임 로그(`offers.csv`·`rolls.csv` 등), 런 시뮬레이션 집계(`sim_*.csv`)의 설명이다.
 
 ## sticker_hit_curves.csv
 
@@ -28,16 +28,60 @@
 - 게임과 같은 `OfferMachine`·`ShopOfferDrawer`·`ShopVisitLedger` 코드로 계산한다. 시행 20000회, 시드 12345, 시행마다 (시드, 시행 번호)에서 파생한 난수열(조건과 무관).
 - 재생성: `ShopHitCurvesTests.RegenerateThesisCsv`(Explicit).
 
-## stickers.csv
+## 게임 로그 (PlayLogs)
 
-런마다 `Application.persistentDataPath/PlayLogs/<run>/`에 기록된다.
+런마다 `Application.persistentDataPath/PlayLogs/<run>/`에 기록된다(`PlayLogWriter`). 목록 안의 값은 `;`로 잇고, 확률은 소수 넷째 자리까지 적는다.
 
-열: `run_seed,condition,duel,visit_print_index,cost_type,cost,pity_before,strategy_scores,shown,base_probs,final_probs,top_prob_base,top_prob_final,strategy_prob_base,strategy_prob_final,modules,picked,picked_tier`
+### 상점 이용 규칙 (게임과 시뮬레이터가 같은 `ShopSession`을 쓴다)
+
+- 가챠 뽑기, 특수 연필 후보 뽑기, 프린터 인쇄, 숫자 연필 쓰기, 면 연필 쓰기는 **모두 한 번의 유료 이용**이다. 방문의 첫 인쇄도 유료다(예전 "첫 인쇄 무료"는 없어졌다).
+- 무료는 `ShopFreeReprint` 스티커가 주는 무료 이용뿐이다: 스티커 한 장마다 방문마다 기계별 무료 이용 1회. 무료 이용이 남아 있으면 그 이용은 `cost` 0, `free` 1로 적힌다. `ShopDiscount` 스티커는 가격을 장당 25%(최대 50%) 내린다.
+- 가격은 기계별 기본가(가챠 12, 숫자 연필 8, 특수 연필 10, 면 연필 8, 프린터 10)에서 방문 안의 유료 이용마다 ceil(기본가/2)씩 오르고(무료 이용은 올리지 않는다), 할인을 적용한 뒤 올림하며 최소 1이다. 다음 방문에서 기본가로 돌아온다.
+- 띠(가챠·특수 연필·프린터의 3개 후보)에서 하나를 고르는 것은 무료다. 고르지 않은 띠가 있는데 다시 이용하면 그 띠는 지나친 것(rejection)으로 닫힌다. 고른 뒤에도 다시 이용할 수 있다.
+
+### offers.csv (상점 이용 기록)
+
+이용 한 번이 한 행이다. 행은 그 이용이 **닫힐 때** 쓴다: 띠에서 골랐을 때, 같은 기계를 다시 이용했을 때, 상점을 나갈 때(`FinishShop`, `ShopFinished` 전), 런이 리셋될 때, 게임을 끌 때.
+
+열: `run_seed,condition,shop_condition,duel,machine,use_index,cost,free,pity_before,weights,shown,base_probs,final_probs,top_prob_base,top_prob_final,modules,had_top,picked,picked_top`
+
+| 열 | 뜻 |
+|---|---|
+| condition | 주사위 조건 이름(아래 "게임 로그의 condition 열") |
+| shop_condition | 상점 제시 모듈 조건(`OfferTuning.ConditionName`, 기본 `all`) |
+| duel | `CurrentDuel` = 승리로 이미 올라간 다음 대결 번호(`shops.csv`와 같음, 시뮬레이터 방문 번호 + 1) |
+| machine | `gacha`, `number_pencil`, `special_pencil`, `face_pencil`, `printer` |
+| use_index | 이 방문에서 이 기계의 몇 번째 이용인가(0 = 첫 이용) |
+| cost, free | 낸 크레딧, 무료 이용이었으면 1 |
+| pity_before | 띠를 뽑을 때의 그 기계 Pity(숫자·면 연필은 0) |
+| weights | 이용 시점의 전략 가중치 중 1이 아닌 것 `족보=W`(비었으면 모두 1) |
+| shown, base_probs, final_probs | 띠의 3개 후보(족보는 `GetLogName`, 스티커는 `StickerId.Key`, 주사위는 `DieKind` 이름)와 각 후보가 뽑힐 기본·최종 확률 |
+| top_prob_base, top_prob_final, modules, had_top | top 항목이 띠에 나올 기본·최종 확률, 켜진 제시 모듈, 띠에 top 항목이 있었는가 |
+| picked, picked_top | 띠에서 고른 것(지나쳤으면 빈칸), 고른 것이 top이었는가. 숫자·면 연필은 띠가 없어 shown·확률 열이 비고 `picked`에 쓴 내용(족보 이름, `die{i}.face{j}:{old}->{new}`)이 들어간다 |
 
 주의:
 - `pity_before`는 Pity 모듈이 없는 조건에서도 계속 증가한다. 그 조건에서는 효과가 없는 반사실적 카운터이므로, 분석할 때는 `modules`에 `pity`가 포함된 행만 걸러서 쓴다.
-- stickers.csv의 `condition`은 스티커 조건이고, rolls, turns, duels, runs의 `condition`은 주사위 조건이다. 파일을 합칠 때는 `condition`이 아니라 `run_seed`로 조인한다.
-- `visit_print_index` 0은 첫 인쇄이며 `cost_type=free`로 기록된다.
+- 새 런에서는 Pity 0, 전략 가중치 1(빈 `weights`), 크레딧 0으로 시작한다.
+
+### shops.csv (상점 행동 기록)
+
+열: `run_seed,condition,duel,attempt,turn,action,detail,before,after`. `action`:
+- `gacha_offer`(가챠 띠, `detail` = 주사위 3개), `gacha_take`(`detail` = `add` 또는 `replace:i`, `before`→`after` 주사위)
+- `pencil_offer`(특수 연필 후보 띠, `detail` = 족보 3개), `pencil_special`(`detail` = 칸 번호, 이전→새 족보)
+- `pencil_number`(칸 번호, 이전→새 족보), `pencil_face`(`die:i;face:j`, 이전→새 값)
+- 스티커 인쇄와 고르기는 shops.csv가 아니라 offers.csv(`machine=printer`)에 있다.
+
+### rolls.csv · turns.csv · duels.csv의 숨은 보정 열 (spec 5.5)
+
+- `rolls.csv` 끝 열 `dda_s,dda_direction,candidates,noop_modules`:
+  - `dda_s`, `dda_direction`: 그 턴의 DDA 읽기(플레이어 턴이 시작될 때 한 번 읽고, 그 턴의 플레이어 굴림과 이어지는 Null 턴에 같이 쓴다). 방향 -1 = 플레이어가 뒤짐, +1 = 앞섬, 0 = 없음.
+  - `candidates`: 플레이어 굴림의 후보 족보(고정한 주사위와 열린 칸에서 읽은 것, `;`로 이음). Null 굴림은 빈칸.
+  - `noop_modules`: 켜져 있었지만 이 주사위에서 아무것도 하지 않은 모듈(예: 안전하지 않아 거절한 `nearmiss`).
+- `turns.csv`·`duels.csv` 끝 열 `null_decisions,null_suboptimal,null_ev_loss`: Null 턴(대결) 동안 플래너가 내린 결정 수, 최선이 아닌 결정 수, 기대값 손실 합. 플레이어 행은 빈칸.
+
+### stickers.csv (예전 기록)
+
+예전 스티커 프린터 기록이다. 지금 게임은 **헤더만 쓰고 행은 쓰지 않는다**(프린터 이용은 offers.csv의 `machine=printer` 행). 예전 로그를 읽을 때를 위해 열을 남겨 둔다: `run_seed,condition,duel,visit_print_index,cost_type,cost,pity_before,strategy_scores,shown,base_probs,final_probs,top_prob_base,top_prob_final,strategy_prob_base,strategy_prob_final,modules,picked,picked_tier`. 이 파일의 `condition`은 스티커 조건이었다.
 
 ## 시뮬레이션 데이터 (sim_*.csv)
 
@@ -189,6 +233,6 @@ spec §11-1의 목표(none 조건·기대값 봇·전략 추종에서 대결 승
 
 ## 게임 로그의 condition 열
 
-- 게임 로그(`Application.persistentDataPath/PlayLogs/<run>/`)의 `rolls.csv`·`turns.csv`·`duels.csv`·`runs.csv`·`dialogue.csv`(그리고 `shops.csv`)는 모두 `condition` 열에 같은 **주사위 조건 이름**(`GameManager.RollCondition` = 굴림 결정기의 `Condition`)을 적는다. 값은 `RollConditions.Names`의 이름(none, nearmiss, dda-null-behavior, dda-null-prob, dda-null, dda-player, dda, all)으로, `sim_*.csv`의 `condition` 열과 같다. 그래서 게임 로그와 시뮬레이션 집계를 `condition`으로 맞대어 볼 수 있다.
-- 예외는 `stickers.csv`의 `condition`(스티커 조건, 위 참조). 파일끼리 런 단위로 합칠 때는 `run_seed`로 조인한다.
+- 게임 로그(`Application.persistentDataPath/PlayLogs/<run>/`)의 `rolls.csv`·`turns.csv`·`duels.csv`·`runs.csv`·`dialogue.csv`·`shops.csv`·`offers.csv`는 모두 `condition` 열에 같은 **주사위 조건 이름**(`GameManager.RollCondition` = 굴림 결정기의 `Condition`)을 적는다. 값은 `RollConditions.Names`의 이름(none, nearmiss, dda-null-behavior, dda-null-prob, dda-null, dda-player, dda, all)으로, `sim_*.csv`의 `condition` 열과 같다. 그래서 게임 로그와 시뮬레이션 집계를 `condition`으로 맞대어 볼 수 있다.
+- `offers.csv`는 상점 제시 조건을 따로 `shop_condition` 열에 적는다. 예전 `stickers.csv`의 `condition`은 스티커 조건이었다(위 참조). 파일끼리 런 단위로 합칠 때는 `run_seed`로 조인한다.
 - 족보 이름은 언어와 무관한 `YachtScoreRules.GetLogName`(예: `4 of a Kind`), 스티커는 `StickerId.Key`로 적는다. 화면 이름(`GetDisplayName`)은 언어에 따라 바뀌므로 기록에 쓰지 않는다.

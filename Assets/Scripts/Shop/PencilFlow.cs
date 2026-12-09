@@ -175,6 +175,27 @@ namespace DieDiceDie.Shop
             return result;
         }
 
+        /// <summary>
+        /// The pencil has something it could do now; whether its next paid use is affordable is checked separately
+        /// (<see cref="GameManager.IsShopActionSpent"/>).
+        /// </summary>
+        public static bool IsUsable(PencilKind kind, int maxFace, IReadOnlyList<YachtPointEnum> card,
+            IReadOnlyList<YachtPointEnum> specialOffers, int dieCount)
+        {
+            switch (kind)
+            {
+                case PencilKind.Number:
+                    return HasNumberChoice(maxFace, card);
+                case PencilKind.Special:
+                    // No strip yet: the pencil's use is the paid draw, possible whenever there is a slot to write into.
+                    if (specialOffers == null || specialOffers.Count == 0)
+                        return card != null && card.Count > 0;
+                    return HasSpecialChoice(specialOffers, card);
+                default:
+                    return dieCount > 0;
+            }
+        }
+
         /// <summary>True when some offer differs from some slot on the card.</summary>
         public static bool HasSpecialChoice(IReadOnlyList<YachtPointEnum> offers, IReadOnlyList<YachtPointEnum> card)
         {

@@ -329,18 +329,9 @@ namespace DieDiceDie.Shop
                 BuildTargets();
         }
 
-        bool HasChoice(PencilKind kind)
-        {
-            switch (kind)
-            {
-                case PencilKind.Number:
-                    return PencilFlow.HasNumberChoice(_game.MaxPlayerFace, _game.YachtPointTypes);
-                case PencilKind.Special:
-                    return PencilFlow.HasSpecialChoice(_game.PencilOffers, _game.YachtPointTypes);
-                default:
-                    return _game.TemplateDieCount > 0;
-            }
-        }
+        bool HasChoice(PencilKind kind) =>
+            PencilFlow.IsUsable(kind, _game.MaxPlayerFace, _game.YachtPointTypes, _game.PencilOffers,
+                _game.TemplateDieCount);
 
         bool CanWrite(PencilKind kind) => !_used[(int)kind] && _usable[(int)kind];
 

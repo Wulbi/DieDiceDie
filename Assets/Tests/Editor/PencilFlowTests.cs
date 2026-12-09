@@ -216,6 +216,31 @@ public class PencilFlowTests
         Assert.IsFalse(PencilFlow.HasSpecialChoice(new[] { YachtPointEnum.YACHT }, new[] { YachtPointEnum.YACHT }));
     }
 
+    // Task 16 review: the special strip is drawn (paid) inside the panel, so with no strip yet the special pencil must
+    // still count as usable; otherwise the machine reads as spent once the other pencils are unaffordable and the
+    // shop never opens it, even when the draw itself is affordable.
+    [Test]
+    public void SpecialPencilWithoutAStripIsUsableForAPaidDraw()
+    {
+        Assert.IsTrue(PencilFlow.IsUsable(PencilKind.Special, 6, OnesToSixes, new YachtPointEnum[0], 5));
+        Assert.IsTrue(PencilFlow.IsUsable(PencilKind.Special, 6, OnesToSixes, null, 5));
+        // A waiting strip is usable only if some offer differs from some slot.
+        Assert.IsTrue(PencilFlow.IsUsable(PencilKind.Special, 6, OnesToSixes, new[] { YachtPointEnum.YACHT }, 5));
+        Assert.IsFalse(PencilFlow.IsUsable(PencilKind.Special, 6, new[] { YachtPointEnum.YACHT },
+            new[] { YachtPointEnum.YACHT }, 5));
+        // Nothing to write into.
+        Assert.IsFalse(PencilFlow.IsUsable(PencilKind.Special, 6, new YachtPointEnum[0], new YachtPointEnum[0], 5));
+    }
+
+    [Test]
+    public void NumberAndFacePencilUsabilityIsUnchanged()
+    {
+        Assert.IsTrue(PencilFlow.IsUsable(PencilKind.Number, 6, OnesToSixes, null, 5));
+        Assert.IsFalse(PencilFlow.IsUsable(PencilKind.Number, 6, new YachtPointEnum[0], null, 5));
+        Assert.IsTrue(PencilFlow.IsUsable(PencilKind.Face, 6, OnesToSixes, null, 1));
+        Assert.IsFalse(PencilFlow.IsUsable(PencilKind.Face, 6, OnesToSixes, null, 0));
+    }
+
     [Test]
     public void FaceChoicesAreOneToTheFaceCountExceptTheCurrentValue()
     {
