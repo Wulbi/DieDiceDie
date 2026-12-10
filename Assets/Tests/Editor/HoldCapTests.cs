@@ -219,8 +219,8 @@ namespace DieDiceDie.Tests
         {
             var dda = new DdaTuning();
             PlayerLoadout player = PlayerLoadout.Start();
-            player.DiceFaces.Add(D6);
-            player.DiceFaces.Add(D6);
+            Assert.IsTrue(player.Dice.TryAdd(DieKind.D6));
+            Assert.IsTrue(player.Dice.TryAdd(DieKind.D6));
             return new DuelSetup
             {
                 Player = player,

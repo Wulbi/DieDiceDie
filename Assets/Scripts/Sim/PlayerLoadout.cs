@@ -8,7 +8,10 @@ namespace DieDiceDie.Sim
     /// <summary>What the simulated player brings to a duel: dice faces, score slots, applied stickers.</summary>
     public sealed class PlayerLoadout
     {
-        public List<int[]> DiceFaces = new List<int[]>();
+        /// <summary>The dice: the same model the game keeps (<see cref="PlayerDiceLoadout"/>).</summary>
+        public PlayerDiceLoadout Dice = new PlayerDiceLoadout();
+        /// <summary>Face values per die, in order (the model's own arrays: read only).</summary>
+        public IReadOnlyList<int[]> DiceFaces => Dice.FaceArrays;
         /// <summary>One category per score slot (slot index = list index).</summary>
         public List<YachtPointEnum> Categories = new List<YachtPointEnum>();
         public List<StickerId> Stickers = new List<StickerId>();
@@ -37,18 +40,15 @@ namespace DieDiceDie.Sim
                 Categories = new List<YachtPointEnum>(Categories),
                 Stickers = new List<StickerId>(Stickers),
                 BaseRerolls = BaseRerolls,
+                Dice = Dice.Clone(),
             };
-            foreach (int[] faces in DiceFaces)
-                copy.DiceFaces.Add((int[])faces.Clone());
             return copy;
         }
 
         /// <summary>Run start: five D6, the six number slots, no stickers.</summary>
         public static PlayerLoadout Start()
         {
-            var loadout = new PlayerLoadout();
-            for (int i = 0; i < 5; i++)
-                loadout.DiceFaces.Add(FacesOf(DieKind.D6));
+            var loadout = new PlayerLoadout { Dice = PlayerDiceLoadout.Starting() };
             loadout.Categories.AddRange(new[]
             {
                 YachtPointEnum.ONES, YachtPointEnum.TWOS, YachtPointEnum.THREES,
@@ -58,12 +58,6 @@ namespace DieDiceDie.Sim
         }
 
         /// <summary>Face values 1..n of a fresh die of this kind.</summary>
-        public static int[] FacesOf(DieKind kind)
-        {
-            var faces = new int[(int)kind];
-            for (int f = 0; f < faces.Length; f++)
-                faces[f] = f + 1;
-            return faces;
-        }
+        public static int[] FacesOf(DieKind kind) => PlayerDiceLoadout.FreshFaces(kind);
     }
 }

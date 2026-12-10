@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using DieDiceDie.Dice;
 using DieDiceDie.Score;
 using DieDiceDie.Shop;
@@ -61,15 +60,10 @@ namespace DieDiceDie.Sim
         {
             if (l == null) throw new ArgumentNullException(nameof(l));
             if (!_session.Gacha.TryPeek(index, out DieKind kind)) return false;
-            bool ok = replaceIndex < 0
-                ? PlayerDiceRules.CanAdd(l.DiceFaces.Count)
-                : PlayerDiceRules.CanReplace(l.DiceFaces.Count, replaceIndex);
+            bool ok = replaceIndex < 0 ? l.Dice.CanAdd(kind) : l.Dice.CanReplace(replaceIndex, kind);
             if (!ok || !_session.Take(_session.Gacha, index)) return false;
 
-            int[] faces = PlayerLoadout.FacesOf(kind);
-            if (replaceIndex < 0) l.DiceFaces.Add(faces);
-            else l.DiceFaces[replaceIndex] = faces;
-            return true;
+            return replaceIndex < 0 ? l.Dice.TryAdd(kind) : l.Dice.TryReplace(replaceIndex, kind);
         }
 
         public OfferStrip<YachtPointEnum> UseSpecialPencil(ref int credits) => _session.Use(_session.Special, ref credits);
@@ -127,23 +121,19 @@ namespace DieDiceDie.Sim
         public bool UseFacePencil(ref int credits, PlayerLoadout l, int die, int face, int value)
         {
             if (l == null) throw new ArgumentNullException(nameof(l));
-            if (die < 0 || die >= l.DiceFaces.Count) return false;
-            int[] faces = l.DiceFaces[die];
-            if (face < 0 || face >= faces.Length || !PencilRules.IsValidFaceValue(value, faces.Length)
-                || faces[face] == value) return false;
+            if (!l.Dice.CanSetFace(die, face, value)) return false;
 
-            int old = faces[face];
+            int old = l.Dice.GetFace(die, face);
             if (!_session.UsePencil(ShopMachineKind.FacePencil, ref credits, ItemAffinity.OfFaceEdit(old, value), false,
                     string.Format(CultureInfo.InvariantCulture, "die{0}.face{1}:{2}->{3}", die, face, old, value)))
                 return false;
 
-            faces[face] = value;
-            return true;
+            return l.Dice.TrySetFace(die, face, value);
         }
 
         /// <summary>Every scoring category (NONE excluded), in enum order.</summary>
         public static IReadOnlyList<YachtPointEnum> AllCategories => ShopSession.AllCategories;
 
-        static int MaxFace(PlayerLoadout l) => PlayerDiceRules.MaxFace(l.DiceFaces.Select(f => f.Length));
+        static int MaxFace(PlayerLoadout l) => l.Dice.MaxFace;
     }
 }

@@ -162,15 +162,15 @@ namespace DieDiceDie
             }
 
             _status.text = Localization.Get("ui.shop.gacha.pick_replace", kind);
+            IReadOnlyPlayerDice dice = _game.PlayerDice;
             for (int i = 0; i < count; i++)
             {
                 int target = i;
-                Die die = _game.GetTemplateDie(i);
                 float width = 0.88f / ShopTuning.MaxPlayerDice;
                 float left = 0.06f + i * width;
                 Button button = CasinoUI.Button("ReplaceTarget" + i, _content, new Vector2(left, 0.225f),
                     new Vector2(left + width - 0.008f, 0.305f),
-                    ShopPanelView.Text("die_slot", i + 1, DieLabel(die)), () => Take(target));
+                    ShopPanelView.Text("die_slot", i + 1, DieLabel(dice.KindOf(i))), () => Take(target));
                 button.interactable = _game.CanReplacePlayerDie(i, kind);
             }
         }
@@ -254,13 +254,14 @@ namespace DieDiceDie
             _content = CasinoUI.Rect("GachaContent", transform, Vector2.zero, Vector2.one);
         }
 
-        internal static string DieLabel(Die die) => die != null ? "D" + die.FaceCount : "-";
+        internal static string DieLabel(DieKind kind) => "D" + (int)kind;
 
         internal static string DiceList(GameManager game)
         {
-            var labels = new List<string>(game.TemplateDieCount);
-            for (int i = 0; i < game.TemplateDieCount; i++)
-                labels.Add(DieLabel(game.GetTemplateDie(i)));
+            IReadOnlyPlayerDice dice = game.PlayerDice;
+            var labels = new List<string>(dice.Count);
+            for (int i = 0; i < dice.Count; i++)
+                labels.Add(DieLabel(dice.KindOf(i)));
             return string.Join(" ", labels);
         }
     }

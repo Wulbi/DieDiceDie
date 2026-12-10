@@ -253,41 +253,56 @@ namespace DieDiceDie
             ShopPanelView.Card("Die Target Card", _content, new Vector2(0.03f, 0.225f), new Vector2(0.23f, 0.69f));
             ShopPanelView.Card("Face Target Card", _content, new Vector2(0.25f, 0.225f), new Vector2(0.59f, 0.69f));
             ShopPanelView.Card("Face Value Card", _content, new Vector2(0.61f, 0.225f), new Vector2(0.97f, 0.69f));
-            int dieCount = _game.TemplateDieCount;
+            // Built from the dice data: one entry per die, faces as the data holds them.
+            IReadOnlyPlayerDice dice = _game.PlayerDice;
+            IReadOnlyList<string> dieLabels = FaceTabDieLabels(dice, _selectedDie);
             Header("DieHeader", 0.04f, 0.22f, ShopPanelView.Text("step.die"));
-            Grid("Die", 0.04f, 0.22f, dieCount, 1, ShopTuning.MaxPlayerDice,
-                i => i == _selectedDie ? $"[{i + 1}: {DiceShopPanel.DieLabel(_game.GetTemplateDie(i))}]"
-                    : $"{i + 1}: {DiceShopPanel.DieLabel(_game.GetTemplateDie(i))}",
+            Grid("Die", 0.04f, 0.22f, dieLabels.Count, 1, ShopTuning.MaxPlayerDice,
+                i => dieLabels[i],
                 i => true,
                 i => SelectDie(i));
 
-            Die die = _game.GetTemplateDie(_selectedDie);
-            if (die == null)
+            if (_selectedDie < 0 || _selectedDie >= dice.Count)
             {
                 _status.text = ShopPanelView.Text("pencil.pick_die");
                 return;
             }
 
+            int die = _selectedDie;
+            int faceCount = dice.FaceCount(die);
             Header("FaceHeader", 0.26f, 0.58f, ShopPanelView.Text("step.face"));
-            Grid("Face", 0.26f, 0.58f, die.FaceCount, 4, 5,
-                i => i == _selectedFace ? "[" + ShopPanelView.Text("pencil.face_cell", i + 1, die.GetFaceValue(i)) + "]"
-                    : ShopPanelView.Text("pencil.face_cell", i + 1, die.GetFaceValue(i)),
+            Grid("Face", 0.26f, 0.58f, faceCount, 4, 5,
+                i => i == _selectedFace ? "[" + ShopPanelView.Text("pencil.face_cell", i + 1, dice.GetFace(die, i)) + "]"
+                    : ShopPanelView.Text("pencil.face_cell", i + 1, dice.GetFace(die, i)),
                 i => true,
                 i => SelectFace(i));
 
-            if (_selectedFace < 0 || _selectedFace >= die.FaceCount)
+            if (_selectedFace < 0 || _selectedFace >= faceCount)
             {
-                _status.text = ShopPanelView.Text("pencil.pick_face", _selectedDie + 1, die.FaceCount);
+                _status.text = ShopPanelView.Text("pencil.pick_face", _selectedDie + 1, faceCount);
                 return;
             }
 
-            int current = die.GetFaceValue(_selectedFace);
-            _status.text = ShopPanelView.Text("pencil.write_face", _selectedDie + 1, _selectedFace + 1, die.FaceCount);
+            int current = dice.GetFace(die, _selectedFace);
+            _status.text = ShopPanelView.Text("pencil.write_face", _selectedDie + 1, _selectedFace + 1, faceCount);
             Header("ValueHeader", 0.62f, 0.96f, ShopPanelView.Text("step.value"));
-            Grid("Value", 0.62f, 0.96f, die.FaceCount, 4, 5,
+            Grid("Value", 0.62f, 0.96f, faceCount, 4, 5,
                 i => (i + 1).ToString(),
                 i => i + 1 != current,
                 i => WriteFace(i + 1));
+        }
+
+        /// <summary>The face tab's die list: one "n: Dk" entry per die, the selected one in brackets.</summary>
+        internal static IReadOnlyList<string> FaceTabDieLabels(IReadOnlyPlayerDice dice, int selected)
+        {
+            var labels = new List<string>(dice.Count);
+            for (int i = 0; i < dice.Count; i++)
+            {
+                string label = $"{i + 1}: {DiceShopPanel.DieLabel(dice.KindOf(i))}";
+                labels.Add(i == selected ? $"[{label}]" : label);
+            }
+
+            return labels;
         }
 
         void BuildSlotColumn(Vector2 xRange)
