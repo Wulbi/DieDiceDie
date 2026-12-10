@@ -16,27 +16,20 @@ namespace DieDiceDie.Stickers
             Category = category;
         }
 
-        public bool IsCommon => Effect != StickerEffect.CategoryFlat && Effect != StickerEffect.CategoryMult;
+        /// <summary>What this sticker's effect does (<see cref="StickerRules"/>).</summary>
+        public StickerEffectRule Rule => StickerRules.For(Effect);
 
-        public string Key
-        {
-            get
-            {
-                switch (Effect)
-                {
-                    case StickerEffect.CategoryFlat: return Category + ".flat";
-                    case StickerEffect.CategoryMult: return Category + ".mult";
-                    case StickerEffect.ShopFreeReprint: return "common.free_reprint";
-                    case StickerEffect.CreditGain: return "common.credit_gain";
-                    case StickerEffect.DiceReroll: return "common.dice_reroll";
-                    default: return "common.all_flat";
-                }
-            }
-        }
+        public bool IsCommon => !Rule.PerCategory;
+
+        public string Key => Rule.Key(Category);
 
         public static StickerId Flat(YachtPointEnum c) => new StickerId(StickerEffect.CategoryFlat, c);
         public static StickerId Mult(YachtPointEnum c) => new StickerId(StickerEffect.CategoryMult, c);
         public static StickerId Common(StickerEffect e) => new StickerId(e, YachtPointEnum.NONE);
+
+        /// <summary>The sticker of <paramref name="e"/>; the category only counts for per-category effects.</summary>
+        public static StickerId Of(StickerEffect e, YachtPointEnum c) =>
+            new StickerId(e, StickerRules.For(e).PerCategory ? c : YachtPointEnum.NONE);
 
         public bool Equals(StickerId other) => Effect == other.Effect && Category == other.Category;
         public override bool Equals(object obj) => obj is StickerId o && Equals(o);

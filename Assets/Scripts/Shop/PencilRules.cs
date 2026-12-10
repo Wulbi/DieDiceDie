@@ -24,6 +24,41 @@ namespace DieDiceDie.Shop
             return category != YachtPointEnum.NONE && card[slot] != category;
         }
 
+        /// <summary>True when some slot on the card can take some number.</summary>
+        public static bool HasNumberChoice(int maxFace, IReadOnlyList<YachtPointEnum> card)
+        {
+            if (card == null)
+                return false;
+            int top = System.Math.Min(maxFace, YachtScoreRules.MaxNumberFace);
+            for (int slot = 0; slot < card.Count; slot++)
+            {
+                for (int n = 1; n <= top; n++)
+                {
+                    if (CanWriteNumber(card, slot, n, maxFace))
+                        return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>True when some special-pencil offer differs from some slot on the card.</summary>
+        public static bool HasSpecialChoice(IReadOnlyList<YachtPointEnum> offers, IReadOnlyList<YachtPointEnum> card)
+        {
+            if (offers == null || card == null)
+                return false;
+            foreach (YachtPointEnum slot in card)
+            {
+                foreach (YachtPointEnum offer in offers)
+                {
+                    if (offer != slot)
+                        return true;
+                }
+            }
+
+            return false;
+        }
+
         public static bool IsValidFaceValue(int value, int faceCount) => value >= 1 && value <= faceCount;
 
         /// <summary>The special-pencil pool: every weighted category except number slots (those belong to the number pencil).</summary>

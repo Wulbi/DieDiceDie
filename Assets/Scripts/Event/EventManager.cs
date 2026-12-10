@@ -2,6 +2,10 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
+/// <summary>
+/// Bus for game progress moments (<see cref="GameProgressEventType"/>): listeners need not know who raises them.
+/// State changes of one object (credits, the dice list) stay on that object's own C# events.
+/// </summary>
 [DefaultExecutionOrder(-100)]
 public class EventManager : MonoBehaviour
 {
@@ -10,7 +14,7 @@ public class EventManager : MonoBehaviour
     public static EventManager Instance => instance;
     public static bool HasInstance => instance != null;
 
-    Dictionary<GameProgressEventType, Delegate> eventTable = new();
+    readonly Dictionary<GameProgressEventType, Action> eventTable = new();
 
     void Awake()
     {
@@ -32,49 +36,28 @@ public class EventManager : MonoBehaviour
         instance = null;
     }
 
-    public void AddListener<T>(GameProgressEventType eventType, Action<T> listener)
-    {
-        if (eventTable.TryGetValue(eventType, out Delegate del))
-            eventTable[eventType] = Delegate.Combine(del, listener);
-        else
-            eventTable[eventType] = listener;
-    }
-
-    public void RemoveListener<T>(GameProgressEventType eventType, Action<T> listener)
-    {
-        if (!eventTable.TryGetValue(eventType, out Delegate del))
-            return;
-
-        del = Delegate.Remove(del, listener);
-        if (del == null)
-            eventTable.Remove(eventType);
-        else
-            eventTable[eventType] = del;
-    }
-
-    public void TriggerEvent<T>(GameProgressEventType eventType, T param)
-    {
-        if (!eventTable.TryGetValue(eventType, out Delegate del))
-            return;
-
-        if (del is Action<T> callback)
-            callback.Fire(param);
-        else
-            Debug.LogWarning($"이벤트 {eventType} 타입이 일치하지 않음. 현재 등록된 타입: {del.GetType()}");
-    }
-
     public void AddListener(GameProgressEventType eventType, Action listener)
     {
-        AddListener<object>(eventType, _ => listener());
+        eventTable.TryGetValue(eventType, out Action current);
+        eventTable[eventType] = current + listener;
     }
 
+    /// <summary>Removes a listener added with <see cref="AddListener"/> (the same method on the same object).</summary>
     public void RemoveListener(GameProgressEventType eventType, Action listener)
     {
-        RemoveListener<object>(eventType, _ => listener());
+        if (!eventTable.TryGetValue(eventType, out Action current))
+            return;
+
+        current -= listener;
+        if (current == null)
+            eventTable.Remove(eventType);
+        else
+            eventTable[eventType] = current;
     }
 
     public void TriggerEvent(GameProgressEventType eventType)
     {
-        TriggerEvent<object>(eventType, null);
+        if (eventTable.TryGetValue(eventType, out Action current))
+            current.Fire();
     }
 }

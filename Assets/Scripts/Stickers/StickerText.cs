@@ -1,42 +1,14 @@
-using System.Globalization;
-
 namespace DieDiceDie.Stickers
 {
     public static class StickerText
     {
         /// <summary>Localization key of the description shared by every sticker with this effect.</summary>
-        public static string DescriptionKey(StickerEffect effect)
-        {
-            switch (effect)
-            {
-                case StickerEffect.CategoryFlat: return "sticker.category_flat";
-                case StickerEffect.CategoryMult: return "sticker.category_mult";
-                case StickerEffect.ShopFreeReprint: return "sticker.shop_free_reprint";
-                case StickerEffect.CreditGain: return "sticker.credit_gain";
-                case StickerEffect.DiceReroll: return "sticker.dice_reroll";
-                default: return "sticker.all_flat";
-            }
-        }
+        public static string DescriptionKey(StickerEffect effect) => StickerRules.For(effect).DescriptionKey;
 
         public static string Describe(StickerId id, StickerTuning t)
         {
-            var inv = CultureInfo.InvariantCulture;
-            string key = DescriptionKey(id.Effect);
-            switch (id.Effect)
-            {
-                case StickerEffect.CategoryFlat:
-                    return Localization.Get(key, YachtScoreRules.GetDisplayName(id.Category),
-                        t.categoryFlatBonus.ToString(inv));
-                case StickerEffect.CategoryMult:
-                    return Localization.Get(key, YachtScoreRules.GetDisplayName(id.Category),
-                        t.MultiplierFor(id.Category).ToString("0.##", inv));
-                case StickerEffect.CreditGain:
-                    return Localization.Get(key, t.creditGainPercent.ToString(inv));
-                case StickerEffect.AllFlat:
-                    return Localization.Get(key, t.allFlatBonus.ToString(inv));
-                default:
-                    return Localization.Get(key);
-            }
+            StickerEffectRule rule = id.Rule;
+            return Localization.Get(rule.DescriptionKey, rule.DescriptionArgs(id, t));
         }
 
         /// <summary>

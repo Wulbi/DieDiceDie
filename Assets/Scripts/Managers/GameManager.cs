@@ -332,8 +332,10 @@ public class GameManager : MonoBehaviour
         return true;
     }
 
+    StickerTotals AppliedStickers => stickerBoard != null ? stickerBoard.Totals : StickerTotals.None;
+
     int ComputeMaxRerolls() =>
-        startingRerolls + (stickerBoard != null ? stickerBoard.Count(StickerEffect.DiceReroll) : 0);
+        startingRerolls + AppliedStickers.ExtraRerolls;
 
     StrategyProfile CurrentStickerProfile() =>
         StrategyProfile.Evaluate(_activeYachtPointTypes,
@@ -883,9 +885,7 @@ public class GameManager : MonoBehaviour
         if (outcome == DuelOutcome.Win)
         {
             _totalGamePoint += TotalPoint;
-            int creditPercent = stickerTuning.creditGainPercent
-                * (stickerBoard != null ? stickerBoard.Count(StickerEffect.CreditGain) : 0);
-            Growth.AwardCredits(StickerEffects.ScaleCredits(TotalPoint, creditPercent));
+            Growth.AwardCredits(StickerEffects.ScaleCredits(TotalPoint, AppliedStickers.CreditGainPercent));
             TotalGamePointChanged?.Invoke();
             _run.RecordWin();
         }
@@ -943,7 +943,7 @@ public class GameManager : MonoBehaviour
         _pencilOffers.Clear();
         _pencilOffers.AddRange(CategoryOfferDrawer.Draw(PencilRules.SpecialWeights(pencilOfferWeights), _activeYachtPointTypes,
             CategoryOfferDrawer.DefaultOfferCount, _shopRandom));
-        _stickerPrinter.BeginVisit(stickerBoard != null ? stickerBoard.Count(StickerEffect.ShopFreeReprint) : 0);
+        _stickerPrinter.BeginVisit(AppliedStickers.ExtraFreeReprints);
         UIManager.Instance?.PushPanel(UIPanelType.SHOP_PANEL);
         DuelChanged?.Invoke();
     }

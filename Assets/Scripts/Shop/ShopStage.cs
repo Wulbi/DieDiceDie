@@ -5,8 +5,8 @@ namespace DieDiceDie.Shop
     /// <summary>
     /// The three shop machines on the play table. They are shown only while <see cref="GameManager.Phase"/> is
     /// <see cref="GameManager.ProgressPhase.Shop"/>; on entering the shop the camera blends from its duel pose to
-    /// <c>overviewPose</c>, and on leaving it blends back to the exact pose it had before. Machine controllers live
-    /// under this object and find their parts by child name.
+    /// <c>overviewPose</c>, and on leaving it blends back to the exact pose it had before. The machines live
+    /// under this object; their choices are made in the 2D shop panels.
     /// </summary>
     public class ShopStage : MonoBehaviour
     {

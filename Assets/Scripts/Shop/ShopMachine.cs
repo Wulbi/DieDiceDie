@@ -7,7 +7,7 @@ namespace DieDiceDie.Shop
 {
     /// <summary>
     /// A shop machine on the shop table. <see cref="ShopInteraction"/> hovers and focuses it and forwards the mouse
-    /// to it while it is focused; subclasses run the machine itself.
+    /// to it while it is focused; subclasses name the panel and say when the machine is spent.
     /// The hover highlight and the spent look are drawn with per-material <see cref="MaterialPropertyBlock"/>s on the
     /// machine's renderers (shared materials are never changed): this class owns those blocks, and clearing them
     /// returns every renderer to its plain materials.
@@ -69,20 +69,8 @@ namespace DieDiceDie.Shop
             }
         }
 
-        /// <summary>The camera has started moving in on this machine.</summary>
-        public virtual void OnFocus() { }
-
-        /// <summary>The player went back to the overview (or left the shop) while this machine was focused.</summary>
-        public virtual void OnBack() { }
-
-        /// <summary>Left button pressed while focused; <paramref name="hit"/> is the nearest hit (collider null if none).</summary>
-        public virtual void OnPointerDown(RaycastHit hit) { }
-
-        /// <summary>Every frame between <see cref="OnPointerDown"/> and <see cref="OnPointerUp"/>, in screen pixels.</summary>
-        public virtual void OnDrag(Vector2 mouse) { }
-
-        /// <summary>The press ended: button released, input blocked (settings, dialogue), back, or the shop closed.</summary>
-        public virtual void OnPointerUp() { }
+        /// <summary>The selection panel that opens when this machine is focused.</summary>
+        public abstract UIPanelType PanelType { get; }
 
         /// <summary>Draws the hover highlight and the spent look for this frame. Called by <see cref="ShopInteraction"/>.</summary>
         internal void RefreshLook(bool hovered, float time, Camera viewCamera)
@@ -101,7 +89,7 @@ namespace DieDiceDie.Shop
                 _block = new MaterialPropertyBlock();
             if (!_lookApplied)
             {
-                // Gathered when the look starts, so parts a controller added since are included. Machine parts
+                // Gathered when the look starts, so parts added since are included. Machine parts
                 // only: not the spent label's text meshes.
                 GetComponentsInChildren(true, _renderers);
                 _renderers.RemoveAll(IsLabelPart);
