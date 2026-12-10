@@ -42,7 +42,8 @@ namespace DieDiceDie.Sim
         public void BeginVisit(PlayerLoadout l)
         {
             if (l == null) throw new ArgumentNullException(nameof(l));
-            _session.BeginVisit(Count(l, StickerEffect.ShopFreeReprint), Count(l, StickerEffect.ShopDiscount));
+            StickerTotals stickers = StickerTotals.Of(l.Stickers, null);
+            _session.BeginVisit(stickers.ExtraFreeReprints, stickers.ShopDiscounts);
         }
 
         /// <summary>Closes the visit: strips and rejections go, pity stays.</summary>
@@ -144,7 +145,5 @@ namespace DieDiceDie.Sim
         public static IReadOnlyList<YachtPointEnum> AllCategories => ShopSession.AllCategories;
 
         static int MaxFace(PlayerLoadout l) => PlayerDiceRules.MaxFace(l.DiceFaces.Select(f => f.Length));
-
-        static int Count(PlayerLoadout l, StickerEffect effect) => l.Stickers.Count(s => s.Effect == effect);
     }
 }
