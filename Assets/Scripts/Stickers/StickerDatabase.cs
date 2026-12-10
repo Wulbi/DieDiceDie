@@ -68,12 +68,7 @@ namespace DieDiceDie.Stickers
         /// <summary>The id a non-template definition stands for.</summary>
         public static StickerId IdOf(StickerDefinition definition)
         {
-            return definition.Effect switch
-            {
-                StickerEffect.CategoryFlat => StickerId.Flat(definition.Category),
-                StickerEffect.CategoryMult => StickerId.Mult(definition.Category),
-                _ => StickerId.Common(definition.Effect)
-            };
+            return StickerId.Of(definition.Effect, definition.Category);
         }
 
         void OnValidate() => _exact = null;

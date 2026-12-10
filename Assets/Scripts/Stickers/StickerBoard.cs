@@ -14,6 +14,8 @@ namespace DieDiceDie.Stickers
 
         public IReadOnlyList<StickerId> Applied => _applied;
         public IReadOnlyList<ICategoryScoreModifier> Modifiers => _modifiers;
+        /// <summary>What the applied stickers add up to outside the score pipeline (rerolls, credits, reprints).</summary>
+        public StickerTotals Totals { get; private set; } = StickerTotals.None;
         public event Action ModifiersChanged;
 
         public void Configure(StickerTuning tuning)
@@ -45,8 +47,10 @@ namespace DieDiceDie.Stickers
 
         void Rebuild()
         {
+            StickerTotals totals = StickerTotals.Of(_applied, _tuning);
+            Totals = totals;
             _modifiers.Clear();
-            _modifiers.AddRange(StickerModifiers.Build(_applied, _tuning));
+            totals.CopyModifiersTo(_modifiers);
             ModifiersChanged?.Invoke();
         }
     }

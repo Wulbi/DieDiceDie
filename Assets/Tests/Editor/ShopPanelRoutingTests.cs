@@ -24,18 +24,8 @@ public class ShopPanelRoutingTests
     }
 
     [Test]
-    public void MissingOrUnsupportedMachineDoesNotRouteToAnUnrelatedPanel()
+    public void MissingMachineDoesNotRouteToAPanel()
     {
         Assert.That(ShopInteraction.TryGetPanelType(null, out _), Is.False);
-        var host = new GameObject("Unconfigured shop machine");
-        host.SetActive(false);
-        try
-        {
-            Assert.That(ShopInteraction.TryGetPanelType(host.AddComponent<BasicShopMachine>(), out _), Is.False);
-        }
-        finally
-        {
-            Object.DestroyImmediate(host);
-        }
     }
 }

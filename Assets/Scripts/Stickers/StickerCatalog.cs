@@ -13,16 +13,18 @@ namespace DieDiceDie.Stickers
         {
             var list = new List<StickerId>(29);
             for (var c = YachtPointEnum.ONES; c <= YachtPointEnum.YACHT; c++)
-            {
-                list.Add(StickerId.Flat(c));
-                list.Add(StickerId.Mult(c));
-            }
-            list.Add(StickerId.Common(StickerEffect.ShopFreeReprint));
-            list.Add(StickerId.Common(StickerEffect.CreditGain));
-            list.Add(StickerId.Common(StickerEffect.DiceReroll));
-            list.Add(StickerId.Common(StickerEffect.AllFlat));
-            list.Add(StickerId.Common(StickerEffect.ShopDiscount));
+                AddCategoryStickers(list, c);
+            foreach (StickerEffectRule rule in StickerRules.All)
+                if (!rule.PerCategory)
+                    list.Add(StickerId.Common(rule.Effect));
             return list.ToArray();
+        }
+
+        static void AddCategoryStickers(List<StickerId> list, YachtPointEnum c)
+        {
+            foreach (StickerEffectRule rule in StickerRules.All)
+                if (rule.PerCategory)
+                    list.Add(StickerId.Of(rule.Effect, c));
         }
 
         /// <summary>
@@ -38,8 +40,7 @@ namespace DieDiceDie.Stickers
                 var c = YachtScoreRules.NumberCategory(face);
                 if (face > maxFace && !OnCard(scorecard, c)) continue;
                 if (pool == null) pool = new List<StickerId>(AllStickers);
-                pool.Add(StickerId.Flat(c));
-                pool.Add(StickerId.Mult(c));
+                AddCategoryStickers(pool, c);
             }
             return pool != null ? pool : AllStickers;
         }

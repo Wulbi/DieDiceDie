@@ -431,8 +431,10 @@ public class GameManager : MonoBehaviour
             Debug.LogError($"GameManager: shop cost {cost} could not be spent from {Growth.Credits} credits.", this);
     }
 
+    StickerTotals AppliedStickers => stickerBoard != null ? stickerBoard.Totals : StickerTotals.None;
+
     int ComputeMaxRerolls() =>
-        startingRerolls + (stickerBoard != null ? stickerBoard.Count(StickerEffect.DiceReroll) : 0);
+        startingRerolls + AppliedStickers.ExtraRerolls;
 
     IReadOnlyList<StickerId> CurrentStickerPool() => StickerCatalog.PoolFor(MaxPlayerFace, _activeYachtPointTypes);
 
@@ -1053,9 +1055,7 @@ public class GameManager : MonoBehaviour
         if (outcome == DuelOutcome.Win)
         {
             _totalGamePoint += TotalPoint;
-            int creditPercent = stickerTuning.creditGainPercent
-                * (stickerBoard != null ? stickerBoard.Count(StickerEffect.CreditGain) : 0);
-            Growth.AwardCredits(StickerEffects.ScaleCredits(TotalPoint, creditPercent));
+            Growth.AwardCredits(StickerEffects.ScaleCredits(TotalPoint, AppliedStickers.CreditGainPercent));
             TotalGamePointChanged?.Invoke();
             _run.RecordWin();
         }
@@ -1109,8 +1109,7 @@ public class GameManager : MonoBehaviour
 
         Phase = ProgressPhase.Shop;
         // Prices start at the bottom of each ladder; every ShopFreeReprint sticker is one free use per machine.
-        _shop?.BeginVisit(stickerBoard != null ? stickerBoard.Count(StickerEffect.ShopFreeReprint) : 0,
-            stickerBoard != null ? stickerBoard.Count(StickerEffect.ShopDiscount) : 0);
+        _shop?.BeginVisit(AppliedStickers.ExtraFreeReprints, AppliedStickers.ShopDiscounts);
         GachaOffersChanged?.Invoke();
         StickerPrinterChanged?.Invoke();
         ShopChanged?.Invoke();

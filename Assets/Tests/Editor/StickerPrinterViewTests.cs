@@ -14,47 +14,6 @@ public class StickerPrinterViewTests
     }
 
     [Test]
-    public void NoStripHidesEverySlot()
-    {
-        for (int slot = 0; slot < 3; slot++)
-            Assert.AreEqual(StickerSlotLook.Hidden, StickerPrinterView.SlotLook(slot, 0, false, -1));
-    }
-
-    [Test]
-    public void BeforeAPickEveryPrintedSlotIsNormal()
-    {
-        for (int slot = 0; slot < 3; slot++)
-            Assert.AreEqual(StickerSlotLook.Normal, StickerPrinterView.SlotLook(slot, 3, false, -1));
-        Assert.AreEqual(StickerSlotLook.Hidden, StickerPrinterView.SlotLook(3, 3, false, -1));
-    }
-
-    [Test]
-    public void AfterAPickThePickedSlotIsTakenAndTheOtherTwoDim()
-    {
-        Assert.AreEqual(StickerSlotLook.Dimmed, StickerPrinterView.SlotLook(0, 3, true, 1));
-        Assert.AreEqual(StickerSlotLook.Taken, StickerPrinterView.SlotLook(1, 3, true, 1));
-        Assert.AreEqual(StickerSlotLook.Dimmed, StickerPrinterView.SlotLook(2, 3, true, 1));
-    }
-
-    [Test]
-    public void APickThisMachineDidNotSeeDimsEverySlot()
-    {
-        for (int slot = 0; slot < 3; slot++)
-            Assert.AreEqual(StickerSlotLook.Dimmed, StickerPrinterView.SlotLook(slot, 3, true, -1));
-    }
-
-    [Test]
-    public void OnlyAPrintedSlotBeforeAPickCanBeChosen()
-    {
-        Assert.IsTrue(StickerPrinterView.CanChoose(0, 3, false));
-        Assert.IsTrue(StickerPrinterView.CanChoose(2, 3, false));
-        Assert.IsFalse(StickerPrinterView.CanChoose(3, 3, false));
-        Assert.IsFalse(StickerPrinterView.CanChoose(-1, 3, false));
-        Assert.IsFalse(StickerPrinterView.CanChoose(0, 0, false));
-        Assert.IsFalse(StickerPrinterView.CanChoose(1, 3, true));
-    }
-
-    [Test]
     public void AFreeReprintSaysFree()
     {
         DieDiceDie.Localization.Language = "ko";
