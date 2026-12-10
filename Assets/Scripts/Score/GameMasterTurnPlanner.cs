@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using DieDiceDie.Dice;
 using DieDiceDie.Rolls;
 using GameLogic.Enum;
 
@@ -39,6 +40,7 @@ namespace DieDiceDie.Score
                     break;
 
                 bool[] keep = ChooseKeep(categories[slot], values);
+                HoldRules.Cap(keep, values);
                 var rolling = new List<int>(count);
                 for (int i = 0; i < count; i++)
                 {

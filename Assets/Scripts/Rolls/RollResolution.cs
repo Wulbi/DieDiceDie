@@ -8,6 +8,8 @@ namespace DieDiceDie.Rolls
         public double[] BaseProbabilities;
         public double[] FinalProbabilities;
         public string[] Modules;
+        /// <summary>Modules that computed a change for this die and declined it (<see cref="IRollAdjusterNoOp"/>).</summary>
+        public string[] NoOpModules;
         public int FaceIndex;
         public int Value;
     }

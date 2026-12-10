@@ -11,21 +11,24 @@ namespace DieDiceDie.Stickers
 
         static StickerId[] Build()
         {
-            var list = new List<StickerId>(28);
+            var list = new List<StickerId>(29);
             for (var c = YachtPointEnum.ONES; c <= YachtPointEnum.YACHT; c++)
-            {
-                list.Add(StickerId.Flat(c));
-                list.Add(StickerId.Mult(c));
-            }
-            list.Add(StickerId.Common(StickerEffect.ShopFreeReprint));
-            list.Add(StickerId.Common(StickerEffect.CreditGain));
-            list.Add(StickerId.Common(StickerEffect.DiceReroll));
-            list.Add(StickerId.Common(StickerEffect.AllFlat));
+                AddCategoryStickers(list, c);
+            foreach (StickerEffectRule rule in StickerRules.All)
+                if (!rule.PerCategory)
+                    list.Add(StickerId.Common(rule.Effect));
             return list.ToArray();
         }
 
+        static void AddCategoryStickers(List<StickerId> list, YachtPointEnum c)
+        {
+            foreach (StickerEffectRule rule in StickerRules.All)
+                if (rule.PerCategory)
+                    list.Add(StickerId.Of(rule.Effect, c));
+        }
+
         /// <summary>
-        /// Offer pool: the base 28 plus flat/mult stickers for 7..20 number categories that are reachable
+        /// Offer pool: the base 29 plus flat/mult stickers for 7..20 number categories that are reachable
         /// (a player die has at least that many faces) or already on the scorecard.
         /// With all-D6 dice and no 7+ category on the card this is exactly <see cref="All"/>.
         /// </summary>
@@ -37,8 +40,7 @@ namespace DieDiceDie.Stickers
                 var c = YachtScoreRules.NumberCategory(face);
                 if (face > maxFace && !OnCard(scorecard, c)) continue;
                 if (pool == null) pool = new List<StickerId>(AllStickers);
-                pool.Add(StickerId.Flat(c));
-                pool.Add(StickerId.Mult(c));
+                AddCategoryStickers(pool, c);
             }
             return pool != null ? pool : AllStickers;
         }

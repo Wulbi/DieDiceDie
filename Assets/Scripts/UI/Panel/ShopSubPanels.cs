@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using DieDiceDie.Dice;
 using DieDiceDie.Shop;
+using DieDiceDie.Shop.Offers;
 using DieDiceDie.UI;
 using TMPro;
 using UnityEngine;
@@ -9,7 +10,8 @@ using UnityEngine.UI;
 namespace DieDiceDie
 {
     /// <summary>
-    /// Dice gacha window: reveal three offers, then add one or choose a die to replace.
+    /// Dice gacha window: pay to reveal three offers, then add one or choose a die to replace. Every roll is a paid use
+    /// whose price climbs within the visit; rolling again while offers wait passes them over (spec 5.4.2).
     /// </summary>
     public class DiceShopPanel : BasePanel
     {
@@ -24,7 +26,6 @@ namespace DieDiceDie
         int _selectedOffer = -1;
         bool _choosingReplace;
         GameManager _game;
-        ShopVisitState _visit;
 
         public override UIPanelType TypeOfPanel => UIPanelType.DICE_SHOP_PANEL;
         public override UIPanelStyleType TypeOfPanelStyle => UIPanelStyleType.WINDOW;
@@ -70,11 +71,10 @@ namespace DieDiceDie
             if (_game == null)
                 return;
 
-            _visit = _game.ShopVisit;
             _game.GachaOffersChanged += Refresh;
             _game.PlayerDiceChanged += Refresh;
             _game.Growth.Changed += Refresh;
-            _visit.Changed += Refresh;
+            _game.ShopChanged += Refresh;
             Localization.Changed += Refresh;
         }
 
@@ -86,12 +86,10 @@ namespace DieDiceDie
                 _game.GachaOffersChanged -= Refresh;
                 _game.PlayerDiceChanged -= Refresh;
                 _game.Growth.Changed -= Refresh;
+                _game.ShopChanged -= Refresh;
             }
 
-            if (_visit != null)
-                _visit.Changed -= Refresh;
             _game = null;
-            _visit = null;
         }
 
         void Refresh()
@@ -106,22 +104,31 @@ namespace DieDiceDie
             _credits.text = Localization.Get("ui.shop.credits", _game.Growth.Credits);
 
             IReadOnlyList<DieKind> offers = _game.GachaOffers;
+            bool canPay = _game.CanPayShop(ShopMachineKind.Gacha);
+            string price = ShopPanelView.Price(_game.ShopPrice(ShopMachineKind.Gacha));
             if (!_game.CanUseShopAction(ShopAction.Gacha))
             {
-                _status.text = _visit != null && _visit.IsUsed(ShopAction.Gacha)
-                    ? ShopPanelView.Text("dice.used")
+                _status.text = _game.Phase == GameManager.ProgressPhase.Shop && !_game.IsUiPaused
+                    && _game.IsShopActionSpent(ShopAction.Gacha)
+                    ? ShopPanelView.Text("cant_afford", price)
                     : ShopPanelView.Text("unavailable");
+                BuildOfferCards(offers, false);
             }
             else if (offers.Count == 0)
             {
-                _status.text = ShopPanelView.Text("dice.roll_hint");
+                _status.text = ShopPanelView.Text(_game.ShopUses(ShopMachineKind.Gacha) > 0 ? "dice.used" : "dice.roll_hint");
                 BuildOfferCards(offers, false);
-                CasinoUI.Button("RollGacha", _content, new Vector2(0.34f, 0.29f), new Vector2(0.66f, 0.40f),
-                    ShopPanelView.Text("dice.roll"), Roll);
+                Button roll = CasinoUI.Button("RollGacha", _content, new Vector2(0.34f, 0.29f), new Vector2(0.66f, 0.40f),
+                    ShopPanelView.Text("dice.roll", price), Roll);
+                roll.interactable = canPay;
             }
             else
             {
                 BuildOffers(offers, count);
+                // Another paid roll passes the waiting offers over.
+                Button again = CasinoUI.Button("RerollGacha", _content, new Vector2(0.47f, 0.045f),
+                    new Vector2(0.73f, 0.13f), ShopPanelView.Text("reroll", price), Roll);
+                again.interactable = canPay;
             }
 
             CasinoTheme.Apply(transform);
@@ -155,15 +162,15 @@ namespace DieDiceDie
             }
 
             _status.text = Localization.Get("ui.shop.gacha.pick_replace", kind);
+            IReadOnlyPlayerDice dice = _game.PlayerDice;
             for (int i = 0; i < count; i++)
             {
                 int target = i;
-                Die die = _game.GetTemplateDie(i);
                 float width = 0.88f / ShopTuning.MaxPlayerDice;
                 float left = 0.06f + i * width;
                 Button button = CasinoUI.Button("ReplaceTarget" + i, _content, new Vector2(left, 0.225f),
                     new Vector2(left + width - 0.008f, 0.305f),
-                    ShopPanelView.Text("die_slot", i + 1, DieLabel(die)), () => Take(target));
+                    ShopPanelView.Text("die_slot", i + 1, DieLabel(dice.KindOf(i))), () => Take(target));
                 button.interactable = _game.CanReplacePlayerDie(i, kind);
             }
         }
@@ -174,6 +181,9 @@ namespace DieDiceDie
             _working = true;
             try { _game.TryRollGacha(); }
             finally { _working = false; }
+            // A new strip starts with nothing chosen: never carry an offer (or replace mode) over from the old one.
+            _selectedOffer = -1;
+            _choosingReplace = false;
             Refresh();
         }
 
@@ -244,13 +254,14 @@ namespace DieDiceDie
             _content = CasinoUI.Rect("GachaContent", transform, Vector2.zero, Vector2.one);
         }
 
-        internal static string DieLabel(Die die) => die != null ? "D" + die.FaceCount : "-";
+        internal static string DieLabel(DieKind kind) => "D" + (int)kind;
 
         internal static string DiceList(GameManager game)
         {
-            var labels = new List<string>(game.TemplateDieCount);
-            for (int i = 0; i < game.TemplateDieCount; i++)
-                labels.Add(DieLabel(game.GetTemplateDie(i)));
+            IReadOnlyPlayerDice dice = game.PlayerDice;
+            var labels = new List<string>(dice.Count);
+            for (int i = 0; i < dice.Count; i++)
+                labels.Add(DieLabel(dice.KindOf(i)));
             return string.Join(" ", labels);
         }
     }

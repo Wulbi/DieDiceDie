@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using DieDiceDie.Growth;
 using DieDiceDie.Shop;
+using DieDiceDie.Shop.Offers;
 using DieDiceDie.Stickers;
 using DieDiceDie.UI;
 using TMPro;
@@ -10,7 +11,9 @@ using UnityEngine.UI;
 namespace DieDiceDie
 {
     /// <summary>
-    /// Sticker printer window: three illustrated offers, reprint cost and credits; no odds or pity display.
+    /// Sticker printer window: three illustrated offers, the next print's price and credits; no odds or pity display.
+    /// Every print is a paid use (the first of a visit too) whose price climbs within the visit; printing again after a
+    /// pick is allowed (spec 5.4.2).
     /// </summary>
     public class StickerShopPanel : BasePanel
     {
@@ -46,12 +49,6 @@ namespace DieDiceDie
             base.OnEnter(datas);
             gameObject.SetActive(true);
             Subscribe();
-            if (_game != null)
-            {
-                _working = true;
-                try { _game.TryOpenStickerPrinter(); }
-                finally { _working = false; }
-            }
             Refresh();
         }
 
@@ -86,6 +83,7 @@ namespace DieDiceDie
 
             _growth = _game.Growth;
             _game.StickerPrinterChanged += Refresh;
+            _game.ShopChanged += Refresh;
             _growth.Changed += Refresh;
             Localization.Changed += Refresh;
         }
@@ -94,7 +92,10 @@ namespace DieDiceDie
         {
             Localization.Changed -= Refresh;
             if (_game != null)
+            {
                 _game.StickerPrinterChanged -= Refresh;
+                _game.ShopChanged -= Refresh;
+            }
             if (_growth != null)
                 _growth.Changed -= Refresh;
             _game = null;
@@ -144,7 +145,7 @@ namespace DieDiceDie
                 bool hasArt = texture != null && uv.width > 0f && uv.height > 0f;
                 _slotArt[i].enabled = hasArt;
                 _slotAspect[i].aspectRatio = hasArt ? uv.width * texture.width / (uv.height * texture.height) : 1f;
-                SlotTexts(id, game.StickerTuning, out string name, out string description);
+                SlotTexts(id, game.StickerTuning, out string name, out string description, game.ShopPricing);
                 _slotName[i].text = name;
                 _slotText[i].text = description;
                 _pickButtons[i].interactable = !picked;
@@ -153,12 +154,13 @@ namespace DieDiceDie
                 _pickButtons[i].GetComponentInChildren<TMP_Text>(true).text = ShopPanelView.Text(chosen ? "selected" : "choose");
             }
 
-            _reprintButton.gameObject.SetActive(hasStrip);
-            if (hasStrip)
+            // Printing is always a paid use: the first print of a visit, another strip, or a new one after a pick.
+            _reprintButton.gameObject.SetActive(game != null);
+            if (game != null)
             {
-                int cost = game.NextStickerReprintCost;
-                _reprintLabel.text = ShopPanelView.Text("sticker.reprint", StickerPrinterView.ReprintLabel(cost));
-                _reprintButton.interactable = !picked && game.CanReprintStickers;
+                string price = ShopPanelView.Price(game.NextStickerReprintCost);
+                _reprintLabel.text = ShopPanelView.Text(hasStrip ? "sticker.reprint" : "sticker.print", price);
+                _reprintButton.interactable = game.CanReprintStickers;
             }
 
             _creditsLabel.text = Localization.Get("ui.shop.credits", game != null ? game.Growth.Credits : 0);
@@ -166,23 +168,25 @@ namespace DieDiceDie
             if (!picked)
                 _pickedLabel.text = ShopPanelView.Text(hasStrip ? "sticker.hint" : "sticker.empty");
             else if (ReferenceEquals(strip, _pickedStrip))
-                _pickedLabel.text = PickedDetail(_pickedId, game.StickerTuning);
+                _pickedLabel.text = PickedDetail(_pickedId, game.StickerTuning, game.ShopPricing);
             else
                 _pickedLabel.text = ShopPanelView.Text("sticker.picked");
             CasinoTheme.Apply(transform);
         }
 
-        /// <summary>What a card shows: the sticker's name and, below it, its effect.</summary>
-        internal static void SlotTexts(StickerId id, StickerTuning tuning, out string name, out string description)
+        /// <summary>What a card shows: the sticker's name and, below it, its effect (with the live shop pricing).</summary>
+        internal static void SlotTexts(StickerId id, StickerTuning tuning, out string name, out string description,
+            ShopPricing pricing = null)
         {
             name = StickerText.Name(id);
-            description = StickerText.Describe(id, tuning);
+            description = StickerText.Describe(id, tuning, pricing);
         }
 
         /// <summary>The line under the cards once a sticker is picked: its name and effect.</summary>
-        internal static string PickedDetail(StickerId id, StickerTuning tuning)
+        internal static string PickedDetail(StickerId id, StickerTuning tuning, ShopPricing pricing = null)
         {
-            return ShopPanelView.Text("sticker.picked_detail", StickerText.Name(id), StickerText.Describe(id, tuning));
+            return ShopPanelView.Text("sticker.picked_detail", StickerText.Name(id),
+                StickerText.Describe(id, tuning, pricing));
         }
 
         void Pick(int index)

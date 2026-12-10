@@ -11,6 +11,12 @@ namespace DieDiceDie
         public const int YachtScore = 50;
         public const int MaxNumberFace = 20;
 
+        /// <summary>
+        /// Most dice a category scores (user decision 2026-12-10): with more dice on the table, each category is
+        /// scored on its own best five of them, so owning six or seven dice never adds a sixth die's points.
+        /// </summary>
+        public const int ScoredDiceCount = 5;
+
         public static bool TryGetNumberFace(YachtPointEnum c, out int face)
         {
             if (c >= YachtPointEnum.ONES && c <= YachtPointEnum.SIXES)
@@ -110,6 +116,11 @@ namespace DieDiceDie
                 or YachtPointEnum.YACHT;
         }
 
+        /// <summary>
+        /// Score of <paramref name="pointType"/> for these dice. With more than <see cref="ScoredDiceCount"/> dice the
+        /// category takes its best five: at most five matching dice for numbers, the top five for Choice, and the best
+        /// five-dice hand for the patterns. With five dice or fewer every die counts, as always.
+        /// </summary>
         public static bool TryCalculate(YachtPointEnum pointType, IReadOnlyList<int> dice, out int score)
         {
             score = 0;
@@ -117,27 +128,28 @@ namespace DieDiceDie
             if (dice == null || dice.Count == 0)
                 return false;
 
-            if (RequiresFullHand(pointType) && dice.Count < 5)
+            if (RequiresFullHand(pointType) && dice.Count < ScoredDiceCount)
                 return false;
 
             if (TryGetNumberFace(pointType, out int numberFace))
             {
-                score = SumFace(dice, numberFace);
+                score = System.Math.Min(CountFace(dice, numberFace), ScoredDiceCount) * numberFace;
                 return true;
             }
 
             switch (pointType)
             {
                 case YachtPointEnum.CHOICE:
-                    score = SumAll(dice);
+                    score = SumTop(dice, ScoredDiceCount);
                     return true;
                 case YachtPointEnum.FOURKIND:
-                    score = HasFourOfAKind(dice) ? SumAll(dice) : 0;
+                    score = BestFourOfAKind(dice);
                     return true;
                 case YachtPointEnum.FULLHOUSE:
-                    score = HasFullHouse(dice) ? SumAll(dice) : 0;
+                    score = BestFullHouse(dice);
                     return true;
                 case YachtPointEnum.SSTRAIGHT:
+                    // Any five dice holding the run make the straight, and five dice are on the table.
                     score = HasSmallStraight(dice) ? SmallStraightScore : 0;
                     return true;
                 case YachtPointEnum.LSTRAIGHT:
@@ -151,15 +163,32 @@ namespace DieDiceDie
             }
         }
 
-        static int SumFace(IReadOnlyList<int> dice, int face)
+        static int CountFace(IReadOnlyList<int> dice, int face)
         {
-            int sum = 0;
+            int count = 0;
             foreach (int value in dice)
             {
                 if (value == face)
-                    sum += value;
+                    count++;
             }
 
+            return count;
+        }
+
+        /// <summary>Sum of the <paramref name="take"/> highest dice (all of them when there are no more).</summary>
+        static int SumTop(IReadOnlyList<int> dice, int take)
+        {
+            if (dice.Count <= take)
+                return SumAll(dice);
+
+            var sorted = new int[dice.Count];
+            for (int i = 0; i < sorted.Length; i++)
+                sorted[i] = dice[i];
+            System.Array.Sort(sorted);
+
+            int sum = 0;
+            for (int i = sorted.Length - take; i < sorted.Length; i++)
+                sum += sorted[i];
             return sum;
         }
 
@@ -172,33 +201,59 @@ namespace DieDiceDie
             return sum;
         }
 
-        static bool HasFourOfAKind(IReadOnlyList<int> dice)
+        /// <summary>
+        /// The five-dice rule (four alike → the sum of the five dice) on the best five: four of a face plus the
+        /// highest other die, for the face that gives the most. 0 without four alike.
+        /// </summary>
+        static int BestFourOfAKind(IReadOnlyList<int> dice)
         {
-            return GetMaxSameCount(dice) >= 4;
-        }
-
-        static bool HasFullHouse(IReadOnlyList<int> dice)
-        {
-            if (dice.Count < 5)
-                return false;
-
-            // A Yacht (five of a kind) also counts as a Full House.
-            if (HasYacht(dice))
-                return true;
-
-            var counts = CountFaces(dice);
-            bool hasThree = false;
-            bool hasTwo = false;
-
-            foreach (int count in counts.Values)
+            int best = 0;
+            foreach (KeyValuePair<int, int> pair in CountFaces(dice))
             {
-                if (count >= 3)
-                    hasThree = true;
-                else if (count >= 2)
-                    hasTwo = true;
+                if (pair.Value < 4)
+                    continue;
+
+                // The fifth die: the highest die left after setting four of this face aside.
+                int fifth = pair.Value > 4 ? pair.Key : int.MinValue;
+                foreach (int value in dice)
+                {
+                    if (value != pair.Key && value > fifth)
+                        fifth = value;
+                }
+
+                best = System.Math.Max(best, 4 * pair.Key + fifth);
             }
 
-            return hasThree && hasTwo;
+            return best;
+        }
+
+        /// <summary>
+        /// The five-dice rule (three of one face and two of another, or five alike → the sum of the five dice) on the
+        /// best five: the highest such five. 0 when no five dice make one.
+        /// </summary>
+        static int BestFullHouse(IReadOnlyList<int> dice)
+        {
+            if (dice.Count < ScoredDiceCount)
+                return 0;
+
+            Dictionary<int, int> counts = CountFaces(dice);
+            int best = 0;
+            foreach (KeyValuePair<int, int> three in counts)
+            {
+                // A Yacht (five of a kind) also counts as a Full House.
+                if (three.Value >= 5)
+                    best = System.Math.Max(best, 5 * three.Key);
+                if (three.Value < 3)
+                    continue;
+
+                foreach (KeyValuePair<int, int> two in counts)
+                {
+                    if (two.Key != three.Key && two.Value >= 2)
+                        best = System.Math.Max(best, 3 * three.Key + 2 * two.Key);
+                }
+            }
+
+            return best;
         }
 
         static bool HasSmallStraight(IReadOnlyList<int> dice)

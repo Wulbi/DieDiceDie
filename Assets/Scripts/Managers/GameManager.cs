@@ -3,12 +3,15 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using DieDiceDie;
+using DieDiceDie.Decision;
 using DieDiceDie.Stickers;
 using DieDiceDie.Dice;
 using DieDiceDie.Dialogue;
 using DieDiceDie.Growth;
 using DieDiceDie.Rolls;
+using DieDiceDie.Rolls.Adjust;
 using DieDiceDie.Shop;
+using DieDiceDie.Shop.Offers;
 using DieDiceDie.Score;
 using DieDiceDie.Tutorial;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -35,11 +38,20 @@ public class GameManager : MonoBehaviour
     System.Random _opponentRollRandom;
     System.Random _playerRollRandom;
     System.Random _shopRandom;
-    System.Random _stickerRandom;
-    StickerPrinterState _stickerPrinter;
-    readonly List<YachtPointEnum> _pencilOffers = new();
-    readonly List<DieKind> _gachaOffers = new();
-    readonly RollResolver _rollResolver = RollResolver.Uniform();
+    // The run's shop (spec 5.4): gacha, special pencil and printer offer machines, visit ledger, strategy weights.
+    ShopSession _shop;
+    // Roll condition, DDA reading of the current turn and Null's planner (built in Awake from rollCondition).
+    GameDuel _duel;
+    ExpectedValueEngine _playerEngine;
+    ExpectedValueEngine _nullEngine;
+    // Null's turn is planned on a worker thread (GameDuel.PlanNullTurnAsync). The generation goes up whenever the duel
+    // or run is reset, so a plan that finishes after that is dropped; JoinNullPlan waits out a still-running plan before
+    // the reset touches what it uses (the Null engine, the opponent stream, the resolver).
+    System.Threading.Tasks.Task<NullTurnResult> _nullPlanTask;
+    int _nullPlanGeneration;
+    int _nullDecisions;
+    int _nullSubOptimal;
+    double _nullEvLoss;
     readonly List<Die> _rollingDice = new();
     readonly List<int> _fixedRollValues = new();
     int _rollIndexThisTurn;
@@ -50,10 +62,11 @@ public class GameManager : MonoBehaviour
     int _fallbackInterrupts;
     GameMasterScoreProfile.Band _opponentBand;
     int _opponentTargetScore;
-    DieData[] _originalTemplateData;
-    // Scene templates the run starts with; the shop can swap them out or add more until the next run.
-    Die[] _originalTemplates = Array.Empty<Die>();
-    readonly List<Die> _playerDice = new(ShopTuning.MaxPlayerDice);
+    // The player's dice as data (the one source); the tray's template Die objects are built from it.
+    readonly PlayerDiceLoadout _playerDice = new();
+    // Every run starts from this copy (the simulator's start too: PlayerDiceLoadout.Starting).
+    readonly PlayerDiceSnapshot _startingDice = PlayerDiceLoadout.Starting().Snapshot();
+    PlayerDiceViews _diceViews;
     DieKindCatalog _dieKinds;
     ScorecardState _opponentScorecard;
 
@@ -96,7 +109,11 @@ public class GameManager : MonoBehaviour
     public IReadOnlyList<YachtPointEnum> OpponentCategories => _opponentCategories;
     public int OpponentTotal => _opponentScorecard?.Total ?? 0;
     public RollResolution LastRoll { get; private set; }
-    public string RollCondition => _rollResolver.Condition;
+    public string RollCondition => Duel.Condition;
+    /// <summary>DDA settings of the roll condition (the F2 overlay reads the strength with them).</summary>
+    public DdaTuning DdaTuning => Duel.Dda;
+    /// <summary>The DDA reading taken when the player's current turn started (used by both sides this turn).</summary>
+    public TurnStartReading TurnReading => Duel.Start;
     public int CurrentAttempt => _run.Attempt;
     /// <summary>Raised once per logical roll (player roll or each planned Null roll).</summary>
     public event Action<RollResolution> RollResolved;
@@ -128,16 +145,23 @@ public class GameManager : MonoBehaviour
 
     public static GameManager Instance => instance;
 
-    /// <summary>Starting dice of every run; the live list is <see cref="TemplateDice"/>.</summary>
+    /// <summary>Scene template dice (DieStaging), reused for dice of their kind; the live list is <see cref="TemplateDice"/>.</summary>
     [FormerlySerializedAs("dice")]
     [SerializeField] Die[] templateDice;
     [SerializeField] DiceTray diceTray;
     [SerializeField, FormerlySerializedAs("categoryCharms")] StickerBoard stickerBoard;
     [SerializeField] StickerTuning stickerTuning = new();
     [SerializeField] GameMasterScoreProfile gameMasterScoreProfile;
+    [Tooltip("Hidden-adjustment roll condition (RollConditions.Names): none, nearmiss, dda-null-behavior, dda-null-prob, dda-null, dda-player, dda or all.")]
+    [SerializeField] string rollCondition = "none";
+    [SerializeField] DdaTuning ddaTuning = new();
     [SerializeField, Min(1)] int duelsPerRun = RunProgress.DefaultDuelCount;
     [SerializeField] int startingRerolls = 3;
     [SerializeField] CategoryOfferWeight[] pencilOfferWeights = CategoryOfferDrawer.CreateDefaultWeights();
+    [Tooltip("Offer modules of the gacha, special pencil and printer draws (spec 5.4.2).")]
+    [SerializeField] OfferTuning offerTuning = new();
+    [SerializeField] StrategyTuning strategyTuning = new();
+    [SerializeField] ShopPricing shopPricing = new();
     [SerializeField] int startingTurn = 1;
     [SerializeField] int turnsPerLoop = 6;
     [SerializeField] List<YachtPointEnum> yachtPointTypes = new()
@@ -160,23 +184,26 @@ public class GameManager : MonoBehaviour
     int _maxRerollsPerTurn;
     int _currentTurn;
     int _totalGamePoint;
-    readonly ShopVisitState _shopVisit = new();
 
-    /// <summary>The player's dice this run (templates under DieStaging), in tray order.</summary>
-    public IReadOnlyList<Die> TemplateDice => _playerDice;
+    /// <summary>The player's dice this run as data, in tray order (kinds and face values; changed only by the shop).</summary>
+    public IReadOnlyPlayerDice PlayerDice => _playerDice;
+    /// <summary>The template Die objects (under DieStaging) built from <see cref="PlayerDice"/>, one per die, in order.</summary>
+    public IReadOnlyList<Die> TemplateDice => _diceViews != null ? _diceViews.Templates : Array.Empty<Die>();
     public int TemplateDieCount => _playerDice.Count;
     /// <summary>Largest face count among the player's dice (6 for the starting five D6).</summary>
-    public int MaxPlayerFace => PlayerDiceRules.MaxFace(_playerDice.Where(die => die != null).Select(die => die.FaceCount));
+    public int MaxPlayerFace => _playerDice.MaxFace;
     public event Action PlayerDiceChanged;
     public DiceTray Tray => diceTray;
     public StickerBoard Stickers => stickerBoard;
     public StickerTuning StickerTuning => stickerTuning;
-    /// <summary>The sticker strip printed this shop visit (empty until the printer is opened).</summary>
-    public IReadOnlyList<StickerId> StickerStrip => _stickerPrinter.Strip;
-    public bool StickerPicked => _stickerPrinter.Picked;
-    /// <summary>Cost of the next sticker reprint; 0 while free reprints remain.</summary>
-    public int NextStickerReprintCost => _stickerPrinter.NextReprintCost;
-    public bool CanReprintStickers => CanUseShop && _stickerPrinter.CanReprint(Growth.Credits);
+    /// <summary>The printer's current strip this visit, picked or not (empty until the first print).</summary>
+    public IReadOnlyList<StickerId> StickerStrip =>
+        (IReadOnlyList<StickerId>)_shop?.Printer.Current?.Shown ?? Array.Empty<StickerId>();
+    /// <summary>A sticker was taken from the current strip.</summary>
+    public bool StickerPicked => _shop != null && _shop.Printer.PickedCurrent;
+    /// <summary>Price of the next print (every print is a use: the first too); 0 while a free use is left.</summary>
+    public int NextStickerReprintCost => ShopPrice(ShopMachineKind.Printer);
+    public bool CanReprintStickers => CanPayShop(ShopMachineKind.Printer);
     public event Action StickerPrinterChanged;
     public RunGrowthState Growth { get; } = new();
     RunProgress _run;
@@ -189,17 +216,48 @@ public class GameManager : MonoBehaviour
     public bool CanStartTutorial => !_tutorialFinished && !_tutorial.Active && CanUsePlayerControls
         && _currentTurn == startingTurn && _scorecard?.RecordedCount == 0 && _totalGamePoint == 0
         && diceTray != null && !diceTray.HasActiveDice && _activeYachtPointTypes.Contains(YachtPointEnum.THREES)
-        && _maxRerollsPerTurn >= 2 && _tutorial.CanUseTemplates(_playerDice);
+        && _maxRerollsPerTurn >= 2 && _tutorial.CanUseTemplates(TemplateDice);
     public IReadOnlyList<YachtPointEnum> YachtPointTypes => _activeYachtPointTypes;
-    /// <summary>Categories the pencil shop offers this visit (drawn once on entering the shop).</summary>
-    public IReadOnlyList<YachtPointEnum> PencilOffers => _pencilOffers;
+    /// <summary>The special pencil's unpicked strip (empty until drawn, and after a category is written from it).</summary>
+    public IReadOnlyList<YachtPointEnum> PencilOffers =>
+        _shop != null ? _shop.Special.Open : Array.Empty<YachtPointEnum>();
     bool CanUseShop => HasStarted && !IsUiPaused
         && Phase == ProgressPhase.Shop && !GameMasterDialogue.IsBlocking;
-    public ShopVisitState ShopVisit => _shopVisit;
-    /// <summary>Dice the gacha offers this visit (empty until rolled).</summary>
-    public IReadOnlyList<DieKind> GachaOffers => _gachaOffers;
+    /// <summary>The gacha's unpicked strip (empty until rolled, and after a die is taken from it).</summary>
+    public IReadOnlyList<DieKind> GachaOffers => _shop != null ? _shop.Gacha.Open : Array.Empty<DieKind>();
     public event Action GachaOffersChanged;
-    public bool CanUseShopAction(ShopAction a) => CanUseShop && !_shopVisit.IsUsed(a);
+    /// <summary>A shop use, pick, price or visit changed (prices, uses and strips are read from the properties below).</summary>
+    public event Action ShopChanged;
+    public ShopPricing ShopPricing => shopPricing;
+
+    public static ShopMachineKind MachineOf(ShopAction a) => a switch
+    {
+        ShopAction.Gacha => ShopMachineKind.Gacha,
+        ShopAction.NumberPencil => ShopMachineKind.NumberPencil,
+        ShopAction.SpecialPencil => ShopMachineKind.SpecialPencil,
+        _ => ShopMachineKind.FacePencil,
+    };
+
+    /// <summary>Credits the machine's next use costs this visit (0 while a free use is left).</summary>
+    public int ShopPrice(ShopMachineKind m) => _shop != null ? _shop.Ledger.NextPrice(m) : shopPricing.Price(m, 0, 0);
+    /// <summary>Uses of the machine this visit (paid and free).</summary>
+    public int ShopUses(ShopMachineKind m) => _shop != null ? _shop.UsesThisVisit(m) : 0;
+    public int FreeShopUses(ShopMachineKind m) => _shop != null ? _shop.Ledger.FreeUsesLeft(m) : 0;
+    /// <summary>The shop is open and the credits cover the machine's next use.</summary>
+    public bool CanPayShop(ShopMachineKind m) => CanUseShop && _shop != null && ShopPrice(m) <= Growth.Credits;
+    /// <summary>The machine shows a strip the player can still take from (gacha, special pencil, printer).</summary>
+    public bool HasOpenOffer(ShopMachineKind m) => m switch
+    {
+        ShopMachineKind.Gacha => GachaOffers.Count > 0,
+        ShopMachineKind.SpecialPencil => PencilOffers.Count > 0,
+        ShopMachineKind.Printer => StickerStrip.Count > 0 && !StickerPicked,
+        _ => false,
+    };
+    /// <summary>Nothing left to do at the machine: no offer waiting and its next use costs more than the credits.</summary>
+    public bool IsShopMachineSpent(ShopMachineKind m) => !HasOpenOffer(m) && ShopPrice(m) > Growth.Credits;
+    public bool IsShopActionSpent(ShopAction a) => IsShopMachineSpent(MachineOf(a));
+    /// <summary>The shop is open and the action can do something now: take a waiting offer or pay for a use.</summary>
+    public bool CanUseShopAction(ShopAction a) => CanUseShop && (HasOpenOffer(MachineOf(a)) || CanPayShop(MachineOf(a)));
     public IReadOnlyList<int> TopValues => _topValues;
     public int RerollsRemaining => _rerollsRemaining;
     public int MaxRerollsPerTurn => _maxRerollsPerTurn;
@@ -230,25 +288,25 @@ public class GameManager : MonoBehaviour
         if (diceTray == null)
             diceTray = FindAnyObjectByType<DiceTray>();
 
-        _originalTemplates = templateDice != null ? (Die[])templateDice.Clone() : Array.Empty<Die>();
-        _playerDice.Clear();
-        _playerDice.AddRange(_originalTemplates);
+        _diceViews = new PlayerDiceViews(templateDice, CreatePlayerDie, die => Destroy(die.gameObject));
+        _playerDice.Changed += OnPlayerDiceChanged;
+        _playerDice.Restore(_startingDice);
 
         if (stickerBoard == null)
             stickerBoard = FindAnyObjectByType<StickerBoard>();
         stickerBoard?.Configure(stickerTuning);
-        _stickerPrinter = new StickerPrinterState(stickerTuning);
-        _stickerPrinter.PrintResolved += WriteStickerPrintLog;
 
         _scoreEvaluator = new YachtScoreEvaluator(GetCategoryModifiers);
+        _duel = CreateDuel(rollCondition, ddaTuning, this);
         _run = new RunProgress(duelsPerRun);
         ResetGameProgress();
     }
 
     void ResetGameProgress()
     {
-        // Before the seed and duel change, so a still-open visit logs its last print under the old run.
-        _stickerPrinter.ResetRun();
+        JoinNullPlan();
+        // Before the seed and duel change, so a still-open visit logs its last use under the old run.
+        _shop?.ResetRun();
         Phase = ProgressPhase.Playing;
         _totalGamePoint = 0;
         _run.Reset();
@@ -261,12 +319,14 @@ public class GameManager : MonoBehaviour
         _opponentRollRandom = new System.Random(runRandom.Next());
         _playerRollRandom = new System.Random(runRandom.Next());
         _shopRandom = new System.Random(runRandom.Next());
-        _stickerRandom = new System.Random(runRandom.Next());
+        // A fresh shop on the new run's stream: strategy weights 1, pity 0, no strips (credits reset with Growth).
+        if (_shop != null)
+            _shop.EventClosed -= WriteOfferLog;
+        _shop = new ShopSession(offerTuning ?? new OfferTuning(), strategyTuning, shopPricing ?? new ShopPricing(),
+            _shopRandom, pencilOfferWeights, stickerTuning.baseWeight);
+        _shop.EventClosed += WriteOfferLog;
         stickerBoard?.Reset();
-        _pencilOffers.Clear();
-        ClearGachaOffers();
         _maxRerollsPerTurn = ComputeMaxRerolls();
-        _shopVisit.Reset();
         InitializeYachtPointTypes();
         ResetTurnState();
     }
@@ -283,9 +343,10 @@ public class GameManager : MonoBehaviour
         ApplySubtotalBonus(_scorecard, _activeYachtPointTypes);
     }
 
+    /// <summary>A paid use of the number pencil: writes <paramref name="number"/> into the slot.</summary>
     public bool TryWriteNumberCategory(int slotIndex, int number)
     {
-        if (!CanUseShopAction(ShopAction.NumberPencil))
+        if (!CanPayShop(ShopMachineKind.NumberPencil))
             return false;
 
         if (slotIndex < 0 || slotIndex >= _activeYachtPointTypes.Count)
@@ -297,8 +358,11 @@ public class GameManager : MonoBehaviour
 
         YachtPointEnum category = YachtScoreRules.NumberCategory(number);
 
-        if (!_shopVisit.TryUse(ShopAction.NumberPencil))
+        int credits = Growth.Credits;
+        if (!_shop.UsePencil(ShopMachineKind.NumberPencil, ref credits, ItemAffinity.OfSlot(category), true,
+                YachtScoreRules.GetLogName(category)))
             return false;
+        SpendShopCredits(Growth.Credits - credits);
 
         YachtPointEnum previous = _activeYachtPointTypes[slotIndex];
         _activeYachtPointTypes[slotIndex] = category;
@@ -306,24 +370,44 @@ public class GameManager : MonoBehaviour
         WriteShopLog("pencil_number", slotIndex.ToString(), YachtScoreRules.GetLogName(previous),
             YachtScoreRules.GetLogName(category));
         YachtPointTypesChanged?.Invoke();
+        ShopChanged?.Invoke();
         return true;
     }
 
+    /// <summary>A paid use of the special pencil: shows a new strip of three categories (spec 5.4.2).</summary>
+    public bool TryDrawPencilOffers()
+    {
+        if (!CanPayShop(ShopMachineKind.SpecialPencil))
+            return false;
+
+        int credits = Growth.Credits;
+        OfferStrip<YachtPointEnum> strip = _shop.Use(_shop.Special, ref credits);
+        if (strip == null)
+            return false;
+        SpendShopCredits(Growth.Credits - credits);
+        WriteShopLog("pencil_offer", string.Join(";", strip.Shown.Select(YachtScoreRules.GetLogName)), string.Empty,
+            string.Empty);
+        ShopChanged?.Invoke();
+        return true;
+    }
+
+    /// <summary>Takes <paramref name="newType"/> from the special pencil's strip and writes it into the slot (paid when drawn).</summary>
     public bool TryReplaceYachtPointType(int slotIndex, YachtPointEnum newType)
     {
-        if (!CanUseShopAction(ShopAction.SpecialPencil))
+        if (!CanUseShop || _shop == null)
             return false;
 
         if (slotIndex < 0 || slotIndex >= _activeYachtPointTypes.Count)
             return false;
 
-        if (newType == YachtPointEnum.NONE || !_pencilOffers.Contains(newType))
+        int offer = newType == YachtPointEnum.NONE ? -1 : IndexOf(PencilOffers, newType);
+        if (offer < 0)
             return false;
 
         if (_activeYachtPointTypes[slotIndex] == newType)
             return false;
 
-        if (!_shopVisit.TryUse(ShopAction.SpecialPencil))
+        if (!_shop.Take(_shop.Special, offer))
             return false;
 
         YachtPointEnum previousType = _activeYachtPointTypes[slotIndex];
@@ -332,157 +416,151 @@ public class GameManager : MonoBehaviour
         WriteShopLog("pencil_special", slotIndex.ToString(), YachtScoreRules.GetLogName(previousType),
             YachtScoreRules.GetLogName(newType));
         YachtPointTypesChanged?.Invoke();
+        ShopChanged?.Invoke();
         return true;
     }
 
-    int ComputeMaxRerolls() =>
-        startingRerolls + (stickerBoard != null ? stickerBoard.Count(StickerEffect.DiceReroll) : 0);
+    static int IndexOf<T>(IReadOnlyList<T> list, T item)
+    {
+        for (int i = 0; i < list.Count; i++)
+        {
+            if (EqualityComparer<T>.Default.Equals(list[i], item))
+                return i;
+        }
 
-    StrategyProfile CurrentStickerProfile() =>
-        StrategyProfile.Evaluate(_activeYachtPointTypes,
-            (IReadOnlyList<YachtPointEnum>)yachtPointTypes ?? Array.Empty<YachtPointEnum>(), stickerTuning);
+        return -1;
+    }
+
+    void SpendShopCredits(int cost)
+    {
+        if (cost > 0 && !Growth.TrySpendCredits(cost))
+            Debug.LogError($"GameManager: shop cost {cost} could not be spent from {Growth.Credits} credits.", this);
+    }
+
+    StickerTotals AppliedStickers => stickerBoard != null ? stickerBoard.Totals : StickerTotals.None;
+
+    int ComputeMaxRerolls() =>
+        startingRerolls + AppliedStickers.ExtraRerolls;
 
     IReadOnlyList<StickerId> CurrentStickerPool() => StickerCatalog.PoolFor(MaxPlayerFace, _activeYachtPointTypes);
 
-    /// <summary>Opens the sticker printer for this shop visit; the first open prints the strip, later opens show the same strip.</summary>
-    public bool TryOpenStickerPrinter()
-    {
-        if (!CanUseShop || !_stickerPrinter.VisitOpen)
-            return false;
-
-        if (_stickerPrinter.EnsureFirstPrint(CurrentStickerProfile(), _stickerRandom, CurrentStickerPool()))
-            StickerPrinterChanged?.Invoke();
-        return true;
-    }
-
+    /// <summary>
+    /// A paid use of the printer: prints a new strip of three stickers (the first print of a visit is paid too). An
+    /// unpicked strip counts as passed over; printing again after a pick is allowed (spec 5.4.2).
+    /// </summary>
     public bool TryReprintStickers()
     {
-        if (!CanUseShop
-            || !_stickerPrinter.TryReprint(CurrentStickerProfile(), Growth.Credits, _stickerRandom, out int cost, CurrentStickerPool()))
+        if (!CanPayShop(ShopMachineKind.Printer))
             return false;
 
-        if (cost > 0 && !Growth.TrySpendCredits(cost))
-            Debug.LogError($"GameManager: sticker reprint cost {cost} could not be spent from {Growth.Credits} credits.", this);
+        int credits = Growth.Credits;
+        _shop.Printer.Pool = CurrentStickerPool();
+        if (_shop.Use(_shop.Printer, ref credits) == null)
+            return false;
+        SpendShopCredits(Growth.Credits - credits);
         StickerPrinterChanged?.Invoke();
+        ShopChanged?.Invoke();
         return true;
     }
 
     public bool TryPickSticker(int index)
     {
-        if (!CanUseShop || !_stickerPrinter.TryPick(index, out StickerId id))
+        if (!CanUseShop || _shop == null || !_shop.Printer.TryPeek(index, out StickerId id)
+            || !_shop.Take(_shop.Printer, index))
             return false;
 
         stickerBoard?.Apply(id);
         _maxRerollsPerTurn = ComputeMaxRerolls();
         RefillRerolls();
         StickerPrinterChanged?.Invoke();
+        ShopChanged?.Invoke();
         return true;
     }
 
-    /// <summary>Must not throw: StickerPrinterState raises PrintResolved mid-update.</summary>
-    void WriteStickerPrintLog(StickerPrintOutcome outcome)
+    /// <summary>Must not throw: ShopSession raises EventClosed in the middle of a shop action.</summary>
+    void WriteOfferLog(ShopEvent e)
     {
         try
         {
-            StickerPrint print = outcome.Print;
-            bool picked = outcome.PickedIndex >= 0 && outcome.PickedIndex < print.Shown.Count;
-            _playLog?.WriteStickerPrint(new StickerPrintLogEntry(RunSeed, stickerTuning.ConditionName, CurrentDuel,
-                outcome.VisitPrintIndex, outcome.Paid, outcome.Cost, outcome.PityBefore, print.Profile.Describe(),
-                print.Shown.Select(id => id.Key).ToArray(), print.BaseProbs, print.FinalProbs,
-                print.TopProbBase, print.TopProbFinal, print.StrategyProbBase, print.StrategyProbFinal,
-                print.Modules?.ToArray() ?? Array.Empty<string>(),
-                picked ? print.Shown[outcome.PickedIndex].Key : string.Empty,
-                picked ? outcome.PickedTier.ToString().ToLowerInvariant() : string.Empty));
+            _playLog?.WriteOffer(new OfferLogEntry(RunSeed, RollCondition, offerTuning?.ConditionName ?? "all",
+                CurrentDuel, ShopSession.LogName(e.Machine), e.UseIndex, e.Cost, e.Free, e.PityBefore, e.Weights,
+                e.Shown, e.BaseProbs, e.FinalProbs, e.TopProbBase, e.TopProbFinal, e.Modules, e.HadTop, e.Picked,
+                e.PickedTop));
         }
-        catch (Exception e)
+        catch (Exception ex)
         {
-            Debug.LogException(e, this);
+            Debug.LogException(ex, this);
         }
     }
 
+    /// <summary>The template the tray rolls for die <paramref name="dieIndex"/> (built from <see cref="PlayerDice"/>).</summary>
     public Die GetTemplateDie(int dieIndex)
     {
-        if (dieIndex < 0 || dieIndex >= _playerDice.Count)
+        IReadOnlyList<Die> templates = TemplateDice;
+        if (dieIndex < 0 || dieIndex >= templates.Count)
             return null;
 
-        return _playerDice[dieIndex];
+        return templates[dieIndex];
     }
 
     public bool CanAddPlayerDie(DieKind kind) =>
-        CanUseShop && PlayerDiceRules.CanAdd(_playerDice.Count) && CanCreatePlayerDie(kind);
+        CanUseShop && _playerDice.CanAdd(kind) && CanCreatePlayerDie(kind);
 
     public bool CanReplacePlayerDie(int index, DieKind kind) =>
-        CanUseShop && PlayerDiceRules.CanReplace(_playerDice.Count, index) && CanCreatePlayerDie(kind);
+        CanUseShop && _playerDice.CanReplace(index, kind) && CanCreatePlayerDie(kind);
 
     /// <summary>Adds a die of <paramref name="kind"/> (faces 1..N) to the end of the player's dice.</summary>
-    bool TryAddPlayerDie(DieKind kind)
-    {
-        if (!CanAddPlayerDie(kind))
-            return false;
-
-        _playerDice.Add(CreatePlayerDie(kind));
-        diceTray.PrewarmDice(_playerDice);
-        PlayerDiceChanged?.Invoke();
-        return true;
-    }
+    bool TryAddPlayerDie(DieKind kind) => CanAddPlayerDie(kind) && _playerDice.TryAdd(kind);
 
     /// <summary>Swaps the die at <paramref name="index"/> for a fresh <paramref name="kind"/>; the count stays.</summary>
-    bool TryReplacePlayerDie(int index, DieKind kind)
-    {
-        if (!CanReplacePlayerDie(index, kind))
-            return false;
+    bool TryReplacePlayerDie(int index, DieKind kind) =>
+        CanReplacePlayerDie(index, kind) && _playerDice.TryReplace(index, kind);
 
-        Die replaced = _playerDice[index];
-        _playerDice[index] = CreatePlayerDie(kind);
-        RetirePlayerDie(replaced);
-        diceTray.PrewarmDice(_playerDice);
+    /// <summary>The dice data changed: rebuild the templates from it, warm the tray's pools, tell the screens.</summary>
+    void OnPlayerDiceChanged()
+    {
+        _diceViews.Sync(_playerDice);
+        if (diceTray != null)
+            diceTray.PrewarmDice(_diceViews.Templates);
         PlayerDiceChanged?.Invoke();
-        return true;
     }
 
-    void ClearGachaOffers()
-    {
-        if (_gachaOffers.Count == 0)
-            return;
-        _gachaOffers.Clear();
-        GachaOffersChanged?.Invoke();
-    }
-
-    /// <summary>Draws this visit's gacha offers once; later calls keep the same offers.</summary>
+    /// <summary>A paid use of the gacha: shows three new dice (an untaken strip counts as passed over).</summary>
     public bool TryRollGacha()
     {
-        if (_gachaOffers.Count > 0)
-            return true;
-        if (!CanUseShopAction(ShopAction.Gacha) || _shopRandom == null)
+        if (!CanPayShop(ShopMachineKind.Gacha))
             return false;
 
-        _gachaOffers.AddRange(GachaRoller.Roll(_shopRandom));
-        WriteShopLog("gacha_offer", string.Join(";", _gachaOffers), string.Empty, string.Empty);
+        int credits = Growth.Credits;
+        OfferStrip<DieKind> strip = _shop.Use(_shop.Gacha, ref credits);
+        if (strip == null)
+            return false;
+        SpendShopCredits(Growth.Credits - credits);
+        WriteShopLog("gacha_offer", string.Join(";", strip.Shown), string.Empty, string.Empty);
         GachaOffersChanged?.Invoke();
+        ShopChanged?.Invoke();
         return true;
     }
 
-    /// <summary>Takes one gacha offer: replaceIndex -1 adds it, otherwise replaces that die. Uses the visit's gacha action.</summary>
+    /// <summary>Takes one gacha offer: replaceIndex -1 adds it, otherwise replaces that die (paid when rolled).</summary>
     public bool TryTakeGachaDie(int offerIndex, int replaceIndex = -1)
     {
-        if (offerIndex < 0 || offerIndex >= _gachaOffers.Count || !CanUseShopAction(ShopAction.Gacha))
+        if (!CanUseShop || _shop == null || !_shop.Gacha.TryPeek(offerIndex, out DieKind kind))
             return false;
 
-        DieKind kind = _gachaOffers[offerIndex];
         bool canApply = replaceIndex < 0 ? CanAddPlayerDie(kind) : CanReplacePlayerDie(replaceIndex, kind);
-        if (!canApply || !_shopVisit.TryUse(ShopAction.Gacha))
+        if (!canApply || !_shop.Take(_shop.Gacha, offerIndex))
             return false;
 
-        string before = string.Empty;
-        if (replaceIndex >= 0)
-        {
-            Die replaced = GetTemplateDie(replaceIndex);
-            before = replaced != null ? ((DieKind)replaced.FaceCount).ToString() : string.Empty;
-        }
+        string before = replaceIndex >= 0 ? _playerDice.KindOf(replaceIndex).ToString() : string.Empty;
 
         bool applied = replaceIndex < 0 ? TryAddPlayerDie(kind) : TryReplacePlayerDie(replaceIndex, kind);
         if (applied)
             WriteShopLog("gacha_take", replaceIndex < 0 ? "add" : "replace:" + replaceIndex, before, kind.ToString());
+        else
+            Debug.LogError($"GameManager: the gacha die {kind} was taken but could not be placed.", this);
+        GachaOffersChanged?.Invoke();
+        ShopChanged?.Invoke();
         return applied;
     }
 
@@ -517,67 +595,30 @@ public class GameManager : MonoBehaviour
         return die;
     }
 
-    void RetirePlayerDie(Die die)
-    {
-        if (die == null)
-            return;
+    /// <summary>The run's starting dice again: shop-added dice go, replaced dice come back, pencil edits are undone.</summary>
+    void ResetPlayerDice() => _playerDice.Restore(_startingDice);
 
-        // The scene's starting dice come back next run; shop-made dice do not.
-        if (Array.IndexOf(_originalTemplates, die) >= 0)
-            die.gameObject.SetActive(false);
-        else
-            Destroy(die.gameObject);
-    }
-
-    void ResetPlayerDice()
-    {
-        foreach (Die die in _playerDice)
-        {
-            if (die != null && Array.IndexOf(_originalTemplates, die) < 0)
-                Destroy(die.gameObject);
-        }
-
-        _playerDice.Clear();
-        _playerDice.AddRange(_originalTemplates);
-        for (int i = 0; i < _originalTemplates.Length; i++)
-        {
-            Die die = _originalTemplates[i];
-            if (die == null)
-                continue;
-            die.gameObject.SetActive(true);
-            if (_originalTemplateData != null && i < _originalTemplateData.Length)
-                die.ApplyFrom(_originalTemplateData[i]);
-        }
-
-        diceTray?.PrewarmDice(_playerDice);
-        PlayerDiceChanged?.Invoke();
-    }
-
+    /// <summary>A paid use of the face pencil: sets one face of one of the player's dice.</summary>
     public bool TrySetTemplateDieFaceValue(int dieIndex, int faceIndex, int value)
     {
-        if (!CanUseShopAction(ShopAction.FacePencil))
+        if (!CanPayShop(ShopMachineKind.FacePencil))
             return false;
 
-        Die die = GetTemplateDie(dieIndex);
-        if (die == null)
+        // Index ranges, a valid value for the die (PencilRules) and a real change.
+        if (!_playerDice.CanSetFace(dieIndex, faceIndex, value))
             return false;
 
-        if (faceIndex < 0 || faceIndex >= die.FaceCount)
+        int oldValue = _playerDice.GetFace(dieIndex, faceIndex);
+        int credits = Growth.Credits;
+        if (!_shop.UsePencil(ShopMachineKind.FacePencil, ref credits, ItemAffinity.OfFaceEdit(oldValue, value), false,
+                string.Format(System.Globalization.CultureInfo.InvariantCulture, "die{0}.face{1}:{2}->{3}",
+                    dieIndex, faceIndex, oldValue, value)))
             return false;
+        SpendShopCredits(Growth.Credits - credits);
 
-        if (!PencilRules.IsValidFaceValue(value, die.FaceCount))
-            return false;
-
-        if (die.GetFaceValue(faceIndex) == value)
-            return false;
-
-        if (!_shopVisit.TryUse(ShopAction.FacePencil))
-            return false;
-
-        int oldValue = die.GetFaceValue(faceIndex);
-        die.SetFaceValue(faceIndex, value);
+        _playerDice.TrySetFace(dieIndex, faceIndex, value);
         WriteShopLog("pencil_face", $"die:{dieIndex};face:{faceIndex}", oldValue.ToString(), value.ToString());
-        PlayerDiceChanged?.Invoke();
+        ShopChanged?.Invoke();
         return true;
     }
 
@@ -608,13 +649,6 @@ public class GameManager : MonoBehaviour
 
     void Start()
     {
-        _originalTemplateData = new DieData[_originalTemplates.Length];
-        for (int i = 0; i < _originalTemplates.Length; i++)
-            _originalTemplateData[i] = _originalTemplates[i]?.ToData();
-
-        if (diceTray != null)
-            diceTray.PrewarmDice(_playerDice);
-
         _playLog = new PlayLogWriter(System.IO.Path.Combine(Application.persistentDataPath, "PlayLogs",
             DateTime.Now.ToString("yyyyMMdd_HHmmss_fff", System.Globalization.CultureInfo.InvariantCulture)));
 
@@ -672,7 +706,35 @@ public class GameManager : MonoBehaviour
         _currentTurn = startingTurn;
         _rollIndexThisTurn = 0;
         RefillRerolls();
+        TakeTurnReading();
     }
+
+    /// <summary>The player's turn starts: one DDA reading for this turn's player rolls and Null's turn (spec 5.3.1).</summary>
+    void TakeTurnReading() => Duel.BeginPlayerTurn(CurrentDuel, _currentTurn, TotalPoint, OpponentTotal);
+
+    GameDuel Duel => _duel ??= CreateDuel(rollCondition, ddaTuning, this);
+
+    static GameDuel CreateDuel(string condition, DdaTuning dda, UnityEngine.Object context)
+    {
+        dda ??= new DdaTuning();
+        try
+        {
+            return new GameDuel(RollConditions.Create(string.IsNullOrWhiteSpace(condition) ? "none" : condition.Trim(), dda), dda);
+        }
+        catch (ArgumentException e)
+        {
+            Debug.LogError($"GameManager: {e.Message} Using the 'none' roll condition.", context);
+            return new GameDuel(RollConditions.Create("none", dda), dda);
+        }
+    }
+
+    /// <summary>The player's expected-value engine (sticker modifiers included); rebuilt each duel as stickers change in the shop.</summary>
+    ExpectedValueEngine PlayerEngine => _playerEngine ??= new ExpectedValueEngine(ScoreFunctions.From(_scoreEvaluator));
+
+    ExpectedValueEngine NullEngine => _nullEngine ??= new ExpectedValueEngine(ScoreFunctions.Plain());
+
+    RollIntent CurrentPlayerIntent() =>
+        _scorecard == null ? null : new RollIntent(GameDuel.OpenCategories(_activeYachtPointTypes, _scorecard), PlayerEngine);
 
     void RefillRerolls()
     {
@@ -792,12 +854,50 @@ public class GameManager : MonoBehaviour
 
         List<int[]> diceFaceValues = FaceArrays(_opponentTemplates);
 
+        // On the reading taken when the player's turn started, not the totals after the player scored (spec 5.3.1).
+        // Planned off the main thread (a Veteran turn takes a visible fraction of a second); the result is the same
+        // as the synchronous plan. During OpponentTurn nothing else uses the Null engine, the opponent stream or the
+        // resolver: player controls and forfeit need Phase Playing, and resets wait for the task (JoinNullPlan).
         var rolls = new List<RollResolution>();
-        var opponentState = new RollState(CurrentDuel, _currentTurn, _opponentBand.RerollsPerTurn,
-            TotalPoint, OpponentTotal);
-        int[] selectedFaces = GameMasterTurnPlanner.PlanFaces(diceFaceValues, OpponentCategories,
-            _opponentScorecard, _opponentTargetScore, _opponentBand.RerollsPerTurn, _rollResolver,
-            opponentState, _opponentRollRandom, rolls, out int rerollsUsed);
+        NullTurnResult plan = null;
+        int generation = _nullPlanGeneration;
+        System.Threading.Tasks.Task<NullTurnResult> task = null;
+        try
+        {
+            task = Duel.PlanNullTurnAsync(diceFaceValues, OpponentCategories, _opponentScorecard,
+                _opponentBand.RerollsPerTurn, _opponentBand.Epsilon, NullEngine, _opponentRollRandom, rolls);
+            _nullPlanTask = task;
+        }
+        catch (Exception e)
+        {
+            Debug.LogException(e, this);
+        }
+
+        if (task != null)
+        {
+            yield return new WaitUntil(() => task.IsCompleted);
+            if (ReferenceEquals(_nullPlanTask, task))
+                _nullPlanTask = null;
+            // The duel or run was reset (or this object went away) while the plan ran: drop the stale result.
+            if (this == null || generation != _nullPlanGeneration || Phase != ProgressPhase.OpponentTurn)
+            {
+                _ = task.Exception;
+                yield break;
+            }
+
+            if (task.Status == System.Threading.Tasks.TaskStatus.RanToCompletion)
+                plan = task.Result;
+            else if (task.Exception != null)
+                Debug.LogException(task.Exception.GetBaseException(), this);
+        }
+
+        if (plan == null)
+        {
+            InterruptDuel("Null's turn could not be planned.");
+            yield break;
+        }
+
+        int[] selectedFaces = plan.Faces;
         if (diceTray == null || diceTray.SpawnDiceFromTemplates(_opponentTemplates).Count != selectedFaces.Length
             || !diceTray.TryRollDice(quick: true, selectedFaces: selectedFaces))
         {
@@ -808,14 +908,14 @@ public class GameManager : MonoBehaviour
         for (int i = 0; i < rolls.Count; i++)
         {
             LastRoll = rolls[i];
-            _playLog?.WriteRoll(CurrentLogContext(), i, rolls[i]);
+            _playLog?.WriteRoll(CurrentLogContext(), i, rolls[i], Duel.Start.Dda);
             RollResolved?.Invoke(rolls[i]);
         }
 
         EventManager.Instance.TriggerEvent(GameProgressEventType.DICE_ROLLED);
         yield return new WaitUntil(() => _topValues.Count == selectedFaces.Length);
 
-        if (!RecordOpponentScore(rerollsUsed))
+        if (!RecordOpponentScore(plan))
         {
             InterruptDuel("Null has no valid unrecorded category.");
             yield break;
@@ -841,17 +941,30 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    bool RecordOpponentScore(int rerollsUsed)
+    /// <summary>Records Null's turn from the faces that settled (= the planned faces), in the slot the plan chose.</summary>
+    bool RecordOpponentScore(NullTurnResult plan)
     {
-        int slot = GameMasterTurnPlanner.ChooseSlot(OpponentCategories, _opponentScorecard, _topValues, out int score);
+        if (_opponentScorecard == null || _opponentScorecard.IsComplete)
+            return false;
+
+        SlotChoice choice = NullEngine.ChooseSlot(OpponentCategories, _opponentScorecard, _topValues);
+        Debug.Assert(choice.Slot == plan.Slot,
+            $"GameManager: Null's settled faces chose slot {choice.Slot}, the plan chose {plan.Slot}.", this);
+        int slot = choice.Slot;
+        int score = choice.Score;
         int bonusBefore = _opponentScorecard.Bonus;
         if (slot < 0 || !_opponentScorecard.TryRecord(slot, score))
             return false;
 
+        _nullDecisions += plan.Decisions;
+        _nullSubOptimal += plan.SubOptimalDecisions;
+        _nullEvLoss += plan.EvLoss;
         _playLog?.WriteTurn(new TurnLogEntry(CurrentLogContext(), RollActor.Opponent, slot,
             YachtScoreRules.GetLogName(OpponentCategories[slot]),
-            score, score, rerollsUsed, _opponentScorecard.Bonus - bonusBefore));
-        OpponentLastPlayInfo = new OpponentPlayInfo(true, _topValues.ToArray(), OpponentCategories[slot], score, rerollsUsed);
+            score, score, plan.RerollsUsed, plan.Decisions, plan.SubOptimalDecisions, plan.EvLoss,
+            _opponentScorecard.Bonus - bonusBefore));
+        OpponentLastPlayInfo = new OpponentPlayInfo(true, _topValues.ToArray(), OpponentCategories[slot], score,
+            plan.RerollsUsed);
         return true;
     }
 
@@ -909,9 +1022,7 @@ public class GameManager : MonoBehaviour
         if (outcome == DuelOutcome.Win)
         {
             _totalGamePoint += TotalPoint;
-            int creditPercent = stickerTuning.creditGainPercent
-                * (stickerBoard != null ? stickerBoard.Count(StickerEffect.CreditGain) : 0);
-            Growth.AwardCredits(StickerEffects.ScaleCredits(TotalPoint, creditPercent));
+            Growth.AwardCredits(StickerEffects.ScaleCredits(TotalPoint, AppliedStickers.CreditGainPercent));
             TotalGamePointChanged?.Invoke();
             _run.RecordWin();
         }
@@ -964,12 +1075,11 @@ public class GameManager : MonoBehaviour
             return;
 
         Phase = ProgressPhase.Shop;
-        _shopVisit.Reset();
-        ClearGachaOffers();
-        _pencilOffers.Clear();
-        _pencilOffers.AddRange(CategoryOfferDrawer.Draw(PencilRules.SpecialWeights(pencilOfferWeights), _activeYachtPointTypes,
-            CategoryOfferDrawer.DefaultOfferCount, _shopRandom));
-        _stickerPrinter.BeginVisit(stickerBoard != null ? stickerBoard.Count(StickerEffect.ShopFreeReprint) : 0);
+        // Prices start at the bottom of each ladder; every ShopFreeReprint sticker is one free use per machine.
+        _shop?.BeginVisit(AppliedStickers.ExtraFreeReprints, AppliedStickers.ShopDiscounts);
+        GachaOffersChanged?.Invoke();
+        StickerPrinterChanged?.Invoke();
+        ShopChanged?.Invoke();
         UIManager.Instance?.PushPanel(UIPanelType.SHOP_PANEL);
         DuelChanged?.Invoke();
     }
@@ -986,7 +1096,7 @@ public class GameManager : MonoBehaviour
 
     void WriteDuelLog(string outcome) =>
         _playLog?.WriteDuel(new DuelLogEntry(CurrentLogContext(), _opponentBand?.DisplayName,
-            _opponentTargetScore, TotalPoint, OpponentTotal, outcome));
+            _opponentTargetScore, TotalPoint, OpponentTotal, outcome, _nullDecisions, _nullSubOptimal, _nullEvLoss));
 
     void WriteRunLog(string endReason) =>
         _playLog?.WriteRun(new RunLogEntry(RunSeed, RollCondition, CurrentDuel, RunCleared, _totalGamePoint,
@@ -1021,8 +1131,11 @@ public class GameManager : MonoBehaviour
         if (!CanUseShop)
             return;
 
-        _stickerPrinter.EndVisit();
+        // Strips and rejections go before ShopFinished hands over; pity and strategy weights stay for the run.
+        _shop?.EndVisit();
+        GachaOffersChanged?.Invoke();
         StickerPrinterChanged?.Invoke();
+        ShopChanged?.Invoke();
         UIManager.Instance?.CloseAllShopPanels();
         if (ShopFinished != null)
             ShopFinished.Invoke();
@@ -1033,8 +1146,30 @@ public class GameManager : MonoBehaviour
     /// <summary>Writes one dialogue.csv row (a played or skipped dialogue beat).</summary>
     public void LogDialogue(DialogueLogEntry e) => _playLog?.WriteDialogue(e);
 
+    /// <summary>
+    /// Waits for a Null plan still running on its worker (only when a duel or run is reset mid-plan) and makes its
+    /// result stale, so the reset never shares the Null engine, the opponent stream or the resolver with it.
+    /// </summary>
+    void JoinNullPlan()
+    {
+        _nullPlanGeneration++;
+        System.Threading.Tasks.Task<NullTurnResult> task = _nullPlanTask;
+        _nullPlanTask = null;
+        if (task == null || task.IsCompleted)
+            return;
+        try
+        {
+            task.Wait();
+        }
+        catch (AggregateException)
+        {
+            // A stale plan's failure does not matter; the coroutine that started it drops it.
+        }
+    }
+
     void BeginRound(bool keepOpponentProfile = false)
     {
+        JoinNullPlan();
         if (!keepOpponentProfile)
         {
             CurrentDuel = _run.CurrentDuel;
@@ -1050,6 +1185,11 @@ public class GameManager : MonoBehaviour
         OpponentLastPlayInfo = default;
         _scorecard?.Reset();
         _opponentScorecard?.Reset();
+        // Stickers may have changed in the shop: the player's engine scores with the current ones.
+        _playerEngine = null;
+        _nullDecisions = 0;
+        _nullSubOptimal = 0;
+        _nullEvLoss = 0;
         ResetTurnState();
         CategoryScoresChanged?.Invoke();
         DuelChanged?.Invoke();
@@ -1115,6 +1255,7 @@ public class GameManager : MonoBehaviour
             _rollIndexThisTurn = 0;
             RefillRerolls();
             ClearAllDiceAndTopValues();
+            TakeTurnReading();
         }
 
         EventManager.Instance.TriggerEvent(GameProgressEventType.TURN_ENDED);
@@ -1161,8 +1302,8 @@ public class GameManager : MonoBehaviour
             WriteRunLog(runAlreadyEnded ? _runEndReason : PlayLogOutcome.Quit);
         }
 
-        // Quitting in the shop leaves the visit open; end it so its last print is logged.
-        _stickerPrinter?.EndVisit();
+        // Quitting in the shop leaves the visit open; end it so its last uses are logged.
+        _shop?.EndVisit();
 
         _playLog?.Dispose();
         _playLog = null;
@@ -1265,7 +1406,7 @@ public class GameManager : MonoBehaviour
             return;
         }
 
-        if (_playerDice.Count == 0)
+        if (TemplateDice.Count == 0)
         {
             Debug.LogWarning("GameManager: assign template Die objects from DieStaging.");
             return;
@@ -1274,7 +1415,7 @@ public class GameManager : MonoBehaviour
         diceTray.SyncActiveDice();
         bool hasActiveDice = diceTray.HasActiveDice;
         if (!hasActiveDice)
-            diceTray.SpawnDiceFromTemplates(_playerDice);
+            diceTray.SpawnDiceFromTemplates(TemplateDice);
 
         IReadOnlyList<int> selectedFaces;
         RollResolution resolution = null;
@@ -1284,9 +1425,9 @@ public class GameManager : MonoBehaviour
         }
         else if (diceTray.TryCollectRollingDice(_rollingDice, _fixedRollValues))
         {
-            var request = new RollRequest(RollActor.Player, FaceArrays(_rollingDice), _fixedRollValues.ToArray(),
-                new RollState(CurrentDuel, _currentTurn, _rerollsRemaining, TotalPoint, OpponentTotal));
-            resolution = _rollResolver.Resolve(request, _playerRollRandom);
+            // Rolls left including this one, on the reading taken when this turn started.
+            resolution = Duel.ResolvePlayerRoll(FaceArrays(_rollingDice), _fixedRollValues.ToArray(), _rerollsRemaining,
+                CurrentPlayerIntent(), _playerRollRandom);
             selectedFaces = resolution.FaceIndices;
         }
         else
@@ -1307,7 +1448,7 @@ public class GameManager : MonoBehaviour
         {
             _rollIndexThisTurn++;
             LastRoll = resolution;
-            _playLog?.WriteRoll(CurrentLogContext(), _rollIndexThisTurn - 1, resolution);
+            _playLog?.WriteRoll(CurrentLogContext(), _rollIndexThisTurn - 1, resolution, Duel.Start.Dda);
             RollResolved?.Invoke(resolution);
         }
         RefreshTopValues();

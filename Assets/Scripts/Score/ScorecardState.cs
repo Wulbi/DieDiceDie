@@ -54,6 +54,20 @@ namespace DieDiceDie.Score
             BonusValue = enabled ? value : 0;
         }
 
+        /// <summary>An independent copy (same slots, recorded scores, dice scores and bonus setting).</summary>
+        public ScorecardState Copy()
+        {
+            var copy = new ScorecardState(scores.Length);
+            Array.Copy(scores, copy.scores, scores.Length);
+            Array.Copy(diceScores, copy.diceScores, diceScores.Length);
+            copy.RecordedCount = RecordedCount;
+            copy.scoreSum = scoreSum;
+            copy.DiceSubtotal = DiceSubtotal;
+            copy.BonusThreshold = BonusThreshold;
+            copy.BonusValue = BonusValue;
+            return copy;
+        }
+
         public int? GetScore(int slotIndex)
         {
             ValidateSlot(slotIndex);

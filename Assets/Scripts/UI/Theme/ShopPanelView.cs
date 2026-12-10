@@ -18,6 +18,9 @@ namespace DieDiceDie.UI
 
         public static string Text(string key, params object[] args) => Localization.Get("ui.shop.panel." + key, args);
 
+        /// <summary>A shop use's price: "Free" while a free use is left, otherwise "Credits n".</summary>
+        public static string Price(int cost) => DieDiceDie.Shop.StickerPrinterView.ReprintLabel(cost);
+
         public static bool Owns(UIPanelType type) => type == UIPanelType.SHOP_PANEL || type == UIPanelType.DICE_SHOP_PANEL
             || type == UIPanelType.PENCIL_SHOP_PANEL || type == UIPanelType.STICKER_SHOP_PANEL;
 

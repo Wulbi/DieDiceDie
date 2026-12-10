@@ -23,6 +23,7 @@ namespace DieDiceDie.Rolls
             var dice = request.RollingFaceValues;
             var records = new List<DieRollRecord>(dice.Count);
             var indices = new int[dice.Count];
+            var resolved = new List<int>(dice.Count);
 
             for (int d = 0; d < dice.Count; d++)
             {
@@ -32,8 +33,13 @@ namespace DieDiceDie.Rolls
                 var baseProbs = Normalize(weights);
 
                 var modules = new List<string>();
+                List<string> noOps = null;
                 foreach (var adjuster in adjusters)
-                    if (adjuster.Adjust(request, d, weights)) modules.Add(adjuster.Name);
+                {
+                    if (adjuster.Adjust(request, d, resolved.ToArray(), weights)) modules.Add(adjuster.Name);
+                    else if (adjuster is IRollAdjusterNoOp reporter && reporter.LastCallWasNoOp)
+                        (noOps ??= new List<string>()).Add(adjuster.Name);
+                }
 
                 var finalProbs = Normalize(weights);
                 double total = Sum(weights);
@@ -50,12 +56,14 @@ namespace DieDiceDie.Rolls
                 }
 
                 indices[d] = pick;
+                resolved.Add(faces[pick]);
                 records.Add(new DieRollRecord
                 {
                     FaceValues = faces,
                     BaseProbabilities = baseProbs,
                     FinalProbabilities = finalProbs,
                     Modules = modules.ToArray(),
+                    NoOpModules = noOps != null ? noOps.ToArray() : Array.Empty<string>(),
                     FaceIndex = pick,
                     Value = faces[pick],
                 });

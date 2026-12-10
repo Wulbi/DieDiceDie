@@ -183,17 +183,15 @@ namespace DieDiceDie.Shop
             if (_focused == null)
                 return;
 
-            ShopMachine machine = _focused;
             _focused = null;
             ShopPanel.SuppressFinishForCurrentFrame();
             UIManager.Instance.ClosePanel(_focusedPanel);
             HideModalBlocker();
-            machine.OnBack();
             stage.Overview();
             FocusChanged?.Invoke();
         }
 
-        /// <summary>Opens a machine's choices without invoking its legacy 3D purchase controls.</summary>
+        /// <summary>Focuses a machine and opens its selection panel.</summary>
         public bool TryOpen(ShopMachine machine)
         {
             var game = GameManager.Instance;
@@ -215,18 +213,8 @@ namespace DieDiceDie.Shop
 
         public static bool TryGetPanelType(ShopMachine machine, out UIPanelType panelType)
         {
-            if (machine is GachaMachine)
-                panelType = UIPanelType.DICE_SHOP_PANEL;
-            else if (machine is PencilSharpenerMachine)
-                panelType = UIPanelType.PENCIL_SHOP_PANEL;
-            else if (machine is StickerPrinterMachine)
-                panelType = UIPanelType.STICKER_SHOP_PANEL;
-            else
-            {
-                panelType = default;
-                return false;
-            }
-            return true;
+            panelType = machine != null ? machine.PanelType : default;
+            return machine != null;
         }
 
         void ShowModalBlocker()
@@ -256,10 +244,8 @@ namespace DieDiceDie.Shop
             if (_focused == null)
                 return;
 
-            ShopMachine machine = _focused;
             _focused = null;
             UIManager.Instance.ClosePanel(_focusedPanel);
-            machine.OnBack();
             FocusChanged?.Invoke();
         }
 

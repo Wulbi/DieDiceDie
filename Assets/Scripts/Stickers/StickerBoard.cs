@@ -14,6 +14,8 @@ namespace DieDiceDie.Stickers
 
         public IReadOnlyList<StickerId> Applied => _applied;
         public IReadOnlyList<ICategoryScoreModifier> Modifiers => _modifiers;
+        /// <summary>What the applied stickers add up to outside the score pipeline (rerolls, credits, reprints).</summary>
+        public StickerTotals Totals { get; private set; } = StickerTotals.None;
         public event Action ModifiersChanged;
 
         public void Configure(StickerTuning tuning)
@@ -45,29 +47,10 @@ namespace DieDiceDie.Stickers
 
         void Rebuild()
         {
+            StickerTotals totals = StickerTotals.Of(_applied, _tuning);
+            Totals = totals;
             _modifiers.Clear();
-            var multipliers = new Dictionary<YachtPointEnum, double>();
-
-            foreach (StickerId id in _applied)
-            {
-                switch (id.Effect)
-                {
-                    case StickerEffect.CategoryFlat:
-                        _modifiers.Add(new FlatCategoryBonusModifier(id.Category, _tuning.categoryFlatBonus, 0));
-                        break;
-                    case StickerEffect.AllFlat:
-                        _modifiers.Add(new AllFlatBonusModifier(_tuning.allFlatBonus, 0));
-                        break;
-                    case StickerEffect.CategoryMult:
-                        multipliers.TryGetValue(id.Category, out double current);
-                        multipliers[id.Category] = (current == 0 ? 1.0 : current) * _tuning.MultiplierFor(id.Category);
-                        break;
-                }
-            }
-
-            foreach (KeyValuePair<YachtPointEnum, double> pair in multipliers)
-                _modifiers.Add(new CategoryMultiplierModifier(pair.Key, pair.Value, 100));
-
+            totals.CopyModifiersTo(_modifiers);
             ModifiersChanged?.Invoke();
         }
     }

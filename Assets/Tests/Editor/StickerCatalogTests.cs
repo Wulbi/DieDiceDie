@@ -6,9 +6,9 @@ using NUnit.Framework;
 public class StickerCatalogTests
 {
     [Test]
-    public void Catalog_Has28UniqueStickers()
+    public void Catalog_Has29UniqueStickers()
     {
-        Assert.AreEqual(28, StickerCatalog.All.Count);
+        Assert.AreEqual(29, StickerCatalog.All.Count);
         var keys = new HashSet<string>();
         int common = 0;
         foreach (var id in StickerCatalog.All)
@@ -16,11 +16,27 @@ public class StickerCatalogTests
             Assert.IsTrue(keys.Add(id.Key), "duplicate key " + id.Key);
             if (id.IsCommon) common++;
         }
-        Assert.AreEqual(4, common);
+        Assert.AreEqual(5, common);
         Assert.AreEqual("ONES.flat", StickerCatalog.All[0].Key);
         Assert.AreEqual("ONES.mult", StickerCatalog.All[1].Key);
         Assert.AreEqual("common.free_reprint", StickerCatalog.All[24].Key);
         Assert.AreEqual("common.all_flat", StickerCatalog.All[27].Key);
+        Assert.AreEqual("common.shop_discount", StickerCatalog.All[28].Key);
+    }
+
+    [Test]
+    public void Catalog_HasDiscountSticker() => Assert.AreEqual(29, StickerCatalog.All.Count);
+
+    [Test]
+    public void Discount_HasOwnKeyAndText()
+    {
+        var discount = StickerId.Common(StickerEffect.ShopDiscount);
+        var allFlat = StickerId.Common(StickerEffect.AllFlat);
+        Assert.AreEqual("common.shop_discount", discount.Key);
+        Assert.AreNotEqual(allFlat.Key, discount.Key);
+        // Until the table has a sticker.shop_discount row, Localization returns the key itself: still not AllFlat's text.
+        var t = new StickerTuning();
+        Assert.AreNotEqual(StickerText.Describe(allFlat, t), StickerText.Describe(discount, t));
     }
 
     [Test]
@@ -71,9 +87,9 @@ public class StickerCatalogTests
     public void AllD6PoolUnchanged()
     {
         var pool = StickerCatalog.PoolFor(6, StickerTestProfiles.Original);
-        Assert.AreEqual(28, pool.Count);
-        for (int i = 0; i < 28; i++) Assert.AreEqual(StickerCatalog.All[i], pool[i]);
-        Assert.AreEqual(28, StickerCatalog.PoolFor(6, null).Count);
+        Assert.AreEqual(29, pool.Count);
+        for (int i = 0; i < 29; i++) Assert.AreEqual(StickerCatalog.All[i], pool[i]);
+        Assert.AreEqual(29, StickerCatalog.PoolFor(6, null).Count);
     }
 
     [Test]
@@ -143,12 +159,18 @@ public class StickerCatalogTests
         Assert.AreEqual("Ones ×4", StickerText.Describe(StickerId.Mult(YachtPointEnum.ONES), te));
         Assert.AreEqual("Fives ×1.6", StickerText.Describe(StickerId.Mult(YachtPointEnum.FIVES), te));
         Assert.AreEqual("Credit gain +25%", StickerText.Describe(StickerId.Common(StickerEffect.CreditGain), te));
+        Assert.AreEqual("Free shop use +1", StickerText.Describe(StickerId.Common(StickerEffect.ShopFreeReprint), te));
+        Assert.AreEqual("Shop prices −25%", StickerText.Describe(StickerId.Common(StickerEffect.ShopDiscount), te));
         DieDiceDie.Localization.Language = "ko";
         var t = new StickerTuning();
         Assert.AreEqual("포 카드 +5", StickerText.Describe(StickerId.Flat(YachtPointEnum.FOURKIND), t));
         Assert.AreEqual("에이스 ×4", StickerText.Describe(StickerId.Mult(YachtPointEnum.ONES), t));
         Assert.AreEqual("파이브 ×1.6", StickerText.Describe(StickerId.Mult(YachtPointEnum.FIVES), t));
         Assert.AreEqual("크레딧 획득 +25%", StickerText.Describe(StickerId.Common(StickerEffect.CreditGain), t));
-        Assert.AreEqual("상점 무료 다시 뽑기 +1", StickerText.Describe(StickerId.Common(StickerEffect.ShopFreeReprint), t));
+        Assert.AreEqual("상점 무료 이용 +1", StickerText.Describe(StickerId.Common(StickerEffect.ShopFreeReprint), t));
+        Assert.AreEqual("상점 가격 −25%", StickerText.Describe(StickerId.Common(StickerEffect.ShopDiscount), t));
+        // The live pricing decides the percentage (GameManager passes its ShopPricing).
+        var pricing = new DieDiceDie.Shop.Offers.ShopPricing { discountPercentPerSticker = 30 };
+        Assert.AreEqual("상점 가격 −30%", StickerText.Describe(StickerId.Common(StickerEffect.ShopDiscount), t, pricing));
     }
 }

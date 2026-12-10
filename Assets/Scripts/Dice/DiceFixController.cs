@@ -53,7 +53,7 @@ namespace DieDiceDie.Dice
                 return;
             }
 
-            if (!CanFixDie(die))
+            if (!CanFixDie(die) || !HoldRules.CanHoldAnother(GetFixedDice().Count))
                 return;
 
             DiceFixSlot slot = GetFirstEmptySlot();

@@ -93,13 +93,13 @@ public class GameMasterScoreProfileTests
         Object.DestroyImmediate(profile);
     }
 
-    [Test]
-    public void ShippedProfileStillFive()
+    // Task 15 calibration (SimBands.Default): Veteran rolls six D20; the others roll five dice.
+    [TestCase(1, 5)]
+    [TestCase(3, 5)]
+    [TestCase(5, 6)]
+    public void ShippedProfileDiceCount(int duel, int expected)
     {
-        for (int duel = 1; duel <= 5; duel++)
-        {
-            Assert.That(Load().TrySelectBand(new System.Random(duel), Slots, duel, out var band), Is.True);
-            Assert.That(band.DiceCount, Is.EqualTo(5), band.DisplayName);
-        }
+        Assert.That(Load().TrySelectBand(new System.Random(duel), Slots, duel, out var band), Is.True);
+        Assert.That(band.DiceCount, Is.EqualTo(expected), band.DisplayName);
     }
 }

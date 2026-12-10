@@ -125,4 +125,21 @@ public class ScorecardStateTests
         Assert.That(card.GetScore(0), Is.Null);
         Assert.That(card.DiceSubtotal, Is.Zero);
     }
+
+    [Test]
+    public void CopyKeepsDiceScoresAndBonus()
+    {
+        var card = new ScorecardState(2);
+        card.SetBonus(10, 35);
+        card.TryRecord(0, 14, 9);
+
+        ScorecardState copy = card.Copy();
+        Assert.That(copy.Total, Is.EqualTo(14));
+        Assert.That(copy.GetDiceScore(0), Is.EqualTo(9));
+        Assert.That(copy.TotalIfRecorded(3, 1), Is.EqualTo(14 + 3 + 35));
+
+        copy.TryRecord(1, 1, 1);
+        Assert.That(copy.Total, Is.EqualTo(15 + 35));
+        Assert.That(card.Total, Is.EqualTo(14), "the original is untouched");
+    }
 }
