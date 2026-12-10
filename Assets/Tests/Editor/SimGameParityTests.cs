@@ -74,6 +74,9 @@ namespace DieDiceDie.Tests
             int turns = player.Categories.Count;
             var playerSheet = new ScorecardState(turns);
             var nullSheet = new ScorecardState(turns);
+            // As GameManager.ApplySubtotalBonus does for both cards.
+            playerSheet.SetBonus(SubtotalBonusRules.Threshold(player.Categories), SubtotalBonusRules.BonusValue());
+            nullSheet.SetBonus(SubtotalBonusRules.Threshold(nullCategories), SubtotalBonusRules.BonusValue());
             var side = new GameSide();
 
             for (int turn = 1; turn <= turns; turn++)
@@ -121,7 +124,7 @@ namespace DieDiceDie.Tests
                 int slot = s.Bot.ChooseSlot(player.Categories, playerSheet, values, playerEngine);
                 ScoreResult score = evaluator.Evaluate(new ScoreContext(player.Categories[slot], values));
                 Assert.That(score.IsValid, Is.True);
-                Assert.That(playerSheet.TryRecord(slot, score.DisplayScore), Is.True);
+                Assert.That(playerSheet.TryRecord(slot, score.DisplayScore, score.BaseScore), Is.True);
 
                 side.DdaStrengths.Add(game.Start.SignedStrength);
                 NullTurnResult plan = game.PlanNullTurn(nullFaces, nullCategories, nullSheet, band.RerollsPerTurn,

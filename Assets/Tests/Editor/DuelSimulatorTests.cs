@@ -71,6 +71,26 @@ namespace DieDiceDie.Tests
             Assert.IsTrue(differs, "another seed should give another duel");
         }
 
+        [Test] public void SubtotalBonus_CountsInBothTotals()
+        {
+            for (int seed = 0; seed < 5; seed++)
+            {
+                DuelRecord r = DuelSimulator.Play(Setup(seed));
+
+                // Start card and the Standard band both hold Ones..Sixes: 3 + 6 + ... + 18 = 63.
+                Assert.AreEqual(63, r.PlayerSheet.BonusThreshold, $"seed {seed}");
+                Assert.AreEqual(63, r.NullSheet.BonusThreshold, $"seed {seed}");
+                foreach (DieDiceDie.Score.ScorecardState sheet in new[] { r.PlayerSheet, r.NullSheet })
+                {
+                    int sum = 0;
+                    for (int slot = 0; slot < sheet.SlotCount; slot++)
+                        sum += sheet.GetScore(slot) ?? 0;
+                    Assert.AreEqual(sheet.DiceSubtotal >= 63, sheet.BonusEarned, $"seed {seed}");
+                    Assert.AreEqual(sum + (sheet.BonusEarned ? 35 : 0), sheet.Total, $"seed {seed}");
+                }
+            }
+        }
+
         [Test] public void SixTurnsEach_AllSlotsFilled()
         {
             for (int seed = 0; seed < 5; seed++)

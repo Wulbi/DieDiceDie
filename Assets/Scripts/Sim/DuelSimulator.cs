@@ -67,7 +67,8 @@ namespace DieDiceDie.Sim
             List<ICategoryScoreModifier> modifiers = StickerModifiers.Build(player.Stickers, null);
             ScoreFunction playerScore = ScoreFunctions.From(new YachtScoreEvaluator(() => modifiers));
             var playerEngine = new ExpectedValueEngine(playerScore);
-            var nullEngine = new ExpectedValueEngine(ScoreFunctions.Plain());
+            ScoreFunction diceScore = ScoreFunctions.Plain();
+            var nullEngine = new ExpectedValueEngine(diceScore);
 
             var nullFaces = new List<int[]>(band.Dice.Length);
             foreach (var kind in band.Dice)
@@ -81,6 +82,9 @@ namespace DieDiceDie.Sim
                 PlayerSheet = new ScorecardState(turns),
                 NullSheet = new ScorecardState(turns),
             };
+            // Same subtotal bonus as the game: each card's own slots set its threshold, and totals include it once earned.
+            record.PlayerSheet.SetBonus(SubtotalBonusRules.Threshold(player.Categories), SubtotalBonusRules.BonusValue());
+            record.NullSheet.SetBonus(SubtotalBonusRules.Threshold(band.Categories), SubtotalBonusRules.BonusValue());
 
             NearMissAdjuster nearMiss = s.Condition.NearMiss;
             nearMiss?.ResetCounts();
@@ -90,7 +94,7 @@ namespace DieDiceDie.Sim
                 // Spec 5.3.1: one reading per turn, taken before either side plays it, so both compare at equal progress.
                 TurnStartReading start = TurnStartReading.Take(s.Duel, turn, record.PlayerSheet.Total,
                     record.NullSheet.Total, s.Dda);
-                PlayPlayerTurn(s, start, playerScore, playerEngine, record);
+                PlayPlayerTurn(s, start, playerScore, diceScore, playerEngine, record);
                 PlayNullTurn(s, start, nullFaces, nullEngine, record);
             }
 
@@ -106,8 +110,8 @@ namespace DieDiceDie.Sim
             return record;
         }
 
-        static void PlayPlayerTurn(DuelSetup s, TurnStartReading start, ScoreFunction score, ExpectedValueEngine engine,
-            DuelRecord record)
+        static void PlayPlayerTurn(DuelSetup s, TurnStartReading start, ScoreFunction score, ScoreFunction diceScore,
+            ExpectedValueEngine engine, DuelRecord record)
         {
             PlayerLoadout player = s.Player;
             IReadOnlyList<int[]> faces = player.DiceFaces;
@@ -154,7 +158,8 @@ namespace DieDiceDie.Sim
             int chosen = s.Bot.ChooseSlot(player.Categories, sheet, values, engine);
             if (chosen < 0 || chosen >= sheet.SlotCount || sheet.GetScore(chosen).HasValue)
                 throw new InvalidOperationException($"The bot chose slot {chosen}, which is not an open slot.");
-            sheet.TryRecord(chosen, score(player.Categories[chosen], values));
+            // Stickers change the score but never the dice score the bonus is judged on.
+            sheet.TryRecord(chosen, score(player.Categories[chosen], values), diceScore(player.Categories[chosen], values));
         }
 
         static void RollPlayer(DuelSetup s, TurnStartReading start, IReadOnlyList<int[]> faces, List<int> rolling,
