@@ -19,16 +19,18 @@ namespace DieDiceDie
     {
         const int SlotCount = 3;
 
-        readonly GameObject[] _slots = new GameObject[SlotCount];
-        readonly RawImage[] _slotArt = new RawImage[SlotCount];
-        readonly AspectRatioFitter[] _slotAspect = new AspectRatioFitter[SlotCount];
-        readonly TMP_Text[] _slotText = new TMP_Text[SlotCount];
-        readonly Button[] _pickButtons = new Button[SlotCount];
-        Button _reprintButton;
-        TMP_Text _reprintLabel;
-        TMP_Text _creditsLabel;
-        TMP_Text _pickedLabel;
-        bool viewBuilt;
+        // The whole view is in the prefab: three sticker cards, the picked line, reprint, credits and back.
+        [SerializeField] GameObject[] _slots = new GameObject[SlotCount];
+        [SerializeField] RawImage[] _slotArt = new RawImage[SlotCount];
+        [SerializeField] AspectRatioFitter[] _slotAspect = new AspectRatioFitter[SlotCount];
+        [SerializeField] TMP_Text[] _slotName = new TMP_Text[SlotCount];
+        [SerializeField] TMP_Text[] _slotText = new TMP_Text[SlotCount];
+        [SerializeField] Button[] _pickButtons = new Button[SlotCount];
+        [SerializeField] Button _reprintButton;
+        [SerializeField] TMP_Text _reprintLabel;
+        [SerializeField] TMP_Text _creditsLabel;
+        [SerializeField] TMP_Text _pickedLabel;
+        [SerializeField] Button _backButton;
         bool _working;
         bool _lastUiPaused;
 
@@ -46,8 +48,6 @@ namespace DieDiceDie
         {
             base.OnEnter(datas);
             gameObject.SetActive(true);
-            if (!viewBuilt)
-                BuildView();
             Subscribe();
             Refresh();
         }
@@ -102,53 +102,20 @@ namespace DieDiceDie
             _growth = null;
         }
 
-        void BuildView()
+        void Awake()
         {
-            viewBuilt = true;
-            var panel = (RectTransform)transform;
-            ShopPanelView.Configure(panel);
-            ShopPanelView.Heading(panel, "ui.shop.panel.sticker.title");
-
             for (int i = 0; i < SlotCount; i++)
             {
                 int index = i;
-                float left = 0.065f + i * 0.295f;
-                var slot = ShopPanelView.Card("StickerSlot" + i, panel,
-                    new Vector2(left, 0.25f), new Vector2(left + 0.28f, 0.825f));
-                _slots[i] = slot.gameObject;
-
-                var artFrame = DieDiceDie.UI.CasinoUI.Rect("StickerArtFrame", slot,
-                    new Vector2(0.12f, 0.44f), new Vector2(0.88f, 0.94f));
-                var artRect = DieDiceDie.UI.CasinoUI.Rect("StickerArt", artFrame, Vector2.zero, Vector2.one);
-                var art = artRect.gameObject.AddComponent<RawImage>();
-                art.raycastTarget = false;
-                _slotArt[i] = art;
-                var aspect = artRect.gameObject.AddComponent<AspectRatioFitter>();
-                aspect.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
-                _slotAspect[i] = aspect;
-
-                _slotText[i] = DieDiceDie.UI.CasinoUI.Label("StickerText" + i, slot,
-                    new Vector2(0.06f, 0.23f), new Vector2(0.94f, 0.43f), string.Empty, 26f,
-                    DieDiceDie.UI.CasinoTheme.Ink, TextAlignmentOptions.Center);
-                _pickButtons[i] = DieDiceDie.UI.CasinoUI.Button("PickSticker" + i, slot,
-                    new Vector2(0.12f, 0.055f), new Vector2(0.88f, 0.195f),
-                    ShopPanelView.Text("choose"), () => Pick(index));
+                _pickButtons[i].onClick.AddListener(() => Pick(index));
             }
-
-            _pickedLabel = DieDiceDie.UI.CasinoUI.Label("StickerPicked", panel, new Vector2(0.05f, 0.145f),
-                new Vector2(0.95f, 0.215f), string.Empty, 28f,
-                DieDiceDie.UI.CasinoTheme.Ink, TextAlignmentOptions.Center);
-
-            _reprintButton = DieDiceDie.UI.CasinoUI.Button("ReprintStickers", panel, new Vector2(0.06f, 0.045f),
-                new Vector2(0.39f, 0.13f), string.Empty, Reprint);
-            _reprintLabel = _reprintButton.GetComponentInChildren<TMP_Text>(true);
-            _creditsLabel = ShopPanelView.Credits(panel, new Vector2(0.43f, 0.045f), new Vector2(0.70f, 0.13f));
-            ShopPanelView.Back(panel, OnClose);
+            _reprintButton.onClick.AddListener(Reprint);
+            _backButton.onClick.AddListener(OnClose);
         }
 
         void Refresh()
         {
-            if (!viewBuilt || _working)
+            if (_working)
                 return;
 
             var game = GameManager.Instance;
@@ -178,7 +145,9 @@ namespace DieDiceDie
                 bool hasArt = texture != null && uv.width > 0f && uv.height > 0f;
                 _slotArt[i].enabled = hasArt;
                 _slotAspect[i].aspectRatio = hasArt ? uv.width * texture.width / (uv.height * texture.height) : 1f;
-                _slotText[i].text = StickerText.Describe(id, game.StickerTuning, game.ShopPricing);
+                SlotTexts(id, game.StickerTuning, out string name, out string description, game.ShopPricing);
+                _slotName[i].text = name;
+                _slotText[i].text = description;
                 _pickButtons[i].interactable = !picked;
                 bool chosen = picked && ReferenceEquals(strip, _pickedStrip) && i == _pickedIndex;
                 _slotArt[i].color = picked && !chosen ? new Color(1f, 1f, 1f, 0.45f) : Color.white;
@@ -199,11 +168,25 @@ namespace DieDiceDie
             if (!picked)
                 _pickedLabel.text = ShopPanelView.Text(hasStrip ? "sticker.hint" : "sticker.empty");
             else if (ReferenceEquals(strip, _pickedStrip))
-                _pickedLabel.text = ShopPanelView.Text("sticker.picked_detail",
-                    StickerText.Describe(_pickedId, game.StickerTuning, game.ShopPricing));
+                _pickedLabel.text = PickedDetail(_pickedId, game.StickerTuning, game.ShopPricing);
             else
                 _pickedLabel.text = ShopPanelView.Text("sticker.picked");
             CasinoTheme.Apply(transform);
+        }
+
+        /// <summary>What a card shows: the sticker's name and, below it, its effect (with the live shop pricing).</summary>
+        internal static void SlotTexts(StickerId id, StickerTuning tuning, out string name, out string description,
+            ShopPricing pricing = null)
+        {
+            name = StickerText.Name(id);
+            description = StickerText.Describe(id, tuning, pricing);
+        }
+
+        /// <summary>The line under the cards once a sticker is picked: its name and effect.</summary>
+        internal static string PickedDetail(StickerId id, StickerTuning tuning, ShopPricing pricing = null)
+        {
+            return ShopPanelView.Text("sticker.picked_detail", StickerText.Name(id),
+                StickerText.Describe(id, tuning, pricing));
         }
 
         void Pick(int index)

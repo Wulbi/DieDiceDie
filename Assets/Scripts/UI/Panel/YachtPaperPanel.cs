@@ -16,9 +16,6 @@ namespace DieDiceDie
         
         [SerializeField] TMP_Text totalPointText;
 
-        [Header("Actions")]
-        [SerializeField] SimpleButton gameEndButton;
-
         readonly List<GameObject> _spawnedPanels = new();
 
         public override UIPanelType TypeOfPanel => UIPanelType.YACHT_PANEL;
@@ -107,7 +104,6 @@ namespace DieDiceDie
             {
                 GameManager.Instance.CategoryScoresChanged += RefreshTotalPoint;
                 GameManager.Instance.YachtPointTypesChanged += HandleYachtPointTypesChanged;
-                GameManager.Instance.DuelChanged += RefreshGameEndButton;
             }
 
             EventManager.Instance.AddListener(GameProgressEventType.LOOP_ENDED, RefreshTotalPoint);
@@ -115,8 +111,6 @@ namespace DieDiceDie
             ApplyPointTypesFromGameManager();
             RebuildPointPanels();
             RefreshTotalPoint();
-            BindGameEndButton();
-            RefreshGameEndButton();
         }
 
         void OnDisable()
@@ -130,11 +124,7 @@ namespace DieDiceDie
             {
                 GameManager.Instance.CategoryScoresChanged -= RefreshTotalPoint;
                 GameManager.Instance.YachtPointTypesChanged -= HandleYachtPointTypesChanged;
-                GameManager.Instance.DuelChanged -= RefreshGameEndButton;
             }
-
-            if (gameEndButton != null)
-                gameEndButton.OnClick -= OnGameEndButtonClicked;
         }
 
         void HandleYachtPointTypesChanged()
@@ -169,65 +159,9 @@ namespace DieDiceDie
             if (panelCatalog == null)
                 panelCatalog = Resources.Load<YachtPointPanelCatalog>("YachtPointPanelCatalog");
 
+            // The "Player Heading" label is in the prefab. (The forfeit button is gone: leaving a run will be a
+            // main-menu button on the game panel.)
             ResolvePointRoots();
-            EnsureGameEndButtonReceivesClicks();
-            if (totalPointText != null)
-            {
-                TMP_Text heading = Instantiate(totalPointText, transform, false);
-                heading.name = "Player Heading";
-                heading.gameObject.AddComponent<LocalizedText>().SetKey("ui.scorecard.heading");
-                heading.alignment = TextAlignmentOptions.Center;
-                heading.raycastTarget = false;
-                heading.enableAutoSizing = true;
-                heading.fontSizeMin = 14f;
-                heading.fontSizeMax = 34f;
-                var rect = heading.rectTransform;
-                rect.anchorMin = new Vector2(0.06f, 0.86f);
-                rect.anchorMax = new Vector2(0.94f, 0.97f);
-                rect.offsetMin = rect.offsetMax = Vector2.zero;
-            }
-        }
-
-        void EnsureGameEndButtonReceivesClicks()
-        {
-            if (gameEndButton == null)
-                return;
-
-            foreach (TMP_Text label in gameEndButton.GetComponentsInChildren<TMP_Text>(true))
-            {
-                var localized = label.GetComponent<LocalizedText>();
-                if (localized == null)
-                    localized = label.gameObject.AddComponent<LocalizedText>();
-                localized.SetKey("ui.duel.forfeit");
-                label.raycastTarget = false;
-            }
-        }
-
-        void BindGameEndButton()
-        {
-            if (gameEndButton == null)
-                return;
-
-            gameEndButton.OnClick -= OnGameEndButtonClicked;
-            gameEndButton.OnClick += OnGameEndButtonClicked;
-        }
-
-        void OnGameEndButtonClicked()
-        {
-            if (GameManager.Instance == null)
-                return;
-
-            GameManager.Instance.ForfeitRun();
-        }
-
-        void RefreshGameEndButton()
-        {
-            if (gameEndButton == null)
-                return;
-
-            bool canForfeit = GameManager.Instance != null && GameManager.Instance.CanForfeit;
-            gameEndButton.SetInteractable(canForfeit);
-            gameEndButton.gameObject.SetActive(canForfeit);
         }
 
         void OnDestroy()

@@ -111,6 +111,22 @@ namespace DieDiceDie.UI
             Changed?.Invoke();
         }
 
+        /// <summary>
+        /// Puts the theme fonts on every label under <paramref name="root"/>. Prefabs cannot keep them: the fonts are
+        /// built at run time from the TTF files, so a prefab's labels hold TMP's default font until this runs.
+        /// </summary>
+        public static void ApplyFonts(Transform root)
+        {
+            if (root == null)
+                return;
+            foreach (var label in root.GetComponentsInChildren<TMP_Text>(true))
+            {
+                var themed = FontFor(label.name);
+                if (themed != null)
+                    label.font = themed;
+            }
+        }
+
         public static void Apply(Transform root, bool paper = false)
         {
             if (root == null)

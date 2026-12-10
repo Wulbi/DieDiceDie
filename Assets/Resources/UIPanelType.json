@@ -31,6 +31,22 @@
     {
       "panelTypeString": "STICKER_SHOP_PANEL",
       "path": "UI/Panel/StickerShopPanel"
+    },
+    {
+      "panelTypeString": "SETTINGS_PANEL",
+      "path": "UI/Panel/SettingsPanel"
+    },
+    {
+      "panelTypeString": "DIALOGUE_PANEL",
+      "path": "UI/Panel/DialoguePanel"
+    },
+    {
+      "panelTypeString": "RUN_RESULT_PANEL",
+      "path": "UI/Panel/RunResultPanel"
+    },
+    {
+      "panelTypeString": "RETURN_TO_MENU_PANEL",
+      "path": "UI/Panel/ReturnToMenuPanel"
     }
   ]
 }

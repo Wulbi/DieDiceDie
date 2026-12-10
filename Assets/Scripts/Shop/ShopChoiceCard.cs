@@ -40,49 +40,27 @@ namespace DieDiceDie.Shop
         const float ViewViewportY = 0.6f;
         const float ViewDepthShare = 0.7f;
 
-        Canvas _canvas;
-        RectTransform _rect;
-        TMP_Text _title;
-        RectTransform _buttons;
+        public const string PrefabPath = "UI/Elements/ShopChoiceCard";
+
+        [SerializeField] Canvas _canvas;
+        [SerializeField] TMP_Text _title;
+        [SerializeField] RectTransform _buttons;
         Camera _camera;
+
+        RectTransform Rect => (RectTransform)transform;
 
         public bool IsShown => gameObject.activeSelf;
 
-        /// <summary>Makes a hidden card under <paramref name="parent"/>.</summary>
+        /// <summary>Makes a hidden card from Resources/UI/Elements/ShopChoiceCard under <paramref name="parent"/>.</summary>
         public static ShopChoiceCard Create(Transform parent, string name = "ChoiceCard")
         {
-            var go = new GameObject(name, typeof(RectTransform));
-            go.SetActive(false);
-            go.transform.SetParent(parent, false);
-            var card = go.AddComponent<ShopChoiceCard>();
-            card.Build();
+            var prefab = Resources.Load<ShopChoiceCard>(PrefabPath);
+            if (prefab == null)
+                throw new InvalidOperationException($"Missing Resources/{PrefabPath}.");
+            var card = Instantiate(prefab, parent, false);
+            card.name = name;
+            card.gameObject.SetActive(false);
             return card;
-        }
-
-        void Build()
-        {
-            _rect = (RectTransform)transform;
-            _canvas = gameObject.AddComponent<Canvas>();
-            _canvas.renderMode = RenderMode.WorldSpace;
-            gameObject.AddComponent<GraphicRaycaster>();
-
-            // The paper itself also catches clicks, so a click between the buttons does not reach the machine.
-            var paper = gameObject.AddComponent<Image>();
-            Sprite sprite = CasinoTheme.PaperSprite;
-            if (sprite != null)
-            {
-                paper.sprite = sprite;
-                paper.type = sprite.border.sqrMagnitude > 0f ? Image.Type.Sliced : Image.Type.Simple;
-                paper.color = Color.white;
-            }
-            else
-            {
-                paper.color = CasinoTheme.Paper;
-            }
-
-            _title = CasinoUI.Label("CardTitle", transform, Vector2.zero, Vector2.one, string.Empty, 34f,
-                CasinoTheme.Ink, TextAlignmentOptions.Center);
-            _buttons = CasinoUI.Rect("Buttons", transform, Vector2.zero, Vector2.one);
         }
 
         /// <summary>
@@ -98,11 +76,12 @@ namespace DieDiceDie.Shop
             int rows = (count + columns - 1) / columns;
             float height = Padding * 2f + TitleHeight + rows * ButtonHeight + Math.Max(0, rows - 1) * ButtonGap
                 + (rows > 0 ? ButtonGap : 0f);
-            _rect.sizeDelta = new Vector2(CanvasWidth, height);
+            Rect.sizeDelta = new Vector2(CanvasWidth, height);
             _camera = viewCamera;
             _canvas.worldCamera = viewCamera;
 
             _title.text = title;
+            _title.font = CasinoTheme.FontFor(_title.name);
             Place(_title.rectTransform, Padding, TitleHeight, height);
 
             ClearButtons();
