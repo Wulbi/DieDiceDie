@@ -10,7 +10,8 @@ namespace DieDiceDie.Sim
     {
         /// <summary>
         /// Which dice to hold before the next reroll (keep[i] true = die i stays). Holding every die stops
-        /// the turn. Only asked while <paramref name="rerollsLeft"/> &gt; 0.
+        /// the turn; otherwise at most <see cref="DieDiceDie.Dice.HoldRules.MaxHeldDice"/> dice may be held
+        /// (<see cref="DuelSimulator"/> refuses more). Only asked while <paramref name="rerollsLeft"/> &gt; 0.
         /// </summary>
         bool[] ChooseKeep(IReadOnlyList<int[]> faces, IReadOnlyList<int> values, int rerollsLeft,
             IReadOnlyList<YachtPointEnum> open, ExpectedValueEngine engine);

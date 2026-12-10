@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using DieDiceDie.Decision;
+using DieDiceDie.Dice;
 using DieDiceDie.Rolls;
 using DieDiceDie.Rolls.Adjust;
 using DieDiceDie.Score;
@@ -142,6 +143,9 @@ namespace DieDiceDie.Sim
                         rolling.Add(i);
                 }
 
+                if (!HoldRules.IsAllowedKeep(keep.Length - rolling.Count, keep.Length))
+                    throw new InvalidOperationException(
+                        $"The bot held {keep.Length - rolling.Count} dice; at most {HoldRules.MaxHeldDice} may be held for a reroll.");
                 if (rolling.Count == 0)
                     break;
                 RollPlayer(s, start, faces, rolling, values, rerollsLeft, intent, record);

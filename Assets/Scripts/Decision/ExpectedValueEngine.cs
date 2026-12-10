@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using DieDiceDie.Dice;
 using DieDiceDie.Score;
 using GameLogic.Enum;
 
@@ -65,6 +66,10 @@ namespace DieDiceDie.Decision
     /// category, or the same open categories) reuses the states earlier calls computed, and calls with
     /// the same face groups share one table of category scores. The least recently used searches are
     /// dropped past a memory budget.
+    ///
+    /// Holds follow <see cref="HoldRules"/>: a reroll keeps at most <see cref="HoldRules.MaxHeldDice"/> dice, at every
+    /// level of the search. Scores come from the score function, which takes each category's best five dice
+    /// (<see cref="YachtScoreRules.ScoredDiceCount"/>). Both rules are fixed, so they need no part in the cache keys.
     /// </summary>
     public sealed class ExpectedValueEngine
     {
@@ -96,8 +101,10 @@ namespace DieDiceDie.Decision
         }
 
         /// <summary>
-        /// Every keep pattern (index = bit mask, bit i = keep die i). Keeping all dice means stopping
-        /// now. Expected = value of the best slot after spending the remaining rerolls that way.
+        /// Every legal keep pattern (<see cref="HoldRules.IsAllowedKeep"/>), in bit-mask order (bit i = keep die i).
+        /// Keeping all dice means stopping now; holding more than <see cref="HoldRules.MaxHeldDice"/> dice for a
+        /// reroll is not offered, so with five or six dice every pattern is there and with seven the six-dice holds
+        /// are not. Expected = value of the best slot after spending the remaining rerolls that way.
         /// With no rerolls left only the stop option is returned.
         /// </summary>
         public IReadOnlyList<KeepOption> EvaluateKeeps(IReadOnlyList<int[]> faces, IReadOnlyList<int> values, int rerollsLeft, IReadOnlyList<YachtPointEnum> open)
@@ -115,15 +122,23 @@ namespace DieDiceDie.Decision
 
             int count = 1 << n;
             int all = count - 1;
-            var options = new KeepOption[count];
+            var options = new List<KeepOption>(count);
             for (int mask = 0; mask < count; mask++)
             {
                 var keep = new bool[n];
+                int kept = 0;
                 for (int i = 0; i < n; i++)
+                {
                     keep[i] = (mask & (1 << i)) != 0;
+                    if (keep[i])
+                        kept++;
+                }
+
+                if (!HoldRules.IsAllowedKeep(kept, n))
+                    continue;
 
                 double expected = mask == all ? stop : search.Solver.KeepValue(rerollsLeft, search.Encode(values, keep));
-                options[mask] = new KeepOption(keep, expected);
+                options.Add(new KeepOption(keep, expected));
             }
 
             return options;
@@ -770,7 +785,7 @@ namespace DieDiceDie.Decision
                 return value;
             }
 
-            /// <summary>Value of a full hand with `level` rerolls left: stop, or the best strict keep.</summary>
+            /// <summary>Value of a full hand with `level` rerolls left: stop, or the best strict keep of at most <see cref="HoldRules.MaxHeldDice"/> dice.</summary>
             public double Value(int level, long hand)
             {
                 if (level == 0)
@@ -812,7 +827,8 @@ namespace DieDiceDie.Decision
                 return value;
             }
 
-            // Best KeepValue over this partial (if it still has unknown dice) and every sub-multiset of it.
+            // Best KeepValue over this partial (if it still has unknown dice) and every sub-multiset of it, counting
+            // only keeps of at most HoldRules.MaxHeldDice dice (bigger partials are passed through to their subsets).
             double BestSub(int level, long partial)
             {
                 Memo memo = MemoAt(ref _best, level);
@@ -824,7 +840,9 @@ namespace DieDiceDie.Decision
             // BestSub of a partial missing from the memo. Every strict sub-multiset has an unknown die.
             double NewBestSub(int level, long partial, bool hasUnknown, Memo memo)
             {
-                double best = hasUnknown ? OpenKeepValue(level, partial) : double.NegativeInfinity;
+                double best = hasUnknown && Known(partial) <= HoldRules.MaxHeldDice
+                    ? OpenKeepValue(level, partial)
+                    : double.NegativeInfinity;
                 for (int g = 0; g < _groups.Length; g++)
                 {
                     Group group = _groups[g];
@@ -941,6 +959,15 @@ namespace DieDiceDie.Decision
             }
 
             int Unknown(long key, int g) => _groups[g].Count - _groups[g].Table.Size[IndexOf(key, g)];
+
+            // Dice with a known value in this key (the held dice, for a keep).
+            int Known(long key)
+            {
+                int known = 0;
+                for (int g = 0; g < _groups.Length; g++)
+                    known += _groups[g].Table.Size[IndexOf(key, g)];
+                return known;
+            }
 
             int IndexOf(long key, int g) =>
                 _packed ? (int)((key >> _shifts[g]) & _masks[g]) : (int)(key / _strides[g] % _groups[g].Table.Count);

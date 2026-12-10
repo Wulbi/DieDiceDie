@@ -7,6 +7,9 @@ namespace DieDiceDie.Tests
     /// <summary>
     /// The engine's results are bit-identical to the engine before its speed-up (Task 14b): digests of every
     /// result of <see cref="ExpectedValueEngineGoldenCases"/>, recorded from the old engine.
+    /// Task 17 (each category scores its best five dice, at most five dice held) changed only the cases with six or
+    /// seven dice ("keeps 7…", "categories…"); those were re-recorded then, and HoldCapTests checks the new rule
+    /// against brute force. Every five-dice case still carries the old engine's digest.
     /// </summary>
     public class ExpectedValueEngineGoldenTests
     {
@@ -15,12 +18,12 @@ namespace DieDiceDie.Tests
             { "keeps 5d6", (0xBD7D8FB30B6F2DA6UL, 804) },
             { "keeps 4d6+d8", (0xB220D3F12FFFC421UL, 804) },
             { "keeps odd", (0xB4C09ACFBC5F8D5FUL, 804) },
-            { "keeps 7mixed", (0xB3C0C4857C050AA5UL, 1950) },
-            { "keeps 7distinct sampled", (0x823475865277F0C7UL, 1950) },
-            { "keeps 7distinct mostly sampled", (0xBBDD3F948B21BAE7UL, 1950) },
+            { "keeps 7mixed", (0xE58F7C1F1F2C7563UL, 1845) },
+            { "keeps 7distinct sampled", (0x8FB5952A929A3B02UL, 1845) },
+            { "keeps 7distinct mostly sampled", (0xEC35F027159CD6C0UL, 1845) },
             { "keeps 4d6+d8 stickered", (0x83D033C24A1104F2UL, 804) },
-            { "categories", (0x5B84520C0192D064UL, 61) },
-            { "categories sampled", (0x56020A52DBA6E021UL, 61) },
+            { "categories", (0x961C694212AE0855UL, 61) },
+            { "categories sampled", (0x147C6ADE497A094EUL, 61) },
             { "slots", (0xB6E79AD255925C95UL, 132) },
             { "slots stickered", (0xF101C2DB8D718222UL, 132) },
         };

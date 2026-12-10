@@ -1,12 +1,16 @@
 using System;
 using System.Collections.Generic;
 using DieDiceDie.Decision;
+using DieDiceDie.Dice;
 using DieDiceDie.Score;
 using GameLogic.Enum;
 
 namespace DieDiceDie.Sim
 {
-    /// <summary>Baseline bot: holds each die with probability 1/2 and records in a uniformly random open slot.</summary>
+    /// <summary>
+    /// Baseline bot: holds each die with probability 1/2 (past <see cref="HoldRules.MaxHeldDice"/> held dice it lets
+    /// the lowest go, <see cref="HoldRules.Cap"/>) and records in a uniformly random open slot.
+    /// </summary>
     public sealed class RandomBot : IPlayerBot
     {
         readonly Random _random;
@@ -23,6 +27,7 @@ namespace DieDiceDie.Sim
             var keep = new bool[values.Count];
             for (int i = 0; i < keep.Length; i++)
                 keep[i] = _random.Next(2) == 0;
+            HoldRules.Cap(keep, values);
             return keep;
         }
 

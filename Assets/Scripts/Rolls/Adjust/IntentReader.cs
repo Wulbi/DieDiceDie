@@ -7,6 +7,8 @@ namespace DieDiceDie.Rolls.Adjust
     /// <summary>
     /// Reads which open categories the player's held dice point at (spec §5.3.3). Player-side
     /// adjusters help only these candidates; no held dice means no candidates (no intervention).
+    /// At most five dice are held (HoldRules.MaxHeldDice) and each category scores its best five
+    /// (YachtScoreRules.ScoredDiceCount), so every held die can belong to the candidate's five.
     /// </summary>
     public static class IntentReader
     {
@@ -86,7 +88,7 @@ namespace DieDiceDie.Rolls.Adjust
 
         /// <summary>
         /// At most two distinct values, none held more than three times. All-equal holds also fit,
-        /// because five of a kind scores as a Full House (YachtScoreRules.HasFullHouse).
+        /// because five of a kind scores as a Full House (YachtScoreRules.TryCalculate).
         /// </summary>
         static bool FitsFullHouse(IReadOnlyList<int> held)
         {

@@ -30,7 +30,8 @@ namespace DieDiceDie.Decision
 
     /// <summary>
     /// Plans Null's turn by expected value, allowing "plausible slack": at each keep decision any option
-    /// within the tolerance of the best is acceptable, and the one keeping the most dice is taken.
+    /// within the tolerance of the best is acceptable, and the one keeping the most dice is taken. The options
+    /// are <see cref="ExpectedValueEngine.EvaluateKeeps"/>'s, so Null holds at most five dice like the player.
     /// </summary>
     public static class NullTurnPlanner
     {
