@@ -87,7 +87,9 @@ namespace DieDiceDie.Tests
         }
 
         [TestCase(1, "Standard")]
+        [TestCase(2, "Skilled")]
         [TestCase(3, "Tactical")]
+        [TestCase(4, "Expert")]
         [TestCase(5, "Veteran")]
         public void DuelLog_KeepsRawBandName(int duel, string expected)
         {

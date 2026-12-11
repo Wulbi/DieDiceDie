@@ -24,12 +24,11 @@ namespace DieDiceDie.Sim
         };
 
         /// <summary>
-        /// Calibrated in Task 15 (docs/thesis/data/README.md, "밴드"): with roll condition none, the EV bot and the
-        /// StrategyFollow shop policy, the first duel of each band's range lands on the spec §11 target (duel 1 ≈ 75 %,
-        /// duel 3 ≈ 65 %, duel 5 ≈ 55 %). Duels 2 and 4 stay well above target: the player grows a lot in the shop
-        /// between two duels of the same band, and one band cannot match both (the user chose to revisit this with
-        /// one band per duel later). Later bands keep up with the player's
-        /// growth through bigger dice with the matching number slots (spec §11-1 allows dice and number slot changes).
+        /// One band per duel (docs/thesis/data/README.md, "밴드"): with roll condition none, the EV bot and the
+        /// StrategyFollow shop policy, each duel lands on the spec §11 target (duels 1-2 ≈ 75 %, 3-4 ≈ 65 %,
+        /// 5 ≈ 55 %, each ±5 %p). The player grows in the shop after every win, so each duel needs its own band;
+        /// later bands keep up through bigger dice with the matching number slots and more rerolls. Every ε is 0:
+        /// a tolerance of even one expected point makes Null stop rerolling almost at once.
         /// </summary>
         public static SimBand[] Default()
         {
@@ -37,18 +36,28 @@ namespace DieDiceDie.Sim
             {
                 new SimBand
                 {
-                    Name = "Standard", MinDuel = 1, MaxDuel = 2, SelectionWeight = 55, Rerolls = 2, Epsilon = 4.0,
-                    Dice = new[] { DieKind.D6, DieKind.D6, DieKind.D6, DieKind.D6, DieKind.D4 },
+                    Name = "Standard", MinDuel = 1, MaxDuel = 1, SelectionWeight = 1, Rerolls = 2, Epsilon = 0.0,
+                    Dice = new[] { DieKind.D6, DieKind.D6, DieKind.D6, DieKind.D4, DieKind.D4, DieKind.D4 },
                     Categories = (YachtPointEnum[])Numbers.Clone(),
                 },
                 new SimBand
                 {
-                    Name = "Tactical", MinDuel = 3, MaxDuel = 4, SelectionWeight = 30, Rerolls = 2, Epsilon = 0.0,
-                    Dice = Repeat(DieKind.D12, 5), Categories = NumbersFrom(7),
+                    Name = "Skilled", MinDuel = 2, MaxDuel = 2, SelectionWeight = 1, Rerolls = 3, Epsilon = 0.0,
+                    Dice = Repeat(DieKind.D8, 5), Categories = NumbersFrom(3),
                 },
                 new SimBand
                 {
-                    Name = "Veteran", MinDuel = 5, MaxDuel = 5, SelectionWeight = 15, Rerolls = 5, Epsilon = 0.0,
+                    Name = "Tactical", MinDuel = 3, MaxDuel = 3, SelectionWeight = 1, Rerolls = 3, Epsilon = 0.0,
+                    Dice = Repeat(DieKind.D12, 6), Categories = NumbersFrom(7),
+                },
+                new SimBand
+                {
+                    Name = "Expert", MinDuel = 4, MaxDuel = 4, SelectionWeight = 1, Rerolls = 4, Epsilon = 0.0,
+                    Dice = Repeat(DieKind.D20, 5), Categories = NumbersFrom(15),
+                },
+                new SimBand
+                {
+                    Name = "Veteran", MinDuel = 5, MaxDuel = 5, SelectionWeight = 1, Rerolls = 7, Epsilon = 0.0,
                     Dice = Repeat(DieKind.D20, 6), Categories = NumbersFrom(15),
                 },
             };

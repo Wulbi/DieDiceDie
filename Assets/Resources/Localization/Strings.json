@@ -226,9 +226,19 @@
             "en": "Standard"
         },
         {
+            "key": "band.skilled",
+            "ko": "스킬드",
+            "en": "Skilled"
+        },
+        {
             "key": "band.tactical",
             "ko": "택티컬",
             "en": "Tactical"
+        },
+        {
+            "key": "band.expert",
+            "ko": "엑스퍼트",
+            "en": "Expert"
         },
         {
             "key": "band.veteran",

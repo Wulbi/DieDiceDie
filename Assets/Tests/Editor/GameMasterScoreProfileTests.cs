@@ -16,9 +16,9 @@ public class GameMasterScoreProfileTests
     }
 
     [TestCase(1, "Standard")]
-    [TestCase(2, "Standard")]
+    [TestCase(2, "Skilled")]
     [TestCase(3, "Tactical")]
-    [TestCase(4, "Tactical")]
+    [TestCase(4, "Expert")]
     [TestCase(5, "Veteran")]
     public void DuelNumberSelectsItsBand(int duel, string expected)
     {
@@ -93,9 +93,11 @@ public class GameMasterScoreProfileTests
         Object.DestroyImmediate(profile);
     }
 
-    // Task 15 calibration (SimBands.Default): Veteran rolls six D20; the others roll five dice.
-    [TestCase(1, 5)]
-    [TestCase(3, 5)]
+    // One band per duel (SimBands.Default): duels 1, 3 and 5 roll six dice, duels 2 and 4 roll five.
+    [TestCase(1, 6)]
+    [TestCase(2, 5)]
+    [TestCase(3, 6)]
+    [TestCase(4, 5)]
     [TestCase(5, 6)]
     public void ShippedProfileDiceCount(int duel, int expected)
     {

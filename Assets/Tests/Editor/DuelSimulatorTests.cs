@@ -43,8 +43,8 @@ namespace DieDiceDie.Tests
         [Test] public void SameSeedsSameDuel()
         {
             // "all" switches on every adjuster, so the adjusted paths are covered too; Tactical has D12s.
-            DuelRecord a = DuelSimulator.Play(Setup(7, "all", band: 1, duel: 3));
-            DuelRecord b = DuelSimulator.Play(Setup(7, "all", band: 1, duel: 3));
+            DuelRecord a = DuelSimulator.Play(Setup(7, "all", band: 2, duel: 3));
+            DuelRecord b = DuelSimulator.Play(Setup(7, "all", band: 2, duel: 3));
 
             Assert.AreEqual(a.PlayerTotal, b.PlayerTotal);
             Assert.AreEqual(a.NullTotal, b.NullTotal);
@@ -280,7 +280,7 @@ namespace DieDiceDie.Tests
         {
             SimBand[] bands = SimBands.Default();
             var r = new Random(3);
-            string[] expected = { "Standard", "Standard", "Tactical", "Tactical", "Veteran" };
+            string[] expected = { "Standard", "Skilled", "Tactical", "Expert", "Veteran" };
             for (int duel = 1; duel <= 5; duel++)
                 Assert.AreEqual(expected[duel - 1], SimBands.Pick(bands, duel, r).Name, $"duel {duel}");
             Assert.Throws<InvalidOperationException>(() => SimBands.Pick(bands, 6, r));
