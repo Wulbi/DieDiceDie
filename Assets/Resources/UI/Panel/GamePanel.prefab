@@ -321,6 +321,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: DieDiceDie::DieDiceDie.GamePanel
   versusPlate: {fileID: 4007203437199009654}
+  actionBar: {fileID: 5065449418208461356}
+  holdCount: {fileID: 7258203157788763068}
   dieTooltip: {fileID: 6619419531031093865}
   practiceButton: {fileID: 6946312396344968230}
   practiceLabel: {fileID: 1077785463756711980}
@@ -539,6 +541,17 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 4153115131333891879, guid: 123504bb6d1ec02438c97fa432e17b58, type: 3}
   m_PrefabInstance: {fileID: 3209001368100723583}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &5065449418208461356 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 7693483891757455699, guid: 123504bb6d1ec02438c97fa432e17b58, type: 3}
+  m_PrefabInstance: {fileID: 3209001368100723583}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 471b57693f9886d44b8056613eab2d1f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: DieDiceDie::DieDiceDie.UI.DuelActionBar
 --- !u!1001 &6671993151517269189
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -636,6 +649,17 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 6898cdf12d728024fa9ee8d42b9e73b3, type: 3}
+--- !u!114 &7258203157788763068 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 4048172269272874873, guid: 6898cdf12d728024fa9ee8d42b9e73b3, type: 3}
+  m_PrefabInstance: {fileID: 6671993151517269189}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d7087cd3f0360074ba5ba76dd21ef05d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: DieDiceDie::DieDiceDie.UI.HoldCountLabel
 --- !u!224 &8498020394946835803 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 2988321892732119454, guid: 6898cdf12d728024fa9ee8d42b9e73b3, type: 3}

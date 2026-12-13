@@ -11,18 +11,13 @@ namespace DieDiceDie
     public class ShopPanel : BasePanel
     {
         /// <summary>Top of the hub strip (viewport y); the 3D shop machines are framed above it.</summary>
-        public const float BottomStripTop = 0.24f;
+        public const float BottomStripTop = 0.15f;
 
-        // The shop machines on the table are the shop: this hub is a strip along the bottom edge with the credits,
-        // "다음 라운드" and, while a machine is focused, "뒤로" (all laid out in the prefab).
+        // The shop machines on the table are the shop. This hub only frames them: the shop plate with the credits at
+        // the top, and along the bottom the info box for the hovered machine and "다음 대결" (all laid out in the prefab).
         [SerializeField] UnityEngine.UI.Button continueButton;
-        [SerializeField] UnityEngine.UI.Button backButton;
-        [SerializeField] TMP_Text creditsLabel;
+        [SerializeField] DieDiceDie.UI.ShopPlateView plate;
 
-        ShopInteraction shopInteraction;
-        bool? backShown;
-
-        GrowthShopView growthView;
         RunGrowthState growthState;
         CanvasGroup interactionGroup;
         static int subShopClosedFrame = -1;
@@ -43,56 +38,9 @@ namespace DieDiceDie
         {
             base.OnEnter(datas);
             gameObject.SetActive(true);
-            backShown = null;
-            LayoutBackButton();
         }
 
-        void Awake()
-        {
-            continueButton.onClick.AddListener(ContinueToNextLoop);
-            backButton.onClick.AddListener(BackToOverview);
-        }
-
-        void BackToOverview()
-        {
-            if (FindShopInteraction() != null)
-                shopInteraction.Back();
-        }
-
-        ShopInteraction FindShopInteraction()
-        {
-            if (shopInteraction == null)
-                shopInteraction = FindAnyObjectByType<ShopInteraction>();
-            return shopInteraction;
-        }
-
-        // "뒤로" shows only while a machine is focused; it takes the left half of the "다음 라운드" row.
-        void LayoutBackButton()
-        {
-            ShopInteraction interaction = FindShopInteraction();
-            bool focused = interaction != null && interaction.IsFocused;
-            if (backShown == focused)
-                return;
-
-            backShown = focused;
-            backButton.gameObject.SetActive(focused);
-            // The theme pass colors labels of inactive buttons as plain paper text; give it button text again.
-            var label = backButton.GetComponentInChildren<TMP_Text>(true);
-            if (focused && label != null)
-                label.color = DieDiceDie.UI.CasinoTheme.Text;
-            SetAnchors(continueButton.transform, focused ? 0.51f : 0.2f, 0.1f, focused ? 0.92f : 0.8f, 0.58f);
-        }
-
-        static void SetAnchors(Transform target, float minX, float minY, float maxX, float maxY)
-        {
-            if (target is not RectTransform rect)
-                return;
-
-            rect.anchorMin = new Vector2(minX, minY);
-            rect.anchorMax = new Vector2(maxX, maxY);
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
-        }
+        void Awake() => continueButton.onClick.AddListener(ContinueToNextLoop);
 
         public override void OnExit()
         {
@@ -101,41 +49,30 @@ namespace DieDiceDie
 
         void OnEnable()
         {
-            BindGrowthOffers();
-            Localization.Changed += OnLanguageChanged;
+            Localization.Changed += RefreshPlate;
+            var game = GameManager.Instance;
+            if (game != null)
+            {
+                growthState = game.Growth;
+                growthState.Changed += RefreshPlate;
+            }
+            RefreshPlate();
         }
 
         void OnDisable()
         {
-            Localization.Changed -= OnLanguageChanged;
+            Localization.Changed -= RefreshPlate;
             if (growthState != null)
             {
-                growthState.Changed -= RefreshGrowthOffers;
+                growthState.Changed -= RefreshPlate;
                 growthState = null;
             }
         }
 
-        void BindGrowthOffers()
-        {
-            var game = GameManager.Instance;
-            if (game == null)
-                return;
-
-            if (growthView == null)
-                growthView = new GrowthShopView(creditsLabel);
-
-            growthState = game.Growth;
-            growthState.Changed += RefreshGrowthOffers;
-            RefreshGrowthOffers();
-        }
-
-        void RefreshGrowthOffers() => growthView.Refresh(growthState);
-
-        void OnLanguageChanged() => growthView?.Redraw();
+        void RefreshPlate() => plate.Show(growthState != null ? growthState.Credits : 0);
 
         void Update()
         {
-            LayoutBackButton();
             if (interactionGroup == null)
             {
                 interactionGroup = GetComponent<CanvasGroup>();

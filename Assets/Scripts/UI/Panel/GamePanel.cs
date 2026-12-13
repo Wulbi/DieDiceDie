@@ -11,6 +11,8 @@ namespace DieDiceDie
         public override UIPanelStyleType TypeOfPanelStyle => UIPanelStyleType.PANEL;
 
         [SerializeField] VersusPlateView versusPlate;
+        [SerializeField] DuelActionBar actionBar;
+        [SerializeField] HoldCountLabel holdCount;
         [SerializeField] DieTooltipView dieTooltip;
         DieDiceDie.Dice.DiceFixController _dicePicker;
         const float DieTooltipOffset = 54f; // from the die's centre: clears a die seen from above
@@ -118,14 +120,20 @@ namespace DieDiceDie
                 DieTooltip.IsBelow(at, size, area.rect.size, DieTooltipOffset));
         }
 
+        /// <summary>The duel's own widgets (score plate, action bar, hold count) step aside while the shop is open.</summary>
+        public static bool ShowsDuelHud(GameManager.ProgressPhase phase) => phase != GameManager.ProgressPhase.Shop;
+
         void RefreshDuel()
         {
             var game = GameManager.Instance;
             if (game == null)
                 return;
 
+            bool duelHud = ShowsDuelHud(game.Phase);
+            actionBar.gameObject.SetActive(duelHud);
+            holdCount.gameObject.SetActive(duelHud);
             // The practice round has no opponent: the plate gives way to the tutorial card.
-            versusPlate.gameObject.SetActive(!game.TutorialActive);
+            versusPlate.gameObject.SetActive(duelHud && !game.TutorialActive);
             if (game.TutorialActive)
                 GameMasterDialogue.ShowTutorial();
             else

@@ -626,14 +626,49 @@
             "en": "Chip of {0}"
         },
         {
-            "key": "ui.shop.next_round",
-            "ko": "다음 라운드",
-            "en": "Next round"
-        },
-        {
             "key": "ui.shop.back",
             "ko": "뒤로",
             "en": "Back"
+        },
+        {
+            "key": "ui.shop.title",
+            "ko": "상점",
+            "en": "Shop"
+        },
+        {
+            "key": "ui.shop.credits_label",
+            "ko": "크레딧",
+            "en": "Credits"
+        },
+        {
+            "key": "ui.shop.next_duel",
+            "ko": "다음 대결",
+            "en": "Next duel"
+        },
+        {
+            "key": "ui.shop.info.dice",
+            "ko": "주사위 3개를 뽑고 하나를 골라, 내 주사위에 추가하거나 교체합니다.",
+            "en": "Reveal three dice, pick one, then add it or swap it in."
+        },
+        {
+            "key": "ui.shop.info.pencil",
+            "ko": "연필로 점수표 칸이나 주사위 면을 고칩니다.",
+            "en": "Use a pencil to rewrite a scorecard slot or a die face."
+        },
+        {
+            "key": "ui.shop.info.sticker",
+            "ko": "스티커 석 장 중 한 장을 골라 붙입니다.",
+            "en": "Pick one of three stickers to apply."
+        },
+        {
+            "key": "ui.shop.info.idle",
+            "ko": "기계에 마우스를 올려 보세요.",
+            "en": "Hover a machine."
+        },
+        {
+            "key": "ui.shop.info.spent",
+            "ko": "이번 상점에서 사용함",
+            "en": "Used this visit"
         },
         {
             "key": "ui.shop.credits",

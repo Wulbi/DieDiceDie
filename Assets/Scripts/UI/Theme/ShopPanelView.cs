@@ -21,7 +21,9 @@ namespace DieDiceDie.UI
         /// <summary>A shop use's price: "Free" while a free use is left, otherwise "Credits n".</summary>
         public static string Price(int cost) => DieDiceDie.Shop.StickerPrinterView.ReprintLabel(cost);
 
-        public static bool Owns(UIPanelType type) => type == UIPanelType.SHOP_PANEL || type == UIPanelType.DICE_SHOP_PANEL
+        /// <summary>The three shop windows. The hub (SHOP_PANEL) is not one of them: it is paper and crimson like the
+        /// duel HUD and keeps the general theme.</summary>
+        public static bool Owns(UIPanelType type) => type == UIPanelType.DICE_SHOP_PANEL
             || type == UIPanelType.PENCIL_SHOP_PANEL || type == UIPanelType.STICKER_SHOP_PANEL;
 
         public const string CardPrefabPath = "UI/Elements/ShopCard";

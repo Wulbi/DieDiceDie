@@ -12,7 +12,7 @@ namespace DieDiceDie.Shop
     /// <summary>
     /// Mouse input for the shop machines. In the overview, the machine under the cursor is highlighted and a left
     /// click focuses it (<see cref="ShopStage.Focus"/>) and opens its selection panel. The panel owns all choices;
-    /// right click, Esc or the hub's "뒤로" button return to the overview. Nothing is accepted outside the shop phase,
+    /// right click, Esc or the panel's own close button return to the overview. Nothing is accepted outside the shop phase,
     /// while the UI is paused (settings) or while Game Master dialogue blocks; a spent machine cannot be focused.
     /// A spot light shines on the hovered machine (and stays on it while it is focused); it fades out, moves and
     /// fades back in when the target changes, and is off when nothing is hovered.
@@ -48,6 +48,8 @@ namespace DieDiceDie.Shop
         public ShopMachine Hovered => _hovered;
         /// <summary>Raised when a machine is focused or the view returns to the overview.</summary>
         public event Action FocusChanged;
+        /// <summary>Raised when <see cref="Hovered"/> changes (to another machine or to none).</summary>
+        public event Action HoverChanged;
 
         Camera RaycastCamera => raycastCamera != null ? raycastCamera : Camera.main;
 
@@ -249,7 +251,7 @@ namespace DieDiceDie.Shop
             FocusChanged?.Invoke();
         }
 
-        void SetHovered(ShopMachine machine)
+        internal void SetHovered(ShopMachine machine)
         {
             if (_hovered == machine)
                 return;
@@ -258,6 +260,7 @@ namespace DieDiceDie.Shop
             if (_hovered != null)
                 _hovered.ClearLook();
             _hovered = machine;
+            HoverChanged?.Invoke();
         }
 
         ShopMachine MachineUnderPointer()
