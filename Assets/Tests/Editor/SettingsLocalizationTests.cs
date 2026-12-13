@@ -71,16 +71,21 @@ namespace DieDiceDie.Tests
             listening = true;
             GameMasterDialogue.ReactionsEnabled = true;
             Invoke(panel, "RefreshControlLabels");
-            Assert.That(Field<TMP_Text>("languageLabel").text, Is.EqualTo("한국어"));
-            Assert.That(Field<TMP_Text>("reactionsLabel").text, Is.EqualTo("표시"));
+            // Both values of each two-way setting are on screen; the toggle marks the current one.
+            Assert.That(Options("languageToggle"), Is.EqualTo(new[] { "한국어", "English" }));
+            Assert.That(Options("reactionsToggle"), Is.EqualTo(new[] { "표시", "숨김" }));
+            Assert.That(Options("fullscreenToggle"), Is.EqualTo(new[] { "창 모드", "전체 화면" }));
+            Assert.That(Field<SegmentedToggle>("languageToggle").RightOn, Is.False);
+            Assert.That(Field<SegmentedToggle>("reactionsToggle").RightOn, Is.False);
 
             GameMasterDialogue.ReactionsEnabled = false;
             Localization.Language = Localization.English;
 
-            Assert.That(Field<TMP_Text>("languageLabel").text, Is.EqualTo("English"));
-            Assert.That(Field<TMP_Text>("reactionsLabel").text, Is.EqualTo("Hidden"));
-            Assert.That(Field<TMP_Text>("fullscreenLabel").text,
-                Is.EqualTo(Screen.fullScreen ? "Fullscreen" : "Windowed"));
+            Assert.That(Options("languageToggle"), Is.EqualTo(new[] { "한국어", "English" }));
+            Assert.That(Options("reactionsToggle"), Is.EqualTo(new[] { "Shown", "Hidden" }));
+            Assert.That(Options("fullscreenToggle"), Is.EqualTo(new[] { "Windowed", "Fullscreen" }));
+            Assert.That(Field<SegmentedToggle>("languageToggle").RightOn, Is.True);
+            Assert.That(Field<SegmentedToggle>("reactionsToggle").RightOn, Is.True);
             foreach (var text in panel.GetComponentsInChildren<LocalizedText>(true))
                 if (text.Key == "ui.settings.title")
                     Assert.That(text.GetComponent<TMP_Text>().text, Is.EqualTo("Settings"));
@@ -117,6 +122,12 @@ namespace DieDiceDie.Tests
             Assert.That(Localization.Get(key), Is.EqualTo(korean));
             Localization.Language = Localization.English;
             Assert.That(Localization.Get(key), Is.EqualTo(english));
+        }
+
+        string[] Options(string toggleField)
+        {
+            var labels = Field<SegmentedToggle>(toggleField).GetComponentsInChildren<TMP_Text>(true);
+            return new[] { labels[0].text, labels[1].text };
         }
 
         T Field<T>(string name) => (T)typeof(SettingsPanel).GetField(name, InstancePrivate).GetValue(panel);

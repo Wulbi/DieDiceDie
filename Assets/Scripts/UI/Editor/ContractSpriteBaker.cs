@@ -69,6 +69,12 @@ namespace DieDiceDie.UI.Editor
             LabelStrip();
             CircleDashed();
             ShadeLeft();
+            // Settings: the two halves of a two-way toggle (white, tinted crimson when on), slider track and handle.
+            HalfPill("seg-left", true);
+            HalfPill("seg-right", false);
+            Box("slider-track", 24, 10, 5f, CasinoTheme.PaperShade, new[] { (CasinoTheme.PaperLine, 1.5f) }, new Vector4(6, 4, 6, 4));
+            Box("slider-fill", 24, 10, 5f, Color.white, null, new Vector4(6, 4, 6, 4));
+            Box("slider-knob", 30, 44, 8f, CasinoTheme.Text, new[] { (CasinoTheme.GoldDark, 1.5f), (CasinoTheme.Gold, 3f) }, Vector4.zero);
 
             AssetDatabase.Refresh();
         }
@@ -399,6 +405,22 @@ namespace DieDiceDie.UI.Editor
                     pixels[y * size + x] = color;
                 }
             Write("circle-dashed", size, size, pixels, Vector4.zero);
+        }
+
+        /// <summary>One half of a white pill 56 high (28 radius), cut down the middle: the rounded end plus 4px of flat.</summary>
+        static void HalfPill(string name, bool leftHalf)
+        {
+            const int width = 32, height = 56;
+            var pixels = new Color[width * height];
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                {
+                    // Sample a full pill twice as wide; the right half mirrors the left.
+                    float px = (leftHalf ? x : width * 2 - 1 - (x + width)) + 0.5f;
+                    float inside = -BoxDistance(px, y + 0.5f, width * 2, height, height * 0.5f);
+                    pixels[y * width + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(inside + 0.5f));
+                }
+            Write(name, width, height, pixels, leftHalf ? new Vector4(28, 27, 2, 27) : new Vector4(2, 27, 28, 27));
         }
 
         /// <summary>The title's shade (stretch it over the left 960px): near-black at the left edge, clear at the right.</summary>

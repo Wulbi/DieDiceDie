@@ -7,9 +7,10 @@ using UnityEngine.UI;
 namespace DieDiceDie.UI
 {
     /// <summary>
-    /// The settings window (Resources/UI/Panel/SettingsPanel): sound, display, dialogue language, reactions and text
-    /// size. Opening it pauses the game; closing it restores the pause state and saves the preferences.
-    /// <see cref="CasinoShell"/> opens it from its button and from Esc.
+    /// The settings window (Resources/UI/Panel/SettingsPanel), a paper sheet: sound sliders, display mode and language,
+    /// short lines and dialogue text size. Each two-way setting is a <see cref="SegmentedToggle"/> showing both values.
+    /// Opening it pauses the game; closing it restores the pause state and saves the preferences.
+    /// <see cref="CasinoShell"/> opens it from its button, from the title menu and from Esc.
     /// </summary>
     public sealed class SettingsPanel : BasePanel
     {
@@ -22,25 +23,31 @@ namespace DieDiceDie.UI
         [SerializeField] TMP_Text musicVolumeValue;
         [SerializeField] TMP_Text sfxVolumeValue;
         [SerializeField] TMP_Text textSizeValue;
-        [SerializeField] Button fullscreenButton;
-        [SerializeField] Button languageButton;
-        [SerializeField] Button reactionsButton;
+        [Tooltip("Left: windowed. Right: fullscreen.")]
+        [SerializeField] SegmentedToggle fullscreenToggle;
+        [Tooltip("Left: Korean. Right: English.")]
+        [SerializeField] SegmentedToggle languageToggle;
+        [Tooltip("Left: short lines shown. Right: hidden.")]
+        [SerializeField] SegmentedToggle reactionsToggle;
         [SerializeField] Button closeButton;
-        [SerializeField] TMP_Text fullscreenLabel;
-        [SerializeField] TMP_Text languageLabel;
-        [SerializeField] TMP_Text reactionsLabel;
 
         float previousTimeScale = 1f;
         bool previousUiPaused;
         GameManager pausedGame;
         bool open;
+        bool wired;
 
         public override UIPanelType TypeOfPanel => UIPanelType.SETTINGS_PANEL;
         public override UIPanelStyleType TypeOfPanelStyle => UIPanelStyleType.WINDOW;
         public override UIPanelLayer Layer => UIPanelLayer.Overlay;
 
-        void Awake()
+        void Awake() => Wire();
+
+        internal void Wire()
         {
+            if (wired)
+                return;
+            wired = true;
             BindSlider(masterVolume, masterVolumeValue, value => SetVolume(CasinoShell.MasterVolumeKey, value));
             BindSlider(musicVolume, musicVolumeValue, value => SetVolume(CasinoShell.MusicVolumeKey, value));
             BindSlider(sfxVolume, sfxVolumeValue, value => SetVolume(CasinoShell.SfxVolumeKey, value));
@@ -50,9 +57,22 @@ namespace DieDiceDie.UI
                 PlayerPrefs.SetFloat(CasinoShell.TextScaleKey, value);
                 GameMasterDialogue.RefreshAppearance();
             });
-            fullscreenButton.onClick.AddListener(ToggleFullscreen);
-            languageButton.onClick.AddListener(CasinoShell.ToggleSavedLanguage);
-            reactionsButton.onClick.AddListener(ToggleReactions);
+            // The existing setters flip the value, so each runs only when the side picked differs from it.
+            fullscreenToggle.Changed += fullscreen =>
+            {
+                if (fullscreen != Screen.fullScreen)
+                    ToggleFullscreen();
+            };
+            languageToggle.Changed += english =>
+            {
+                if (english != (Localization.Language == Localization.English))
+                    CasinoShell.ToggleSavedLanguage();
+            };
+            reactionsToggle.Changed += hidden =>
+            {
+                if (hidden == GameMasterDialogue.ReactionsEnabled)
+                    ToggleReactions();
+            };
             closeButton.onClick.AddListener(OnClose);
         }
 
@@ -143,7 +163,8 @@ namespace DieDiceDie.UI
             bool fullscreen = !Screen.fullScreen;
             Screen.fullScreen = fullscreen;
             PlayerPrefs.SetInt(CasinoShell.FullscreenKey, fullscreen ? 1 : 0);
-            fullscreenLabel.GetComponent<LocalizedText>().SetKey(fullscreen ? "ui.settings.fullscreen" : "ui.settings.windowed");
+            // Screen.fullScreen itself only changes at the end of the frame.
+            fullscreenToggle.Select(fullscreen);
         }
 
         void ToggleReactions()
@@ -154,58 +175,15 @@ namespace DieDiceDie.UI
             RefreshControlLabels();
         }
 
-        void RefreshControlLabels()
+        /// <summary>Shows the current value on each toggle. Their words are localized labels in the prefab.</summary>
+        internal void RefreshControlLabels()
         {
-            fullscreenLabel.GetComponent<LocalizedText>().SetKey(Screen.fullScreen ? "ui.settings.fullscreen" : "ui.settings.windowed");
-            languageLabel.GetComponent<LocalizedText>().SetKey(Localization.Language == Localization.Korean
-                ? "ui.settings.language.ko" : "ui.settings.language.en");
-            reactionsLabel.GetComponent<LocalizedText>().SetKey(GameMasterDialogue.ReactionsEnabled
-                ? "ui.settings.shown" : "ui.settings.hidden");
+            fullscreenToggle.Select(Screen.fullScreen);
+            languageToggle.Select(Localization.Language == Localization.English);
+            reactionsToggle.Select(!GameMasterDialogue.ReactionsEnabled);
         }
 
-        void RefreshTheme()
-        {
-            if (card.GetComponent<MenuSurface>() != null)
-            {
-                MenuUiTheme.Apply(card);
-                return;
-            }
-
-            Color carnivalGold = new Color(0.95f, 0.70f, 0.26f);
-            Color carnivalCrimson = new Color(0.55f, 0.025f, 0.07f);
-            var background = card.GetComponent<Image>();
-            background.sprite = CasinoTheme.PanelSprite;
-            background.type = background.sprite != null && background.sprite.border.sqrMagnitude > 0f
-                ? Image.Type.Sliced : Image.Type.Simple;
-            background.color = background.sprite != null ? Color.white : new Color(0.07f, 0.025f, 0.025f);
-            var border = card.GetComponent<Outline>();
-            if (border == null)
-                border = card.gameObject.AddComponent<Outline>();
-            border.effectColor = carnivalGold;
-            border.effectDistance = new Vector2(2f, -2f);
-            foreach (var label in card.GetComponentsInChildren<TMP_Text>(true))
-            {
-                label.font = CasinoTheme.FontFor(label.name);
-                label.color = label.name == "Settings Title" || label.name == "Sound Heading"
-                    ? carnivalGold : new Color(0.99f, 0.95f, 0.84f);
-            }
-            foreach (var button in card.GetComponentsInChildren<Button>(true))
-            {
-                CasinoTheme.ApplyButton(button);
-                var colors = button.colors;
-                colors.normalColor = CasinoTheme.ButtonSprite != null ? Color.white : carnivalCrimson;
-                colors.highlightedColor = CasinoTheme.ButtonSprite != null
-                    ? new Color(1.16f, 1.06f, 0.92f) : Color.Lerp(carnivalCrimson, carnivalGold, 0.35f);
-                colors.selectedColor = colors.highlightedColor;
-                colors.pressedColor = CasinoTheme.ButtonSprite != null
-                    ? new Color(0.72f, 0.63f, 0.58f) : carnivalCrimson * 0.65f;
-                button.colors = colors;
-            }
-            foreach (var slider in card.GetComponentsInChildren<Slider>(true))
-            {
-                slider.fillRect.GetComponent<Image>().color = carnivalGold;
-                slider.handleRect.GetComponent<Image>().color = new Color(0.92f, 0.89f, 0.80f);
-            }
-        }
+        // Colours and sprites are the prefab's own; only the fonts follow the theme.
+        void RefreshTheme() => CasinoTheme.ApplyFonts(card);
     }
 }

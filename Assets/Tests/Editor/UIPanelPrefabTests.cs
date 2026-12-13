@@ -110,16 +110,10 @@ namespace DieDiceDie.Tests
         }
 
         [Test]
-        public void SettingsHeaderAndCloseIconsHaveRenderers()
+        public void SettingsWindowUsesWordsNotIcons()
         {
             var prefab = Resources.Load<GameObject>("UI/Panel/SettingsPanel");
-            var kinds = new HashSet<MenuIconKind>();
-            foreach (var icon in prefab.GetComponentsInChildren<MenuIcon>(true))
-            {
-                Assert.That(icon.GetComponent<CanvasRenderer>(), Is.Not.Null, icon.name);
-                kinds.Add(icon.Kind);
-            }
-            Assert.That(kinds, Is.EquivalentTo(new[] { MenuIconKind.Settings, MenuIconKind.Close }));
+            Assert.That(prefab.GetComponentsInChildren<MenuIcon>(true), Is.Empty);
         }
 
         // Every serialized object field on the panel's own scripts is set (none were left for code to build).

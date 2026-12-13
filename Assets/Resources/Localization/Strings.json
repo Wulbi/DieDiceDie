@@ -91,6 +91,11 @@
             "en": "Close"
         },
         {
+            "key": "ui.key.esc",
+            "ko": "Esc",
+            "en": "Esc"
+        },
+        {
             "key": "ui.settings.fullscreen",
             "ko": "전체 화면",
             "en": "Fullscreen"
@@ -1198,11 +1203,11 @@
         {
             "key": "ui.settings.language.ko",
             "ko": "한국어",
-            "en": "Korean"
+            "en": "한국어"
         },
         {
             "key": "ui.settings.language.en",
-            "ko": "영어",
+            "ko": "English",
             "en": "English"
         },
         {
