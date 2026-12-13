@@ -70,6 +70,18 @@ public class ContractSpriteTests
         Assert.AreEqual("pill-ghost", SpriteNameFor(CasinoButtonKind.Ghost));
     }
 
+    // The handwriting must come from the pen font file itself, not from the body-font fallback.
+    [Test]
+    public void HandFont_IsThePenFontFile_WithItsLicenceBesideIt()
+    {
+        var file = Resources.Load<Font>("Fonts/NanumPenScript-Regular");
+        Assert.IsNotNull(file, "Assets/Resources/Fonts/NanumPenScript-Regular.ttf");
+        Assert.AreSame(file, CasinoTheme.HandFont.sourceFontFile);
+        Assert.IsNotNull(Resources.Load<TextAsset>("Fonts/NanumPenScript-OFL"), "the OFL text ships with the font");
+        Assert.IsTrue(CasinoTheme.HandFont.HasCharacters("0123456789", out _, searchFallbacks: false, tryAddCharacter: true),
+            "digits come from the pen font itself");
+    }
+
     [Test]
     public void HandFont_HasTheScoreCharacters()
     {
