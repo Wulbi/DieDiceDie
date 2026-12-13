@@ -13,9 +13,9 @@ namespace DieDiceDie
     {
         // Null's scorecard (GameMasterScorePanel) uses the same score marks.
         internal const string EmptyScoreText = "-";
-        internal static readonly Color CommittedScoreColor = new(0.1f, 0.1f, 0.1f, 1f);
-        static readonly Color PreviewScoreColor = new(0.35f, 0.35f, 0.35f, 1f);
-        internal static readonly Color EmptyScoreColor = new(0.35f, 0.35f, 0.35f, 0.5f);
+        internal static Color CommittedScoreColor => CasinoTheme.InkBlue;
+        static Color PreviewScoreColor => CasinoTheme.Pencil;
+        internal static Color EmptyScoreColor => CasinoTheme.NoteLine;
 
         [SerializeField] YachtPointEnum pointType;
         [SerializeField] TMP_Text nameText;

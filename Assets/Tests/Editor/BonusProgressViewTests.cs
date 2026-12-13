@@ -6,8 +6,8 @@ using UnityEngine;
 
 public class BonusProgressViewTests
 {
-    static readonly Color Pending = new(0.35f, 0.35f, 0.35f, 0.5f);
-    static readonly Color Earned = new(0.1f, 0.1f, 0.1f, 1f);
+    static readonly Color Pending = CasinoTheme.NoteLine;
+    static readonly Color Earned = CasinoTheme.InkBlue;
 
     GameObject _root;
     BonusProgressView _view;

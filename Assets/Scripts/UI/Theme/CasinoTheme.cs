@@ -28,33 +28,69 @@ namespace DieDiceDie.UI
 
         public static Color Gold => Current switch
         {
-            CasinoStyle.Contract => new Color(0.85f, 0.60f, 0.22f),
+            CasinoStyle.Contract => Hex(0xD99938),
             CasinoStyle.Carnival => new Color(1f, 0.76f, 0.25f),
             _ => new Color(0.89f, 0.72f, 0.42f)
         };
 
         public static Color Ink => Current switch
         {
-            CasinoStyle.Contract => new Color(0.11f, 0.065f, 0.045f),
+            CasinoStyle.Contract => Hex(0x1C110B),
             CasinoStyle.Carnival => new Color(0.12f, 0.04f, 0.10f),
             _ => new Color(0.07f, 0.045f, 0.05f)
         };
 
         public static Color Crimson => Current switch
         {
-            CasinoStyle.Contract => new Color(0.45f, 0.02f, 0.05f),
+            CasinoStyle.Contract => Hex(0x73050D),
             CasinoStyle.Carnival => new Color(0.66f, 0.055f, 0.14f),
             _ => new Color(0.40f, 0.045f, 0.085f)
         };
 
         public static Color Paper => Current switch
         {
-            CasinoStyle.Contract => new Color(0.92f, 0.89f, 0.80f),
+            CasinoStyle.Contract => Hex(0xEBE3CC),
             CasinoStyle.Carnival => new Color(0.99f, 0.89f, 0.68f),
             _ => new Color(0.91f, 0.82f, 0.64f)
         };
 
-        public static Color Text => new Color(0.99f, 0.95f, 0.84f);
+        public static Color Text => Hex(0xFCF2D6);
+
+        // Fixed tokens (DESIGN.md): the same in every style.
+        // Gold-framed paper and crimson buttons.
+        public static readonly Color InkSoft = Hex(0x5C4C3E);
+        public static readonly Color PaperShade = Hex(0xDDD2B6);
+        public static readonly Color PaperLine = Hex(0xB9A987);
+        public static readonly Color PaperHover = Hex(0xE9D6A4);
+        public static readonly Color GoldLight = Hex(0xF6D27A);
+        public static readonly Color GoldDark = Hex(0x8A5A14);
+        public static readonly Color CrimsonDeep = Hex(0x45040A);
+
+        // Ledger paper: the two scorecards only.
+        public static readonly Color Note = Hex(0xF4F0E6);
+        public static readonly Color NoteLine = Hex(0xA9A294);
+        public static readonly Color NoteInk = Hex(0x1A1816);
+        public static readonly Color NoteInkSoft = Hex(0x5D574F);
+        /// <summary>A score written down for good.</summary>
+        public static readonly Color InkBlue = Hex(0x1D2F5C);
+        /// <summary>A score still in pencil (a preview). Numerals of 40px and up only: 3.1:1 on Note.</summary>
+        public static readonly Color Pencil = Hex(0x8D877D);
+        public static readonly Color Stamp = Hex(0xB0171F);
+
+        static Color Hex(int rgb) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
+
+        /// <summary>WCAG contrast ratio of two opaque colours (1 to 21).</summary>
+        public static float Contrast(Color a, Color b)
+        {
+            float la = Luminance(a), lb = Luminance(b);
+            return (Mathf.Max(la, lb) + 0.05f) / (Mathf.Min(la, lb) + 0.05f);
+        }
+
+        static float Luminance(Color c)
+        {
+            static float Linear(float v) => v <= 0.03928f ? v / 12.92f : Mathf.Pow((v + 0.055f) / 1.055f, 2.4f);
+            return 0.2126f * Linear(c.r) + 0.7152f * Linear(c.g) + 0.0722f * Linear(c.b);
+        }
         public static Sprite PanelSprite => panelSprite != null ? panelSprite
             : panelSprite = Resources.Load<Sprite>("UI/Art/Toon/panel") ?? Resources.Load<Sprite>("UI/Art/panel");
         public static Sprite ButtonSprite => buttonSprite != null ? buttonSprite
