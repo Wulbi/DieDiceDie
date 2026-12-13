@@ -17,6 +17,8 @@ namespace DieDiceDie
         // the top, and along the bottom the info box for the hovered machine and "다음 대결" (all laid out in the prefab).
         [SerializeField] UnityEngine.UI.Button continueButton;
         [SerializeField] DieDiceDie.UI.ShopPlateView plate;
+        [Tooltip("Dims the table and blocks it while a shop window is open. It sits under the plate, so the credits stay readable.")]
+        [SerializeField] GameObject scrim;
 
         RunGrowthState growthState;
         CanvasGroup interactionGroup;
@@ -80,6 +82,8 @@ namespace DieDiceDie
                     interactionGroup = gameObject.AddComponent<CanvasGroup>();
             }
             bool subShopOpen = IsSubShopOpen;
+            if (scrim.activeSelf != subShopOpen)
+                scrim.SetActive(subShopOpen);
             interactionGroup.interactable = !subShopOpen;
             interactionGroup.blocksRaycasts = !subShopOpen;
             if (subShopOpen || subShopClosedFrame == Time.frameCount)

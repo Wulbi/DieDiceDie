@@ -25,11 +25,27 @@ public class ContractSpriteTests
     [TestCase("stamp")]
     [TestCase("pill-paper")]
     [TestCase("key")]
+    [TestCase("felt-tray")]
+    [TestCase("slot")]
+    [TestCase("box-dashed-light")]
     public void SlicedSprites_ExistAndAreSliced(string name)
     {
         var sprite = CasinoTheme.Sprite(name);
         Assert.IsNotNull(sprite, name);
         Assert.Greater(sprite.border.sqrMagnitude, 0f, name);
+    }
+
+    // Dice gacha: the dotted backdrop tile, the white circle an offer sits in (196 wide, 8 more for its shadow)
+    // and the ring around the chosen one.
+    [TestCase("bg-dots", 56, 56)]
+    [TestCase("circle-white", 196, 204)]
+    [TestCase("circle-selected", 240, 240)]
+    public void DiceShopSprites_ExistAtTheirSize(string name, int width, int height)
+    {
+        var sprite = CasinoTheme.Sprite(name);
+        Assert.IsNotNull(sprite, name);
+        Assert.AreEqual(new Vector2(width, height), sprite.rect.size, name);
+        Assert.AreEqual(0f, sprite.border.sqrMagnitude, name);
     }
 
     [Test]

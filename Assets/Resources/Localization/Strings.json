@@ -671,6 +671,36 @@
             "en": "Used this visit"
         },
         {
+            "key": "ui.shop.bag.add",
+            "ko": "추가",
+            "en": "Add"
+        },
+        {
+            "key": "ui.shop.bag.swap",
+            "ko": "{0}과 교체",
+            "en": "Swap for {0}"
+        },
+        {
+            "key": "ui.shop.bag.swap_vowel",
+            "ko": "{0}와 교체",
+            "en": "Swap for {0}"
+        },
+        {
+            "key": "ui.shop.bag.hint",
+            "ko": "빈 칸을 누르면 추가, 가진 주사위를 누르면 교체",
+            "en": "Click an empty slot to add, a die to swap"
+        },
+        {
+            "key": "ui.shop.unpick",
+            "ko": "고르기 취소",
+            "en": "Unpick"
+        },
+        {
+            "key": "ui.shop.dice.faces",
+            "ko": "눈 1–{0}",
+            "en": "Faces 1–{0}"
+        },
+        {
             "key": "ui.shop.credits",
             "ko": "크레딧  {0}",
             "en": "Credits  {0}"
@@ -892,8 +922,8 @@
         },
         {
             "key": "ui.shop.panel.dice.owned",
-            "ko": "내 주사위 {0}/{1}  ·  {2}",
-            "en": "Your dice {0}/{1}  ·  {2}"
+            "ko": "내 주사위 {0} / {1}",
+            "en": "Your dice {0} / {1}"
         },
         {
             "key": "ui.shop.panel.dice.used",

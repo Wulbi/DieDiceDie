@@ -39,9 +39,17 @@ namespace DieDiceDie.UI.Editor
             Tail();
             // A keyboard key ("Shift", "Space"): white so the label's colour can tint it.
             Box("key", 24, 24, 5f, new Color(1f, 1f, 1f, 0.12f), new[] { (Color.white, 2f) }, new Vector4(8, 8, 8, 8));
-            DashedBox();
+            DashedBox("box-dashed", CasinoTheme.InkSoft);
+            // A plain white tile for anything whose colour changes at run time (a dice slot: Paper, Paper-hover).
+            Box("slot", 32, 32, 8f, Color.white, null, new Vector4(12, 12, 12, 12));
+            // On the dark felt tray: an empty dice slot.
+            DashedBox("box-dashed-light", CasinoTheme.GoldLight);
             HandCircle();
             NotePaper();
+            Dots();
+            CircleWhite();
+            CircleSelected();
+            FeltTray();
 
             AssetDatabase.Refresh();
         }
@@ -110,7 +118,7 @@ namespace DieDiceDie.UI.Editor
             Write("tail", width, height, pixels, Vector4.zero);
         }
 
-        static void DashedBox()
+        static void DashedBox(string name, Color ink)
         {
             const int size = 52, corner = 12;
             const float radius = 6f, line = 2f;
@@ -123,11 +131,102 @@ namespace DieDiceDie.UI.Editor
                     bool middleX = x >= corner && x < size - corner, middleY = y >= corner && y < size - corner;
                     if (middleX && (x - corner) % 14 >= 8 || middleY && (y - corner) % 14 >= 8)
                         alpha = 0f;
-                    Color color = CasinoTheme.InkSoft;
+                    Color color = ink;
                     color.a = alpha;
                     pixels[y * size + x] = color;
                 }
-            Write("box-dashed", size, size, pixels, new Vector4(corner, corner, corner, corner));
+            Write(name, size, size, pixels, new Vector4(corner, corner, corner, corner));
+        }
+
+        /// <summary>The dice gacha backdrop tile (use Image.Type.Tiled): a faint crimson dot in the middle and a
+        /// gold one split over the four corners, so the two colours alternate every 28px.</summary>
+        static void Dots()
+        {
+            const int size = 56;
+            const float radius = 7.5f;
+            Color crimson = CasinoTheme.Crimson, gold = CasinoTheme.Gold;
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float px = x + 0.5f, py = y + 0.5f;
+                    float middle = new Vector2(px - size * 0.5f, py - size * 0.5f).magnitude;
+                    float corner = new Vector2(Mathf.Min(px, size - px), Mathf.Min(py, size - py)).magnitude;
+                    Color color = middle < corner ? crimson : gold;
+                    color.a = (middle < corner ? 0.07f : 0.12f) * Mathf.Clamp01(radius - Mathf.Min(middle, corner) + 0.5f);
+                    pixels[y * size + x] = color;
+                }
+            Write("bg-dots", size, size, pixels, Vector4.zero);
+        }
+
+        /// <summary>The white circle an offered die sits in: 196 across, lit from the upper left, a Paper-line rim
+        /// and a soft shadow 8px below (so the sprite is 196 x 204 with the circle at the top).</summary>
+        static void CircleWhite()
+        {
+            const int width = 196, height = 204, drop = 8;
+            const float radius = 98f, rim = 3f;
+            Color edge = new Color32(0xF3, 0xED, 0xE0, 255);
+            var pixels = new Color[width * height];
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                {
+                    // Texture rows run bottom-up: the circle's centre is `drop` above the shadow's.
+                    float px = x + 0.5f, py = y + 0.5f;
+                    float inside = radius - new Vector2(px - radius, py - (radius + drop)).magnitude;
+                    float shadow = radius - new Vector2(px - radius, py - radius).magnitude;
+                    Color color = new Color(0f, 0f, 0f, 0.14f * Mathf.Clamp01(shadow + 0.5f));
+
+                    // Highlight centred at 38% / 30% from the top left, white out to 55% of the way, then toward the edge tone.
+                    float glow = new Vector2(px - width * 0.38f, py - (drop + 2f * radius * 0.70f)).magnitude / (2f * radius);
+                    Color face = Color.Lerp(Color.white, edge, Mathf.InverseLerp(0.55f, 1f, glow));
+                    Color disc = Color.Lerp(CasinoTheme.PaperLine, face, Mathf.Clamp01(inside - rim + 0.5f));
+                    float cover = Mathf.Clamp01(inside + 0.5f);
+                    color = new Color(Mathf.Lerp(color.r, disc.r, cover), Mathf.Lerp(color.g, disc.g, cover),
+                        Mathf.Lerp(color.b, disc.b, cover), Mathf.Lerp(color.a, 1f, cover));
+                    pixels[y * width + x] = color;
+                }
+            Write("circle-white", width, height, pixels, Vector4.zero);
+        }
+
+        /// <summary>The ring around the chosen offer, 240 across with a 196 hole: gold 4, gold-dark 2, then a
+        /// Paper-hover band down to the circle's rim.</summary>
+        static void CircleSelected()
+        {
+            const int size = 240;
+            const float radius = 120f, hole = 97f;
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float inside = radius - new Vector2(x + 0.5f - radius, y + 0.5f - radius).magnitude;
+                    Color color = Color.Lerp(CasinoTheme.Gold, CasinoTheme.GoldDark, Mathf.Clamp01(inside - 4f + 0.5f));
+                    color = Color.Lerp(color, CasinoTheme.PaperHover, Mathf.Clamp01(inside - 6f + 0.5f));
+                    color.a = Mathf.Clamp01(inside + 0.5f) * Mathf.Clamp01(radius - hole - inside + 0.5f);
+                    pixels[y * size + x] = color;
+                }
+            Write("circle-selected", size, size, pixels, Vector4.zero);
+        }
+
+        /// <summary>The tray the owned dice sit in: deep crimson felt, a gold rim and a shadow falling in from the top edge.</summary>
+        static void FeltTray()
+        {
+            const int size = 64, slice = 24;
+            const float radius = 16f, dark = 2f, gold = 3f, shade = 14f;
+            Color felt = new Color32(0x5A, 0x08, 0x10, 255);
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float inside = -BoxDistance(x + 0.5f, y + 0.5f, size, size, radius);
+                    // Depth below the inner top edge (rows run bottom-up); the shadow is strongest right under the rim.
+                    float depth = size - (y + 0.5f) - (dark + gold);
+                    Color fill = Color.Lerp(felt, Color.black, 0.45f * Mathf.Clamp01(1f - depth / shade));
+                    Color color = Color.Lerp(CasinoTheme.GoldDark, CasinoTheme.Gold, Mathf.Clamp01(inside - dark + 0.5f));
+                    color = Color.Lerp(color, fill, Mathf.Clamp01(inside - dark - gold + 0.5f));
+                    color.a = Mathf.Clamp01(inside + 0.5f);
+                    pixels[y * size + x] = color;
+                }
+            Write("felt-tray", size, size, pixels, new Vector4(slice, slice, slice, slice));
         }
 
         // A circle drawn by hand around a score: a tilted ellipse whose line swells and thins.

@@ -4,17 +4,18 @@ using UnityEngine.UI;
 
 namespace DieDiceDie.UI
 {
-    /// <summary>Shared dark ledger, brass trim and restrained controls for the three shop windows. Their fixed frame
-    /// (header, footer, status, credits, back) is in each panel prefab.</summary>
+    /// <summary>The shared look of the three shop windows: a gold-framed paper sheet written in ink, with quiet
+    /// outline buttons. Their fixed frame (header, footer, status, back) is in each panel prefab; each shop adds its
+    /// own backdrop and furniture on top.</summary>
     public static class ShopPanelView
     {
-        public static readonly Color Surface = new(0.075f, 0.055f, 0.059f);
-        public static readonly Color CardSurface = new(0.13f, 0.105f, 0.103f);
-        public static readonly Color SelectedSurface = new(0.23f, 0.115f, 0.12f);
-        public static readonly Color Brass = new(0.57f, 0.46f, 0.31f);
-        public static readonly Color Letter = new(0.88f, 0.83f, 0.72f);
-        public static readonly Color MutedLetter = new(0.66f, 0.61f, 0.53f);
-        public static readonly Color HeadingLetter = new(0.76f, 0.64f, 0.44f);
+        public static Color Surface => CasinoTheme.Paper;
+        public static Color CardSurface => CasinoTheme.PaperShade;
+        public static Color SelectedSurface => CasinoTheme.PaperHover;
+        public static Color Brass => CasinoTheme.GoldDark;
+        public static Color Letter => CasinoTheme.Ink;
+        public static Color MutedLetter => CasinoTheme.InkSoft;
+        public static Color HeadingLetter => CasinoTheme.Ink;
 
         public static string Text(string key, params object[] args) => Localization.Get("ui.shop.panel." + key, args);
 
@@ -46,45 +47,43 @@ namespace DieDiceDie.UI
         }
 
         // Run after the general casino theme so language, pause and theme refreshes preserve this shop treatment.
+        // Anything under an OwnColors marker (slots, tabs, key hints) keeps the colours its prefab or view gave it.
         public static void ApplyStyle(Transform panel)
         {
             var surface = panel.GetComponent<UnityEngine.UI.Image>();
             if (surface != null)
             {
-                surface.sprite = null;
-                surface.type = UnityEngine.UI.Image.Type.Simple;
-                surface.color = Surface;
-                Border(surface.gameObject, Brass);
+                surface.sprite = CasinoTheme.Sprite("frame");
+                surface.type = UnityEngine.UI.Image.Type.Sliced;
+                surface.color = Color.white;
+                NoBorder(surface.gameObject);
             }
 
             foreach (var button in panel.GetComponentsInChildren<UnityEngine.UI.Button>(true))
             {
-                if (button.targetGraphic is not UnityEngine.UI.Image image)
+                if (button.GetComponentInParent<OwnColors>(true) != null)
                     continue;
-                image.sprite = null;
-                image.type = UnityEngine.UI.Image.Type.Simple;
-                image.color = Color.white;
-                Border(image.gameObject, new Color(Brass.r, Brass.g, Brass.b, 0.8f));
-                var colors = button.colors;
-                colors.normalColor = new Color(0.18f, 0.095f, 0.105f);
-                colors.highlightedColor = new Color(0.29f, 0.18f, 0.17f);
-                colors.selectedColor = new Color(0.27f, 0.16f, 0.15f);
-                colors.pressedColor = new Color(0.10f, 0.065f, 0.07f);
-                colors.disabledColor = new Color(0.075f, 0.065f, 0.066f);
-                colors.colorMultiplier = 1f;
-                colors.fadeDuration = 0.12f;
-                button.colors = colors;
-                button.transition = Selectable.Transition.ColorTint;
+                CasinoTheme.ApplyButton(button, CasinoButtonKind.Quiet);
+                NoBorder(button.gameObject);
             }
 
             foreach (var label in panel.GetComponentsInChildren<TMP_Text>(true))
             {
+                if (label.GetComponentInParent<OwnColors>(true) != null)
+                    continue;
                 var button = label.GetComponentInParent<UnityEngine.UI.Button>(true);
                 label.color = button != null && !button.interactable ? MutedLetter : Letter;
                 if (label.name == "ShopHeading") label.color = HeadingLetter;
-                else if (label.name == "Offer Number" || label.name == "MyDice") label.color = MutedLetter;
+                else if (label.name == "Offer Number" || label.name == "GachaStatus" || label.name == "Bag Hint") label.color = MutedLetter;
                 else if (label.name.StartsWith("StickerName", System.StringComparison.Ordinal)) label.color = HeadingLetter;
             }
+        }
+
+        // The general theme outlines dark surfaces in gold; a framed sheet and an outline button draw their own edge.
+        static void NoBorder(GameObject target)
+        {
+            if (target.TryGetComponent<UnityEngine.UI.Outline>(out var border))
+                border.enabled = false;
         }
 
         static void Border(GameObject target, Color color)

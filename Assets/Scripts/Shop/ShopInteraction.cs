@@ -36,7 +36,6 @@ namespace DieDiceDie.Shop
         ShopMachine _hovered;
         ShopMachine _focused;
         UIPanelType _focusedPanel;
-        RectTransform _modalBlocker;
         int _backByEscapeFrame = -1;
         float _spotFullIntensity;
         float _spotLevel;
@@ -188,7 +187,6 @@ namespace DieDiceDie.Shop
             _focused = null;
             ShopPanel.SuppressFinishForCurrentFrame();
             UIManager.Instance.ClosePanel(_focusedPanel);
-            HideModalBlocker();
             stage.Overview();
             FocusChanged?.Invoke();
         }
@@ -207,7 +205,6 @@ namespace DieDiceDie.Shop
             _focused = machine;
             _focusedPanel = panelType;
             stage.Focus(machine.transform);
-            ShowModalBlocker();
             UIManager.Instance.PushPanel(panelType);
             FocusChanged?.Invoke();
             return true;
@@ -219,30 +216,9 @@ namespace DieDiceDie.Shop
             return machine != null;
         }
 
-        void ShowModalBlocker()
-        {
-            if (_modalBlocker == null)
-            {
-                _modalBlocker = CasinoUI.Rect("Shop UI Blocker", UIManager.Instance.CanvasTransform,
-                    Vector2.zero, Vector2.one);
-                var image = _modalBlocker.gameObject.AddComponent<UnityEngine.UI.Image>();
-                image.color = new Color(0.025f, 0.01f, 0.015f, 0.72f);
-                image.raycastTarget = true;
-            }
-            _modalBlocker.gameObject.SetActive(true);
-            _modalBlocker.SetAsLastSibling();
-        }
-
-        void HideModalBlocker()
-        {
-            if (_modalBlocker != null)
-                _modalBlocker.gameObject.SetActive(false);
-        }
-
         void EndInteraction()
         {
             SetHovered(null);
-            HideModalBlocker();
             if (_focused == null)
                 return;
 
