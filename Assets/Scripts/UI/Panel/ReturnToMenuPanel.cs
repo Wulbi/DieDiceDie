@@ -4,7 +4,10 @@ using UnityEngine.UI;
 
 namespace DieDiceDie.UI
 {
-    /// <summary>Pauses the current game until the player cancels or confirms a return to the title screen.</summary>
+    /// <summary>
+    /// A small paper sheet asking whether to return to the title (no, with Esc, or yes). Pauses the current game
+    /// until the player answers.
+    /// </summary>
     public sealed class ReturnToMenuPanel : BasePanel
     {
         [SerializeField] Button yesButton;
@@ -23,7 +26,7 @@ namespace DieDiceDie.UI
         {
             yesButton.onClick.AddListener(ConfirmReturn);
             noButton.onClick.AddListener(OnClose);
-            MenuUiTheme.Apply(transform);
+            CasinoTheme.ApplyFonts(transform);
         }
 
         public override void OnEnter(params object[] datas)

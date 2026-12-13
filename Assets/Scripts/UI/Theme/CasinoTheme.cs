@@ -29,7 +29,7 @@ namespace DieDiceDie.UI
         // Labels drawn in the title face (Grenze Gotisch); everything else uses the body face (EB Garamond).
         static readonly System.Collections.Generic.HashSet<string> TitleLabels = new()
         {
-            "Game Title", "Settings Title", "Sound Heading", "ShopHeading", "StickerHeading",
+            "ShopHeading", "StickerHeading",
             "Player Heading", "Heading", "Speaker", "Null Name"
         };
         static Sprite panelSprite;

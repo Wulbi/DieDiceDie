@@ -9,10 +9,6 @@ namespace DieDiceDie.UI
     /// own backdrop and furniture on top.</summary>
     public static class ShopPanelView
     {
-        public static Color Surface => CasinoTheme.Paper;
-        public static Color CardSurface => CasinoTheme.PaperShade;
-        public static Color SelectedSurface => CasinoTheme.PaperHover;
-        public static Color Brass => CasinoTheme.GoldDark;
         public static Color Letter => CasinoTheme.Ink;
         public static Color MutedLetter => CasinoTheme.InkSoft;
         public static Color HeadingLetter => CasinoTheme.Ink;
@@ -26,25 +22,6 @@ namespace DieDiceDie.UI
         /// duel HUD and keeps the general theme.</summary>
         public static bool Owns(UIPanelType type) => type == UIPanelType.DICE_SHOP_PANEL
             || type == UIPanelType.PENCIL_SHOP_PANEL || type == UIPanelType.STICKER_SHOP_PANEL;
-
-        public const string CardPrefabPath = "UI/Elements/ShopCard";
-        static GameObject cardPrefab;
-
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => cardPrefab = null;
-
-        /// <summary>An offer or target card (Resources/UI/Elements/ShopCard) for content laid out from data.</summary>
-        public static RectTransform Card(string name, Transform parent, Vector2 min, Vector2 max, bool selected = false)
-        {
-            if (cardPrefab == null)
-                cardPrefab = Resources.Load<GameObject>(CardPrefabPath);
-            if (cardPrefab == null)
-                throw new System.InvalidOperationException($"Missing Resources/{CardPrefabPath}.");
-            var rect = CasinoUI.Spawn(cardPrefab, name, parent, min, max);
-            rect.GetComponent<UnityEngine.UI.Image>().color = selected ? SelectedSurface : CardSurface;
-            rect.GetComponent<UnityEngine.UI.Outline>().effectColor = selected ? Letter : new Color(Brass.r, Brass.g, Brass.b, 0.55f);
-            return rect;
-        }
 
         // Run after the general casino theme so language, pause and theme refreshes preserve this shop treatment.
         // Anything under an OwnColors marker (slots, tabs, key hints) keeps the colours its prefab or view gave it.
@@ -84,22 +61,6 @@ namespace DieDiceDie.UI
         {
             if (target.TryGetComponent<UnityEngine.UI.Outline>(out var border))
                 border.enabled = false;
-        }
-
-        static void Border(GameObject target, Color color)
-        {
-            var border = target.GetComponent<UnityEngine.UI.Outline>() ?? target.AddComponent<UnityEngine.UI.Outline>();
-            border.effectDistance = new Vector2(1f, -1f);
-            border.effectColor = color;
-            border.useGraphicAlpha = false;
-        }
-
-        public static void Accent(string name, Transform parent, Vector2 min, Vector2 max, Color color)
-        {
-            var rect = CasinoUI.Rect(name, parent, min, max);
-            var image = rect.gameObject.AddComponent<UnityEngine.UI.Image>();
-            image.color = color;
-            image.raycastTarget = false;
         }
     }
 }

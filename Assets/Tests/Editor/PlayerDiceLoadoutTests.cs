@@ -222,24 +222,5 @@ namespace DieDiceDie.Tests
             Assert.AreEqual(1, loadout.Dice.GetFace(0, 0), "a clone owns its own dice");
             CollectionAssert.AreEqual(PlayerDiceLoadout.FreshFaces(DieKind.D8), PlayerLoadout.FacesOf(DieKind.D8));
         }
-
-        // B4 (list): the face pencil lists exactly one entry per player die.
-        [TestCase(5)]
-        [TestCase(6)]
-        [TestCase(7)]
-        public void FacePencilDieList_HasOneEntryPerDie(int count)
-        {
-            PlayerDiceLoadout dice = PlayerDiceLoadout.Starting();
-            DieKind[] extra = { DieKind.D8, DieKind.D20 };
-            for (int i = 5; i < count; i++)
-                Assert.IsTrue(dice.TryAdd(extra[i - 5]));
-
-            IReadOnlyList<string> labels = PencilShopPanel.FaceTabDieLabels(dice, 1);
-            Assert.AreEqual(count, labels.Count);
-            Assert.AreEqual("1: D6", labels[0]);
-            Assert.AreEqual("[2: D6]", labels[1], "the selected die is bracketed");
-            if (count >= 6) Assert.AreEqual("6: D8", labels[5]);
-            if (count >= 7) Assert.AreEqual("7: D20", labels[6]);
-        }
     }
 }

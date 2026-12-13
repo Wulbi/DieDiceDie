@@ -261,10 +261,6 @@ public class DiceBagTests
     [Test]
     public void ShopColours_ArePaperAndInk()
     {
-        Assert.AreEqual(CasinoTheme.Paper, ShopPanelView.Surface);
-        Assert.AreEqual(CasinoTheme.PaperShade, ShopPanelView.CardSurface);
-        Assert.AreEqual(CasinoTheme.PaperHover, ShopPanelView.SelectedSurface);
-        Assert.AreEqual(CasinoTheme.GoldDark, ShopPanelView.Brass);
         Assert.AreEqual(CasinoTheme.Ink, ShopPanelView.Letter);
         Assert.AreEqual(CasinoTheme.InkSoft, ShopPanelView.MutedLetter);
         Assert.AreEqual(CasinoTheme.Ink, ShopPanelView.HeadingLetter);

@@ -711,11 +711,6 @@
             "en": "Faces 1–{0}"
         },
         {
-            "key": "ui.shop.credits",
-            "ko": "크레딧  {0}",
-            "en": "Credits  {0}"
-        },
-        {
             "key": "ui.shop.reprint",
             "ko": "다시 뽑기",
             "en": "Reprint"
@@ -746,26 +741,6 @@
             "en": "Applied stickers appear here"
         },
         {
-            "key": "ui.shop.cancel",
-            "ko": "취소",
-            "en": "Cancel"
-        },
-        {
-            "key": "ui.shop.add",
-            "ko": "추가",
-            "en": "Add"
-        },
-        {
-            "key": "ui.shop.add_full",
-            "ko": "추가 (가득 참)",
-            "en": "Add (full)"
-        },
-        {
-            "key": "ui.shop.replace",
-            "ko": "교체",
-            "en": "Replace"
-        },
-        {
             "key": "ui.shop.spent",
             "ko": "사용함",
             "en": "Used"
@@ -779,21 +754,6 @@
             "key": "ui.shop.gacha.pick_replace",
             "ko": "{0}: 뺄 주사위를 고르세요",
             "en": "{0}: Pick a die to remove"
-        },
-        {
-            "key": "ui.shop.pencil.tag.number",
-            "ko": "숫자",
-            "en": "Number"
-        },
-        {
-            "key": "ui.shop.pencil.tag.special",
-            "ko": "족보",
-            "en": "Hand"
-        },
-        {
-            "key": "ui.shop.pencil.tag.face",
-            "ko": "면",
-            "en": "Face"
         },
         {
             "key": "ui.shop.pencil.title.number",
@@ -841,19 +801,9 @@
             "en": "No die to fix"
         },
         {
-            "key": "ui.shop.pencil.used",
-            "ko": "이번 상점에서 썼어요",
-            "en": "Already used this visit"
-        },
-        {
             "key": "ui.shop.pencil.refused",
             "ko": "그렇게는 쓸 수 없어요",
             "en": "Can't be used that way"
-        },
-        {
-            "key": "ui.shop.pencil.hint.pick",
-            "ko": "연필을 고르세요",
-            "en": "Pick a pencil"
         },
         {
             "key": "ui.shop.pencil.hint.face",
@@ -864,26 +814,6 @@
             "key": "ui.shop.pencil.hint.slot",
             "ko": "바꿀 점수표 칸을 고르세요",
             "en": "Pick a scorecard slot to change"
-        },
-        {
-            "key": "ui.shop.pencil.hint.choose",
-            "ko": "무엇으로 쓸까요?",
-            "en": "Write what?"
-        },
-        {
-            "key": "ui.shop.pencil.to_number",
-            "ko": "{0} → 숫자 칸",
-            "en": "{0} → Number"
-        },
-        {
-            "key": "ui.shop.pencil.to_special",
-            "ko": "{0} → 족보",
-            "en": "{0} → Hand"
-        },
-        {
-            "key": "ui.shop.pencil.to_face",
-            "ko": "D{0} 면 {1} → ?",
-            "en": "D{0} face {1} → ?"
         },
         {
             "key": "ui.shop.pencil.rule",
@@ -1081,29 +1011,9 @@
             "en": "This pencil has been used this visit."
         },
         {
-            "key": "ui.shop.panel.pencil.pick_number_slot",
-            "ko": "1. 숫자 칸으로 바꿀 점수표 칸을 고르세요.",
-            "en": "1. Choose a scorecard slot to turn into a number slot."
-        },
-        {
             "key": "ui.shop.panel.pencil.no_numbers",
             "ko": "이 칸에 쓸 수 있는 새 숫자가 없습니다.",
             "en": "There is no new number available for this slot."
-        },
-        {
-            "key": "ui.shop.panel.pencil.write_number",
-            "ko": "2. {0}번 칸에 쓸 숫자를 고르세요 (1~{1}).",
-            "en": "2. Choose a number for slot {0} (1–{1})."
-        },
-        {
-            "key": "ui.shop.panel.pencil.pick_special_slot",
-            "ko": "1. 특수 족보로 바꿀 점수표 칸을 고르세요.",
-            "en": "1. Choose a scorecard slot to turn into a special hand."
-        },
-        {
-            "key": "ui.shop.panel.pencil.write_special",
-            "ko": "2. {0}번 칸에 쓸 새 족보를 고르세요.",
-            "en": "2. Choose a new hand for slot {0}."
         },
         {
             "key": "ui.shop.panel.pencil.special_draw",
@@ -1116,54 +1026,9 @@
             "en": "Draw three hands, then write one into a scorecard slot."
         },
         {
-            "key": "ui.shop.panel.pencil.pick_die",
-            "ko": "1. 면을 고칠 주사위를 고르세요.",
-            "en": "1. Choose the die you want to edit."
-        },
-        {
-            "key": "ui.shop.panel.pencil.pick_face",
-            "ko": "2. {0}번 주사위(D{1})에서 고칠 면을 고르세요.",
-            "en": "2. Choose a face on die {0} (D{1})."
-        },
-        {
-            "key": "ui.shop.panel.pencil.write_face",
-            "ko": "3. {0}번 주사위 {1}면의 새 값을 고르세요 (1~{2}).",
-            "en": "3. Choose a new value for die {0}, face {1} (1–{2})."
-        },
-        {
             "key": "ui.shop.panel.pencil.face_cell",
             "ko": "면 {0} · {1}",
             "en": "Face {0} · {1}"
-        },
-        {
-            "key": "ui.shop.panel.step.slot",
-            "ko": "1. 점수표 칸",
-            "en": "1. Scorecard slot"
-        },
-        {
-            "key": "ui.shop.panel.step.number",
-            "ko": "2. 새 숫자",
-            "en": "2. New number"
-        },
-        {
-            "key": "ui.shop.panel.step.special",
-            "ko": "2. 새 족보",
-            "en": "2. New hand"
-        },
-        {
-            "key": "ui.shop.panel.step.die",
-            "ko": "1. 주사위",
-            "en": "1. Die"
-        },
-        {
-            "key": "ui.shop.panel.step.face",
-            "ko": "2. 고칠 면",
-            "en": "2. Face"
-        },
-        {
-            "key": "ui.shop.panel.step.value",
-            "ko": "3. 새 값",
-            "en": "3. New value"
         },
         {
             "key": "ui.shop.panel.sticker.title",

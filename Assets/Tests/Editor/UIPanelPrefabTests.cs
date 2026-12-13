@@ -52,7 +52,6 @@ namespace DieDiceDie.Tests
 
         [TestCase(CasinoUI.LabelPrefabPath)]
         [TestCase(CasinoUI.ButtonPrefabPath)]
-        [TestCase(ShopPanelView.CardPrefabPath)]
         [TestCase(RerollDiceIcons.PrefabPath)]
         [TestCase(DieDiceDie.Shop.ShopChoiceCard.PrefabPath)]
         [TestCase(CasinoShell.SettingsButtonPrefabPath)]
@@ -105,7 +104,7 @@ namespace DieDiceDie.Tests
             }
             Assert.That(keys, Is.EquivalentTo(new[]
             {
-                "ui.return_menu.question", "ui.return_menu.yes", "ui.return_menu.no"
+                "ui.return_menu.question", "ui.return_menu.yes", "ui.return_menu.no", "ui.key.esc"
             }));
         }
 

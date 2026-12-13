@@ -449,19 +449,6 @@ namespace DieDiceDie
             rect.sizeDelta = new Vector2(width, height);
         }
 
-        /// <summary>The face tab's die list: one "n: Dk" entry per die, the selected one in brackets.</summary>
-        internal static IReadOnlyList<string> FaceTabDieLabels(IReadOnlyPlayerDice dice, int selected)
-        {
-            var labels = new List<string>(dice.Count);
-            for (int i = 0; i < dice.Count; i++)
-            {
-                string label = $"{i + 1}: {DiceShopPanel.DieLabel(dice.KindOf(i))}";
-                labels.Add(i == selected ? $"[{label}]" : label);
-            }
-
-            return labels;
-        }
-
         void SelectTab(ShopAction action)
         {
             _tab = action;
