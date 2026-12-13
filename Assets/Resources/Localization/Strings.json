@@ -306,6 +306,31 @@
             "en": "Face"
         },
         {
+            "key": "ui.duel.roll.first",
+            "ko": "굴리기",
+            "en": "Roll"
+        },
+        {
+            "key": "ui.duel.roll.again",
+            "ko": "다시 굴리기",
+            "en": "Roll again"
+        },
+        {
+            "key": "ui.duel.rerolls_left",
+            "ko": "리롤 {0}번 남음",
+            "en": "Rerolls left: {0}"
+        },
+        {
+            "key": "ui.duel.hint.toggle_cards",
+            "ko": "점수표 접기",
+            "en": "Hide scorecards"
+        },
+        {
+            "key": "ui.duel.hint.show_cards",
+            "ko": "점수표 펴기",
+            "en": "Show scorecards"
+        },
+        {
             "key": "ui.stickers.count",
             "ko": "스티커 {0}",
             "en": "Stickers {0}"

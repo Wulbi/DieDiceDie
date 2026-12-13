@@ -14,7 +14,6 @@ namespace DieDiceDie
         [SerializeField] DieTooltipView dieTooltip;
         DieDiceDie.Dice.DiceFixController _dicePicker;
         const float DieTooltipOffset = 54f; // from the die's centre: clears a die seen from above
-        [SerializeField] RerollDiceIcons rerollIcons;
         [SerializeField] UnityEngine.UI.Button practiceButton;
         [SerializeField] TMP_Text practiceLabel;
 
@@ -38,7 +37,6 @@ namespace DieDiceDie
             Localization.Changed += RefreshDuel;
             if (GameManager.Instance != null)
             {
-                GameManager.Instance.RerollsChanged += RefreshRerolls;
                 GameManager.Instance.DuelChanged += RefreshDuel;
                 GameManager.Instance.TotalGamePointChanged += RefreshDuel;
                 GameManager.Instance.TopValuesChanged += RefreshDuel;
@@ -59,7 +57,6 @@ namespace DieDiceDie
             Localization.Changed -= RefreshDuel;
             if (GameManager.Instance != null)
             {
-                GameManager.Instance.RerollsChanged -= RefreshRerolls;
                 GameManager.Instance.DuelChanged -= RefreshDuel;
                 GameManager.Instance.TotalGamePointChanged -= RefreshDuel;
                 GameManager.Instance.TopValuesChanged -= RefreshDuel;
@@ -80,7 +77,6 @@ namespace DieDiceDie
             if (GameManager.Instance == null)
                 return;
 
-            RefreshRerolls();
             RefreshDuel();
         }
 
@@ -145,12 +141,5 @@ namespace DieDiceDie
         }
 
         void ApplyTheme() => CasinoTheme.Apply(transform);
-
-        void RefreshRerolls()
-        {
-            if (GameManager.Instance == null)
-                return;
-            rerollIcons.SetCount(GameManager.Instance.RerollsRemaining, GameManager.Instance.MaxRerollsPerTurn);
-        }
     }
 }

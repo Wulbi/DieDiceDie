@@ -653,6 +653,19 @@ public class GameManager : MonoBehaviour
             DateTime.Now.ToString("yyyyMMdd_HHmmss_fff", System.Globalization.CultureInfo.InvariantCulture)));
 
         UIManager.Instance.PushPanel(UIPanelType.LOGO_PANEL);
+        PlayBackgroundMusic();
+    }
+
+    const float BackgroundMusicVolume = 0.5f;
+
+    void PlayBackgroundMusic()
+    {
+        var clip = CommonSounds.GetClip(MusicType.MAIN);
+        if (clip == null)
+            return;
+        var sound = GameLogic.Manager.SoundManager.Instance;
+        sound.IgnoreDuplicateMusic = true; // a scene reload must not stack a second copy on the persistent track
+        sound.PlayMusic(clip, BackgroundMusicVolume, loop: true, persist: true, fadeInSeconds: 2f, fadeOutSeconds: 1f);
     }
 
     public void StartGame(bool tutorial = false)
@@ -1392,12 +1405,12 @@ public class GameManager : MonoBehaviour
             OpenScorecards();
     }
 
+    /// <summary>Whether RollDice would roll right now. Space and the roll button both go through this.</summary>
+    public bool CanRollDice => CanUsePlayerControls && (!_tutorial.Active || _tutorial.CanRoll) && _rerollsRemaining > 0;
+
     public void RollDice()
     {
-        if (!CanUsePlayerControls || (_tutorial.Active && !_tutorial.CanRoll))
-            return;
-
-        if (_rerollsRemaining <= 0)
+        if (!CanRollDice)
             return;
 
         if (diceTray == null)

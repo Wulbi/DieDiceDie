@@ -47,8 +47,9 @@ namespace DieDiceDie.Tests
             Assert.AreEqual(0, icons.ActiveCount);
         }
 
+        // A spent reroll is the same chip at 28% opacity (DESIGN.md), leftmost first.
         [Test]
-        public void SpentIcons_AreGreyAndFaded_FromTheLeft()
+        public void SpentIcons_AreTheSameChipAt28Percent_FromTheLeft()
         {
             icons.SetCount(1, 3);
             var images = icons.GetComponentsInChildren<Image>();
@@ -56,11 +57,17 @@ namespace DieDiceDie.Tests
             Assert.AreEqual(1f, images[2].color.a, 0.001f, "rightmost icon stays lit");
             for (int i = 0; i < 2; i++)
             {
-                var c = images[i].color;
-                Assert.Less(c.a, 0.6f, "spent icon should be faded");
-                Assert.AreEqual(c.r, c.g, 0.02f, "spent icon should be grey");
-                Assert.AreEqual(c.g, c.b, 0.02f, "spent icon should be grey");
+                Assert.AreEqual(0.28f, images[i].color.a, 0.001f, "spent icon is faded");
+                Assert.AreEqual(images[2].color.r, images[i].color.r, 0.001f, "same colour as a lit chip");
             }
+        }
+
+        [Test]
+        public void Chips_Are28Wide()
+        {
+            icons.SetCount(3, 3);
+            foreach (var image in icons.GetComponentsInChildren<Image>())
+                Assert.AreEqual(new Vector2(28f, 28f), image.rectTransform.sizeDelta);
         }
     }
 }

@@ -24,6 +24,7 @@ public class ContractSpriteTests
     [TestCase("tab")]
     [TestCase("stamp")]
     [TestCase("pill-paper")]
+    [TestCase("key")]
     public void SlicedSprites_ExistAndAreSliced(string name)
     {
         var sprite = CasinoTheme.Sprite(name);

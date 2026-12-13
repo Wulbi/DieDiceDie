@@ -37,6 +37,8 @@ namespace DieDiceDie.UI.Editor
             // The die tooltip: a paper pill 48 high with a gold rim, and the little tail under it.
             Box("pill-paper", 74, 48, 24f, CasinoTheme.Paper, new[] { (CasinoTheme.Gold, 3f) }, new Vector4(24, 23, 24, 23));
             Tail();
+            // A keyboard key ("Shift", "Space"): white so the label's colour can tint it.
+            Box("key", 24, 24, 5f, new Color(1f, 1f, 1f, 0.12f), new[] { (Color.white, 2f) }, new Vector4(8, 8, 8, 8));
             DashedBox();
             HandCircle();
             NotePaper();
