@@ -43,6 +43,16 @@ public class DuelActionBarTests
         Assert.IsFalse(DuelActionBar.CanRoll(GameManager.ProgressPhase.Shop, 3, true));
     }
 
+    // The top values empty out while dice are in the air, so "has this turn rolled yet" comes from the count:
+    // it only refills to the maximum at the start of a turn and drops by one per roll.
+    [Test]
+    public void HasRolledThisTurn_ComesFromTheRerollCount_NotFromSettledDice()
+    {
+        Assert.IsFalse(DuelActionBar.HasRolledThisTurn(3, 3));
+        Assert.IsTrue(DuelActionBar.HasRolledThisTurn(2, 3));
+        Assert.IsTrue(DuelActionBar.HasRolledThisTurn(0, 3));
+    }
+
     [Test]
     public void CardsHint_FollowsWhetherTheCardsAreOpen()
     {

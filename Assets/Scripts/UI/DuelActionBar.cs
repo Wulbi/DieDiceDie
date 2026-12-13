@@ -35,6 +35,12 @@ namespace DieDiceDie.UI
         public static bool CanRoll(GameManager.ProgressPhase phase, int rerollsRemaining, bool hasRolledThisTurn)
             => phase == GameManager.ProgressPhase.Playing && rerollsRemaining > 0;
 
+        /// <summary>
+        /// Whether this turn has had a roll. The count refills to the maximum only when a turn starts and drops by one
+        /// per roll; GameManager.TopValues cannot say, because it is empty while the dice are still moving.
+        /// </summary>
+        public static bool HasRolledThisTurn(int rerollsRemaining, int maxRerolls) => rerollsRemaining < maxRerolls;
+
         public static string CardsHintKey(bool cardsOpen)
             => cardsOpen ? "ui.duel.hint.toggle_cards" : "ui.duel.hint.show_cards";
 
@@ -46,7 +52,7 @@ namespace DieDiceDie.UI
             if (game == null)
                 return;
 
-            bool hasRolled = game.TopValues.Count > 0;
+            bool hasRolled = HasRolledThisTurn(game.RerollsRemaining, game.MaxRerollsPerTurn);
             bool canRoll = game.CanRollDice && CanRoll(game.Phase, game.RerollsRemaining, hasRolled);
             var ui = UIManager.Instance;
             bool cardsOpen = ui != null && ui.IsPanelOpen(UIPanelType.YACHT_PANEL)
