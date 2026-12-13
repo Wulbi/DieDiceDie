@@ -55,6 +55,7 @@ public class ContractSpriteTests
     [TestCase("step-ring", 44, 44)]
     [TestCase("dash-v", 2, 14)]
     // Sticker printer: glossy backing paper, the torn edge of the roll, kiss-cut label cards, the "one more" circle.
+    [TestCase("shade-left", 240, 4)]
     [TestCase("bg-gloss", 37, 37)]
     [TestCase("tear-edge", 16, 10)]
     [TestCase("sticker-card", 432, 470)]

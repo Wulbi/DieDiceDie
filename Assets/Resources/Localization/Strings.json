@@ -281,6 +281,11 @@
             "en": "TUTORIAL"
         },
         {
+            "key": "ui.logo.settings",
+            "ko": "설정",
+            "en": "SETTINGS"
+        },
+        {
             "key": "ui.logo.quit",
             "ko": "종료",
             "en": "QUIT"

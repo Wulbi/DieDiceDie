@@ -8,6 +8,8 @@ namespace DieDiceDie.PlayLoop
     /// moved), points Null's censor box at that camera, starts Null's Talk motion once, and hides the panel UI
     /// (duel HUD, both scorecards, shop panels) so only the dialogue card and the settings button stay on screen.
     /// Exit puts everything back exactly as Enter found it. The play loop director calls Enter/Exit.
+    /// The title screen borrows the same camera as its backdrop (EnterTitle/ExitTitle): Null behind the table, the
+    /// camera a step to the left so the menu has the left of the screen; no Talk motion and the HUD is left alone.
     /// </summary>
     public sealed class DialogueStage : MonoBehaviour
     {
@@ -17,7 +19,16 @@ namespace DieDiceDie.PlayLoop
         [SerializeField] Camera dialogueCamera;
         [SerializeField] Animator nullAnimator;
 
+        /// <summary>How far the dialogue camera moves for the title: left, so Null stands right of the menu.</summary>
+        public static readonly Vector3 TitleOffset = new Vector3(-3.6f, 0f, 0f);
+
         bool active;
+        bool title;
+        Vector3 titlePositionBefore;
+        bool titleObjectWasActive;
+        bool titleCameraWasEnabled;
+        float titleDepthBefore;
+        Camera titleOverrideBefore;
         bool cameraObjectWasActive;
         bool cameraWasEnabled;
         float cameraDepthBefore;
@@ -28,11 +39,57 @@ namespace DieDiceDie.PlayLoop
         bool hudBlocksRaycastsBefore;
 
         public bool IsActive => active;
+        public bool IsTitle => title;
+
+        /// <summary>Shows the table and Null behind the title menu. False (and nothing changes) without a camera.</summary>
+        public bool EnterTitle()
+        {
+            if (title)
+                return true;
+            if (active || dialogueCamera == null)
+                return false;
+            title = true;
+
+            var cameraObject = dialogueCamera.gameObject;
+            titleObjectWasActive = cameraObject.activeSelf;
+            titleCameraWasEnabled = dialogueCamera.enabled;
+            titleDepthBefore = dialogueCamera.depth;
+            titlePositionBefore = dialogueCamera.transform.position;
+            var main = Camera.main;
+            if (main != null && main != dialogueCamera && dialogueCamera.depth <= main.depth)
+                dialogueCamera.depth = main.depth + 1f;
+            dialogueCamera.transform.position = titlePositionBefore + TitleOffset;
+            dialogueCamera.enabled = true;
+            cameraObject.SetActive(true);
+
+            titleOverrideBefore = NullCameraTarget.Override;
+            NullCameraTarget.Override = dialogueCamera;
+            return true;
+        }
+
+        public void ExitTitle()
+        {
+            if (!title)
+                return;
+            title = false;
+
+            if (dialogueCamera != null)
+            {
+                dialogueCamera.transform.position = titlePositionBefore;
+                dialogueCamera.depth = titleDepthBefore;
+                dialogueCamera.enabled = titleCameraWasEnabled;
+                dialogueCamera.gameObject.SetActive(titleObjectWasActive);
+            }
+            NullCameraTarget.Override = titleOverrideBefore;
+            titleOverrideBefore = null;
+        }
 
         public void Enter()
         {
             if (active)
                 return;
+            // A beat that starts from the title takes the camera back to its own pose first.
+            ExitTitle();
             if (dialogueCamera == null)
             {
                 Debug.LogError("[DialogueStage] No dialogue camera assigned.", this);
@@ -86,6 +143,7 @@ namespace DieDiceDie.PlayLoop
 
         void OnDisable()
         {
+            ExitTitle();
             Exit();
         }
 

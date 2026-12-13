@@ -68,6 +68,7 @@ namespace DieDiceDie.UI.Editor
             StickerCard("sticker-card-selected", new Color32(0xFF, 0xF3, 0xC4, 255), CasinoTheme.GoldDark, false);
             LabelStrip();
             CircleDashed();
+            ShadeLeft();
 
             AssetDatabase.Refresh();
         }
@@ -398,6 +399,28 @@ namespace DieDiceDie.UI.Editor
                     pixels[y * size + x] = color;
                 }
             Write("circle-dashed", size, size, pixels, Vector4.zero);
+        }
+
+        /// <summary>The title's shade (stretch it over the left 960px): near-black at the left edge, clear at the right.</summary>
+        static void ShadeLeft()
+        {
+            const int width = 240, height = 4;
+            // (position, alpha) stops of the mock's gradient across the left half of the screen.
+            var stops = new[] { (0f, 0.96f), (0.4f, 0.9f), (0.72f, 0.35f), (1f, 0f) };
+            var pixels = new Color[width * height];
+            for (int x = 0; x < width; x++)
+            {
+                float t = x / (width - 1f), alpha = 0f;
+                for (int i = 1; i < stops.Length; i++)
+                    if (t <= stops[i].Item1)
+                    {
+                        alpha = Mathf.Lerp(stops[i - 1].Item2, stops[i].Item2, Mathf.InverseLerp(stops[i - 1].Item1, stops[i].Item1, t));
+                        break;
+                    }
+                for (int y = 0; y < height; y++)
+                    pixels[y * width + x] = new Color(8f / 255f, 2f / 255f, 3f / 255f, alpha);
+            }
+            Write("shade-left", width, height, pixels, Vector4.zero);
         }
 
         /// <summary>A white disc (<paramref name="ring"/> 0) or a white ring that wide.</summary>

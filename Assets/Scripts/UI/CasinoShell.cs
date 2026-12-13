@@ -109,9 +109,12 @@ namespace DieDiceDie.UI
                 OpenSettings();
         }
 
+        /// <summary>Settings open from the title as well as during a run; only another open menu stops them.</summary>
+        internal static bool CanOpenSettings(bool menuOpen, bool gameExists) => !menuOpen && gameExists;
+
         public void OpenSettings()
         {
-            if (IsMenuOpen || GameManager.Instance == null || !GameManager.Instance.HasStarted)
+            if (!CanOpenSettings(IsMenuOpen, GameManager.Instance != null))
                 return;
             UIManager.Instance.PushPanel(UIPanelType.SETTINGS_PANEL);
             RefreshNavigationVisibility();

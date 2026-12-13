@@ -1,0 +1,216 @@
+using DieDiceDie;
+using DieDiceDie.Characters;
+using DieDiceDie.PlayLoop;
+using DieDiceDie.UI;
+using NUnit.Framework;
+using TMPro;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.UI;
+
+public class TitleScreenTests
+{
+    GameObject _root;
+    GameObject _stageHost;
+    GameObject _cameraHost;
+    string _language;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _language = Localization.Language;
+        Localization.Unload();
+        Localization.Language = "ko";
+        _root = new GameObject("Canvas", typeof(Canvas));
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        Object.DestroyImmediate(_root);
+        if (_stageHost != null) Object.DestroyImmediate(_stageHost);
+        if (_cameraHost != null) Object.DestroyImmediate(_cameraHost);
+        NullCameraTarget.Override = null;
+        Localization.Language = _language;
+        Localization.Unload();
+    }
+
+    // ---- the table view behind the title ----
+
+    DialogueStage Stage(out Camera camera)
+    {
+        _cameraHost = new GameObject("Presentation Camera", typeof(Camera));
+        camera = _cameraHost.GetComponent<Camera>();
+        camera.transform.position = new Vector3(10f, 8f, -31f);
+        _cameraHost.SetActive(false); // as in the scene: off until a dialogue beat
+        _stageHost = new GameObject("Dialogue Stage", typeof(DialogueStage));
+        var stage = _stageHost.GetComponent<DialogueStage>();
+        var so = new SerializedObject(stage);
+        so.FindProperty("dialogueCamera").objectReferenceValue = camera;
+        so.ApplyModifiedPropertiesWithoutUndo();
+        return stage;
+    }
+
+    [Test]
+    public void Title_ShowsNullThroughTheDialogueCamera_MovedAsideForTheMenu()
+    {
+        DialogueStage stage = Stage(out Camera camera);
+
+        Assert.IsTrue(stage.EnterTitle());
+
+        Assert.IsTrue(stage.IsTitle);
+        Assert.IsTrue(camera.gameObject.activeSelf);
+        Assert.IsTrue(camera.enabled);
+        Assert.AreEqual(new Vector3(10f, 8f, -31f) + DialogueStage.TitleOffset, camera.transform.position);
+        Assert.Less(DialogueStage.TitleOffset.x, 0f, "the camera steps left, so Null stands right of the menu");
+        Assert.AreSame(camera, NullCameraTarget.Override, "the censor box faces this camera");
+        Assert.IsFalse(stage.IsActive, "no dialogue beat is running");
+    }
+
+    [Test]
+    public void LeavingTheTitle_PutsTheCameraBack()
+    {
+        DialogueStage stage = Stage(out Camera camera);
+        stage.EnterTitle();
+        stage.EnterTitle(); // twice must not shift twice
+
+        stage.ExitTitle();
+
+        Assert.IsFalse(stage.IsTitle);
+        Assert.IsFalse(camera.gameObject.activeSelf);
+        Assert.AreEqual(new Vector3(10f, 8f, -31f), camera.transform.position);
+        Assert.IsNull(NullCameraTarget.Override);
+        stage.ExitTitle(); // harmless
+        Assert.AreEqual(new Vector3(10f, 8f, -31f), camera.transform.position);
+    }
+
+    // Starting the run from the title goes straight into a dialogue beat: it must find the camera at its own pose.
+    [Test]
+    public void ADialogueBeat_TakesOverFromTheTitle()
+    {
+        DialogueStage stage = Stage(out Camera camera);
+        stage.EnterTitle();
+        UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true; // no PanelRoot in an edit-mode test
+
+        stage.Enter();
+
+        Assert.IsFalse(stage.IsTitle);
+        Assert.IsTrue(stage.IsActive);
+        Assert.IsTrue(camera.gameObject.activeSelf);
+        Assert.AreEqual(new Vector3(10f, 8f, -31f), camera.transform.position);
+
+        stage.Exit();
+        Assert.IsFalse(camera.gameObject.activeSelf, "back to how the scene had it");
+    }
+
+    [Test]
+    public void WithoutACamera_TheTitleKeepsItsBlackBackdrop()
+    {
+        _stageHost = new GameObject("Dialogue Stage", typeof(DialogueStage));
+        Assert.IsFalse(_stageHost.GetComponent<DialogueStage>().EnterTitle());
+    }
+
+    // ---- the menu ----
+
+    GameObject SpawnTitle()
+    {
+        var title = Object.Instantiate(Resources.Load<GameObject>("UI/LogoPanel"), _root.transform);
+        CasinoTheme.Apply(Find(title.transform, "Title Menu"));
+        return title;
+    }
+
+    [Test]
+    public void Menu_IsAColumnOnTheLeft_LogoThenFourButtons()
+    {
+        GameObject title = SpawnTitle();
+        var menu = (RectTransform)Find(title.transform, "Title Menu");
+        Assert.AreEqual(new Vector2(0f, 1f), menu.anchorMin);
+        Assert.AreEqual(new Vector2(0f, 1f), menu.anchorMax);
+        Assert.AreEqual(new Vector2(96f, -84f), menu.anchoredPosition);
+        Assert.AreEqual(420f, menu.sizeDelta.x);
+
+        var logo = Find(title.transform, "Logo").GetComponent<Image>();
+        Assert.AreEqual("logo-stacked", logo.sprite.name);
+        Assert.IsTrue(logo.preserveAspect);
+        Assert.AreEqual(400f, logo.rectTransform.sizeDelta.y);
+        Assert.IsNull(Find(title.transform, "Game Title"), "the logo image replaces the text title");
+
+        string[] names = { "Start Game", "Start Tutorial", "Open Settings", "Quit Game" };
+        float y = 400f + 44f;
+        for (int i = 0; i < names.Length; i++)
+        {
+            var button = (RectTransform)Find(title.transform, names[i]);
+            Assert.AreSame(menu, button.parent, names[i]);
+            float height = i == 0 ? 84f : 64f;
+            Assert.AreEqual(height, button.sizeDelta.y, names[i]);
+            Assert.AreEqual(-y, button.anchoredPosition.y, 0.01f, names[i] + " top");
+            Assert.AreEqual(i == 0 ? "pill" : "pill-ghost", button.GetComponent<Image>().sprite.name, names[i]);
+            y += height + 16f;
+        }
+        Assert.AreEqual(40f, Label(Find(title.transform, "Start Game"), "Label").fontSizeMax);
+    }
+
+    [Test]
+    public void Shade_DarkensTheLeftHalfBehindTheMenu()
+    {
+        GameObject title = SpawnTitle();
+        var shade = Find(title.transform, "Title Shade").GetComponent<Image>();
+        Assert.AreEqual("shade-left", shade.sprite.name);
+        Assert.AreEqual(960f, shade.rectTransform.sizeDelta.x);
+        Assert.AreEqual(0f, shade.rectTransform.anchorMin.x);
+        Assert.AreEqual(0f, shade.rectTransform.anchorMax.x);
+        Assert.IsFalse(shade.raycastTarget);
+        Assert.Less(Find(title.transform, "Title Shade").GetSiblingIndex(), Find(title.transform, "Title Menu").GetSiblingIndex());
+    }
+
+    [TestCase("ko")]
+    [TestCase("en")]
+    public void ButtonLabels_FitInBothLanguages(string language)
+    {
+        Localization.Language = language;
+        GameObject title = SpawnTitle();
+        foreach (var localized in title.GetComponentsInChildren<LocalizedText>(true))
+            localized.Refresh();
+        Canvas.ForceUpdateCanvases();
+        foreach (string name in new[] { "Start Game", "Start Tutorial", "Open Settings", "Quit Game" })
+        {
+            TMP_Text label = Label(Find(title.transform, name), "Label");
+            label.ForceMeshUpdate();
+            Assert.IsNotEmpty(label.text, name);
+            Assert.LessOrEqual(label.textBounds.size.x, label.rectTransform.rect.width + 3f, name + ": " + label.text);
+        }
+    }
+
+    [Test]
+    public void SettingsButton_HasItsWords()
+    {
+        Localization.Language = "ko";
+        Assert.AreEqual("설정", Localization.Get("ui.logo.settings"));
+        Localization.Language = "en";
+        Assert.AreEqual("SETTINGS", Localization.Get("ui.logo.settings"));
+    }
+
+    // Settings open from the title too (before a run has started); only another open menu stops them.
+    [TestCase(false, true, true)]
+    [TestCase(true, true, false)]
+    [TestCase(false, false, false)]
+    public void Settings_CanOpenBeforeTheRunStarts(bool menuOpen, bool gameExists, bool expected)
+        => Assert.AreEqual(expected, CasinoShell.CanOpenSettings(menuOpen, gameExists));
+
+    static Transform Find(Transform root, string name)
+    {
+        foreach (var t in root.GetComponentsInChildren<Transform>(true))
+            if (t.name == name)
+                return t;
+        return null;
+    }
+
+    static TMP_Text Label(Transform root, string name)
+    {
+        foreach (var label in root.GetComponentsInChildren<TMP_Text>(true))
+            if (label.name == name)
+                return label;
+        Assert.Fail("no label named " + name);
+        return null;
+    }
+}
