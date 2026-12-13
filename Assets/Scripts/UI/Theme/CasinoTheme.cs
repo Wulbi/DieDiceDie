@@ -6,12 +6,25 @@ namespace DieDiceDie.UI
 {
     public enum CasinoStyle { Casino, Contract, Carnival }
 
+    /// <summary>The two button tiers of DESIGN.md, plus the see-through button that sits on the 3D scene.</summary>
+    public enum CasinoButtonKind
+    {
+        /// <summary>Crimson pill with a gold rim: the one main action of a screen.</summary>
+        Primary,
+        /// <summary>Ink outline on paper: everything else inside a window.</summary>
+        Quiet,
+        /// <summary>Dark glass with a gold line: buttons laid straight over the scene.</summary>
+        Ghost
+    }
+
     public static class CasinoTheme
     {
         const string StylePreference = "DieDiceDie.UI.Style";
         static TMP_FontAsset font;
         static TMP_FontAsset titleFont;
         static TMP_FontAsset koreanFont;
+        static TMP_FontAsset handFont;
+        static readonly System.Collections.Generic.Dictionary<string, Sprite> contractSprites = new();
 
         // Labels drawn in the title face (Grenze Gotisch); everything else uses the body face (EB Garamond).
         static readonly System.Collections.Generic.HashSet<string> TitleLabels = new()
@@ -108,6 +121,24 @@ namespace DieDiceDie.UI
 
         public static TMP_FontAsset FontFor(string labelName) => IsTitleLabel(labelName) ? TitleFont : Font;
 
+        /// <summary>
+        /// Handwriting for the scores on the ledger paper (Nanum Pen Script, OFL). Until the font file is in
+        /// Resources/Fonts this is the Korean body font, so the numbers still show.
+        /// </summary>
+        public static TMP_FontAsset HandFont
+            => handFont != null ? handFont : handFont = CreateFont("Fonts/NanumPenScript-Regular", "Casino Nanum Pen");
+
+        /// <summary>A baked Contract sprite by file name (Resources/UI/Art/Contract), or null if it was never baked.</summary>
+        public static Sprite Sprite(string name)
+        {
+            if (contractSprites.TryGetValue(name, out var sprite) && sprite != null)
+                return sprite;
+            sprite = Resources.Load<Sprite>("UI/Art/Contract/" + name);
+            if (sprite != null)
+                contractSprites[name] = sprite;
+            return sprite;
+        }
+
         static TMP_FontAsset KoreanFont => koreanFont != null ? koreanFont : koreanFont = CreateFont("Dialogue/NotoSansKR-Regular", "Casino Noto Sans KR", false);
 
         static TMP_FontAsset CreateFont(string resourcePath, string assetName, bool withKoreanFallback = true)
@@ -128,7 +159,8 @@ namespace DieDiceDie.UI
         static void ResetStatics()
         {
             Current = CasinoStyle.Contract;
-            font = titleFont = koreanFont = null;
+            font = titleFont = koreanFont = handFont = null;
+            contractSprites.Clear();
             panelSprite = buttonSprite = paperSprite = null;
             Changed = null;
         }
@@ -232,7 +264,7 @@ namespace DieDiceDie.UI
         public static void ApplySurface(UnityEngine.UI.Image image, bool paper = false)
         {
             paper |= Current == CasinoStyle.Contract;
-            Sprite sprite = paper ? PaperSprite : PanelSprite;
+            Sprite sprite = paper ? Sprite("paper") ?? PaperSprite : PanelSprite;
             if (sprite != null)
             {
                 image.sprite = sprite;
@@ -257,10 +289,55 @@ namespace DieDiceDie.UI
             }
         }
 
+        public static void ApplyButton(UnityEngine.UI.Button button, CasinoButtonKind kind)
+        {
+            if (button.targetGraphic is not UnityEngine.UI.Image image)
+                return;
+
+            Sprite sprite = Sprite(kind switch
+            {
+                CasinoButtonKind.Quiet => "pill-quiet",
+                CasinoButtonKind.Ghost => "pill-ghost",
+                _ => "pill"
+            });
+            if (sprite == null)
+            {
+                ApplyButton(button, kind == CasinoButtonKind.Quiet);
+                return;
+            }
+
+            image.sprite = sprite;
+            image.type = UnityEngine.UI.Image.Type.Sliced;
+            image.color = Color.white;
+
+            // The quiet outline is baked white so the tint can move it from ink to crimson under the pointer.
+            var colors = button.colors;
+            bool quiet = kind == CasinoButtonKind.Quiet;
+            colors.normalColor = quiet ? Ink : Color.white;
+            colors.highlightedColor = quiet ? Crimson : new Color(1f, 0.90f, 0.72f);
+            colors.selectedColor = colors.highlightedColor;
+            colors.pressedColor = quiet ? CrimsonDeep : new Color(0.74f, 0.70f, 0.66f);
+            colors.disabledColor = quiet ? new Color(Ink.r, Ink.g, Ink.b, 0.35f) : new Color(0.55f, 0.50f, 0.48f, 0.6f);
+            colors.colorMultiplier = 1f;
+            colors.fadeDuration = 0.14f;
+            button.transition = UnityEngine.UI.Selectable.Transition.ColorTint;
+            button.colors = colors;
+        }
+
+        /// <summary>
+        /// The older call: <paramref name="paper"/> is the flat paper-coloured cell the score rows use, anything else
+        /// is the primary button.
+        /// </summary>
         public static void ApplyButton(UnityEngine.UI.Button button, bool paper = false)
         {
             if (button.targetGraphic is not UnityEngine.UI.Image image)
                 return;
+
+            if (!paper && Sprite("pill") != null)
+            {
+                ApplyButton(button, CasinoButtonKind.Primary);
+                return;
+            }
 
             Sprite sprite = paper ? null : ButtonSprite;
             if (sprite != null)

@@ -1,0 +1,5 @@
+{
+    "name": "DieDiceDie.UI.Editor",
+    "references": ["DieDiceDie"],
+    "includePlatforms": ["Editor"]
+}
