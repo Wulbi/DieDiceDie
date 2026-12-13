@@ -50,6 +50,16 @@ namespace DieDiceDie.UI.Editor
             CircleWhite();
             CircleSelected();
             FeltTray();
+            // Pencil shop: a spiral notebook of squared paper, pencils for cards, numbered steps.
+            Grid();
+            Spiral();
+            Memo();
+            Pencil();
+            Box("tile", 40, 40, 12f, Color.white, null, new Vector4(14, 14, 14, 14));
+            Box("tile-line", 40, 40, 12f, Clear, new[] { (Color.white, 2.5f) }, new Vector4(14, 14, 14, 14));
+            Disc("step-dot", 44, 0f);
+            Disc("step-ring", 44, 2f);
+            DashV();
 
             AssetDatabase.Refresh();
         }
@@ -136,6 +146,127 @@ namespace DieDiceDie.UI.Editor
                     pixels[y * size + x] = color;
                 }
             Write(name, size, size, pixels, new Vector4(corner, corner, corner, corner));
+        }
+
+        /// <summary>Squared paper (Image.Type.Tiled): a 34px cell of #F3EFE2 with a faint blue line along its top and
+        /// left edge.</summary>
+        static void Grid()
+        {
+            const int size = 34;
+            const float line = 1.5f;
+            Color paper = new Color32(0xF3, 0xEF, 0xE2, 255), blue = new Color32(0x2A, 0x5F, 0xB0, 255);
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float fromTop = size - 1 - y;
+                    float cover = Mathf.Max(Mathf.Clamp01(line - fromTop), Mathf.Clamp01(line - x));
+                    pixels[y * size + x] = Color.Lerp(paper, blue, 0.13f * cover);
+                }
+            Write("bg-grid", size, size, pixels, Vector4.zero);
+        }
+
+        /// <summary>One turn of a notebook's spiral (tile it down the left edge): a punched hole and the wire loop
+        /// that comes round the edge into it.</summary>
+        static void Spiral()
+        {
+            const int width = 56, height = 46;
+            Color hole = new Color32(0x2B, 0x1C, 0x14, 255), light = new Color32(0xC9, 0xC4, 0xB8, 255), dark = new Color32(0x77, 0x73, 0x6B, 255);
+            var pixels = new Color[width * height];
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                {
+                    float px = x + 0.5f, fromTop = height - (y + 0.5f);
+                    Color color = hole;
+                    color.a = Mathf.Clamp01(9f - new Vector2(px - 42f, fromTop - 22f).magnitude + 0.5f);
+                    if (px < 38f && fromTop >= 16f && fromTop < 27f)
+                        color = fromTop < 19f ? light : dark;
+                    pixels[y * width + x] = color;
+                }
+            Write("spiral", width, height, pixels, Vector4.zero);
+        }
+
+        /// <summary>A yellow memo slip with a hard shadow to its lower right.</summary>
+        static void Memo()
+        {
+            const int width = 43, height = 44, dx = 3, dy = 4;
+            Color slip = new Color32(0xFF, 0xF7, 0xC9, 255);
+            var pixels = new Color[width * height];
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                {
+                    int fromTop = height - 1 - y;
+                    bool onSlip = x < width - dx && fromTop < height - dy;
+                    bool onShadow = x >= dx && fromTop >= dy;
+                    pixels[y * width + x] = onSlip ? slip : onShadow ? new Color(0f, 0f, 0f, 0.14f) : Clear;
+                }
+            Write("memo", width, height, pixels, new Vector4(8, 8 + dy, 8 + dx, 8));
+        }
+
+        /// <summary>
+        /// A pencil lying on its side, 112 high, in three layers that slice left/right so it can be any length:
+        /// "pencil-card" (pink eraser 26, grey ferrule 18, and the sharpened wood of the 56px tip), "pencil-body"
+        /// (the middle of the barrel, white — tint it) and "pencil-bands" (the 9px stripes along the barrel and the
+        /// lead at the very tip, white — tint them the pencil's colour).
+        /// </summary>
+        static void Pencil()
+        {
+            const int width = 160, height = 112;
+            const float eraser = 26f, ferrule = 44f, tip = 56f, lead = 20f, band = 9f;
+            Color pink = new Color32(0xE7, 0x9A, 0xA0, 255), grey = new Color32(0xB9, 0xB3, 0xA8, 255), wood = new Color32(0xE8, 0xC7, 0x9A, 255);
+            var card = new Color[width * height];
+            var body = new Color[width * height];
+            var bands = new Color[width * height];
+            float slant = tip / Mathf.Sqrt(tip * tip + height * height * 0.25f);
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                {
+                    float px = x + 0.5f, py = y + 0.5f;
+                    float fromTip = width - px;
+                    // Inside the outline: the barrel is a rectangle, the tip narrows to a point at mid-height.
+                    float inside = fromTip >= tip ? 1f
+                        : Mathf.Clamp01((height * 0.5f * fromTip / tip - Mathf.Abs(py - height * 0.5f)) * slant + 0.5f);
+                    bool barrel = px >= ferrule && fromTip >= tip;
+                    bool stripe = py < band || py >= height - band;
+
+                    Color c = px < eraser ? pink : px < ferrule ? grey : !barrel && fromTip >= lead ? wood : Clear;
+                    c.a *= inside;
+                    card[y * width + x] = c;
+                    body[y * width + x] = new Color(1f, 1f, 1f, barrel && !stripe ? 1f : 0f);
+                    bands[y * width + x] = new Color(1f, 1f, 1f, barrel && stripe ? 1f : fromTip < lead ? inside : 0f);
+                }
+            var slice = new Vector4(48, 0, 60, 0);
+            Write("pencil-card", width, height, card, slice);
+            Write("pencil-body", width, height, body, slice);
+            Write("pencil-bands", width, height, bands, slice);
+        }
+
+        /// <summary>A white disc (<paramref name="ring"/> 0) or a white ring that wide.</summary>
+        static void Disc(string name, int size, float ring)
+        {
+            var pixels = new Color[size * size];
+            float radius = size * 0.5f;
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float inside = radius - new Vector2(x + 0.5f - radius, y + 0.5f - radius).magnitude;
+                    float alpha = Mathf.Clamp01(inside + 0.5f);
+                    if (ring > 0f)
+                        alpha *= Mathf.Clamp01(ring - inside + 0.5f);
+                    pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
+                }
+            Write(name, size, size, pixels, Vector4.zero);
+        }
+
+        /// <summary>A vertical dash (Image.Type.Tiled): 8 on, 6 off.</summary>
+        static void DashV()
+        {
+            const int width = 2, height = 14;
+            var pixels = new Color[width * height];
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                    pixels[y * width + x] = new Color(1f, 1f, 1f, height - 1 - y < 8 ? 1f : 0f);
+            Write("dash-v", width, height, pixels, Vector4.zero);
         }
 
         /// <summary>The dice gacha backdrop tile (use Image.Type.Tiled): a faint crimson dot in the middle and a

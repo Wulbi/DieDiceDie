@@ -13,38 +13,46 @@ using UnityEngine.UI;
 namespace DieDiceDie
 {
     /// <summary>
-    /// Pencil workshop: three pencil tabs — number (slot → 1..max face), special (pay to draw three categories, then
-    /// slot → offered category), face (die → face → 1..faces). Every write (and every special draw) is a paid use whose
-    /// price climbs within the visit; the tabs show the next price. A successful write stays in this window.
+    /// Pencil shop, laid out as a spiral notebook: three pencils down the left — number (slot → 1..max face), special
+    /// (pay to draw three hands, then slot → offered hand), face (die → face → 1..faces) — and the chosen pencil's
+    /// numbered steps on the right, with a memo slip summing up what will be written. Every write (and every special
+    /// draw) is a paid use whose price climbs within the visit; the pencils show the next price. A successful write
+    /// stays in this window.
     /// </summary>
     public class PencilShopPanel : BasePanel
     {
-        static readonly (ShopAction Action, string Label)[] Tabs =
+        static readonly (ShopAction Action, string Kind)[] Tabs =
         {
-            (ShopAction.NumberPencil, "ui.shop.pencil.title.number"),
-            (ShopAction.SpecialPencil, "ui.shop.pencil.title.special"),
-            (ShopAction.FacePencil, "ui.shop.pencil.title.face"),
-        };
-        static readonly Color[] TabColors =
-        {
-            new(0.30f, 0.39f, 0.46f), new(0.48f, 0.22f, 0.24f), new(0.29f, 0.38f, 0.29f)
+            (ShopAction.NumberPencil, "number"),
+            (ShopAction.SpecialPencil, "special"),
+            (ShopAction.FacePencil, "face"),
         };
 
-        // Grid regions below the tabs, as anchor fractions of the panel.
-        const float RegionBottom = 0.235f;
-        const float RegionTop = 0.62f;
+        // The step column, in canvas units: a 44px numbered circle, then the choices 60px in.
+        const float StepsWidth = 832f, ChoicesLeft = 60f, HeaderHeight = 44f, StepGap = 18f;
+        const float ChoicesWidth = StepsWidth - ChoicesLeft;
 
-        // The fixed frame is in the prefab; tabs, cards and grids are rebuilt from the scorecard and dice.
+        // The frame, the three pencils and the memo are in the prefab; the steps are rebuilt from the scorecard and dice.
         [SerializeField] TMP_Text _status;
-        [SerializeField] TMP_Text _credits;
         [SerializeField] Button _back;
+        [SerializeField] PencilCardView[] _cards;
+        [SerializeField] RectTransform _steps;
+        [SerializeField] TMP_Text _memoText;
+        [SerializeField] TMP_Text _memoCost;
+        [SerializeField] Button _draw;
+        [SerializeField] TMP_Text _drawLabel;
+        [SerializeField] StepHeaderView _stepPrefab;
+        [SerializeField] FaceTileView _tilePrefab;
+        [SerializeField] DiceBagSlotView _dieSlotPrefab;
         RectTransform _content;
+        float _y;
         bool _working;
         bool _lastUiPaused;
         ShopAction _tab;
         int _selectedSlot = -1;
         int _selectedDie = -1;
         int _selectedFace = -1;
+        string _memo;
         GameManager _game;
 
         public override UIPanelType TypeOfPanel => UIPanelType.PENCIL_SHOP_PANEL;
@@ -71,7 +79,16 @@ namespace DieDiceDie
             ShopPanel.ReturnFromSubShop(TypeOfPanel);
         }
 
-        void Awake() => _back.onClick.AddListener(OnClose);
+        void Awake()
+        {
+            _back.onClick.AddListener(OnClose);
+            _draw.onClick.AddListener(DrawSpecial);
+            for (int i = 0; i < _cards.Length && i < Tabs.Length; i++)
+            {
+                ShopAction action = Tabs[i].Action;
+                _cards[i].Clicked += () => SelectTab(action);
+            }
+        }
 
         void OnDisable()
         {
@@ -143,8 +160,10 @@ namespace DieDiceDie
 
             _lastUiPaused = _game.IsUiPaused;
             ResetContent();
-            _credits.text = Localization.Get("ui.shop.credits", _game.Growth.Credits);
-            BuildTabs();
+            ShowPencils();
+            _status.text = Localization.Get("ui.shop.pencil.rule");
+            _memo = string.Empty;
+            _draw.gameObject.SetActive(false);
 
             if (IsUsed(_tab) && _game.Phase == GameManager.ProgressPhase.Shop)
             {
@@ -164,132 +183,230 @@ namespace DieDiceDie
                 }
             }
 
+            ShowMemo(_memo);
+            _memoCost.text = PriceOf(_tab);
             CasinoTheme.Apply(transform);
         }
 
-        void BuildTabs()
+        void ShowPencils()
         {
-            for (int i = 0; i < Tabs.Length; i++)
+            for (int i = 0; i < _cards.Length && i < Tabs.Length; i++)
             {
-                ShopAction action = Tabs[i].Action;
-                float left = 0.12f + i * 0.26f;
-                string label = Localization.Get(Tabs[i].Label);
-                if (action == _tab)
-                    label = $"[{label}]";
-                label += " · " + PriceOf(action);
-                Button tab = CasinoUI.Button("Tab_" + action, _content, new Vector2(left, 0.73f),
-                    new Vector2(left + 0.24f, 0.825f), label, () => SelectTab(action));
-                ShopPanelView.Accent("Pencil Color", tab.transform, new Vector2(0.08f, 0.07f),
-                    new Vector2(0.92f, 0.12f), TabColors[i]);
+                (ShopAction action, string kind) = Tabs[i];
+                // A pencil can be used again at a higher price; it only fades when the next use cannot be paid for,
+                // and keeps showing that price.
+                _cards[i].Show(Localization.Get("ui.shop.pencil.title." + kind), Localization.Get("ui.shop.pencil.use." + kind),
+                    PriceOf(action), PencilSteps.KindColors[i], action == _tab, IsUsed(action));
             }
         }
 
+        void ShowMemo(string text) => _memoText.text = text;
+
         void BuildNumberTab()
         {
-            BuildTargetCards();
-            BuildSlotColumn(new Vector2(0.06f, 0.44f));
-            if (_selectedSlot < 0)
+            IReadOnlyList<YachtPointEnum> types = _game.YachtPointTypes;
+            bool hasSlot = _selectedSlot >= 0 && _selectedSlot < types.Count;
+            StepState[] states = PencilSteps.States(2, hasSlot ? 1 : 0);
+            BuildSlotStep(states[0], types, hasSlot);
+            if (!hasSlot)
             {
-                _status.text = ShopPanelView.Text("pencil.pick_number_slot");
+                _memo = Localization.Get("ui.shop.pencil.hint.slot");
+                Step(2, states[1], "ui.shop.pencil.step.new_number", null);
                 return;
             }
 
             var numbers = new List<int>();
             for (int n = 1; n <= _game.MaxPlayerFace; n++)
             {
-                if (PencilRules.CanWriteNumber(_game.YachtPointTypes, _selectedSlot, n, _game.MaxPlayerFace))
+                if (PencilRules.CanWriteNumber(types, _selectedSlot, n, _game.MaxPlayerFace))
                     numbers.Add(n);
             }
 
+            string slotName = YachtScoreRules.GetDisplayName(types[_selectedSlot]);
+            _memo = Localization.Get("ui.shop.pencil.memo.slot", _selectedSlot + 1, slotName, "?");
             if (numbers.Count == 0)
             {
                 _status.text = ShopPanelView.Text("pencil.no_numbers");
+                Step(2, states[1], "ui.shop.pencil.step.new_number", null);
                 return;
             }
 
-            _status.text = ShopPanelView.Text("pencil.write_number", _selectedSlot + 1, _game.MaxPlayerFace);
-            Header("NumberHeader", 0.52f, 0.94f, ShopPanelView.Text("step.number"));
-            Grid("Number", 0.52f, 0.94f, numbers.Count, 4, 5,
-                i => YachtScoreRules.GetDisplayName(YachtScoreRules.NumberCategory(numbers[i])),
-                i => true,
-                i => WriteNumber(numbers[i]));
+            Step(2, states[1], "ui.shop.pencil.step.new_number", Localization.Get("ui.shop.pencil.step.write_now"));
+            int slot = _selectedSlot;
+            NewNumberTiles(numbers, n => Localization.Get("ui.shop.pencil.memo.slot", slot + 1, slotName,
+                YachtScoreRules.GetDisplayName(YachtScoreRules.NumberCategory(n))), WriteNumber);
         }
 
         void BuildSpecialTab()
         {
             IReadOnlyList<YachtPointEnum> offers = _game.PencilOffers;
             string price = PriceOf(ShopAction.SpecialPencil);
-            bool canPay = _game.CanPayShop(ShopMachineKind.SpecialPencil);
+            // A paid draw shows three hands; writing one of them costs nothing more. Another draw passes them over.
+            _draw.gameObject.SetActive(true);
+            _draw.interactable = _game.CanPayShop(ShopMachineKind.SpecialPencil);
+            _drawLabel.text = ShopPanelView.Text(offers.Count == 0 ? "pencil.special_draw" : "reroll", price);
             if (offers.Count == 0)
             {
-                // A paid draw shows three categories; writing one of them costs nothing more.
-                _status.text = ShopPanelView.Text("pencil.special_draw_hint");
-                Button draw = CasinoUI.Button("DrawSpecial", _content, new Vector2(0.34f, 0.40f),
-                    new Vector2(0.66f, 0.51f), ShopPanelView.Text("pencil.special_draw", price), DrawSpecial);
-                draw.interactable = canPay;
+                _memo = ShopPanelView.Text("pencil.special_draw_hint");
+                Step(1, StepState.Todo, "ui.shop.pencil.step.slot", null);
+                Step(2, StepState.Todo, "ui.shop.pencil.step.new_hand", null);
                 return;
             }
 
-            BuildTargetCards();
-            Button again = CasinoUI.Button("RedrawSpecial", _content, new Vector2(0.47f, 0.045f),
-                new Vector2(0.73f, 0.13f), ShopPanelView.Text("reroll", price), DrawSpecial);
-            again.interactable = canPay;
-            BuildSlotColumn(new Vector2(0.06f, 0.44f));
-            // The paid strip stays visible; its categories become writable once a slot is chosen.
-            bool hasSlot = _selectedSlot >= 0 && _selectedSlot < _game.YachtPointTypes.Count;
-            YachtPointEnum current = hasSlot ? _game.YachtPointTypes[_selectedSlot] : YachtPointEnum.NONE;
-            _status.text = hasSlot
-                ? ShopPanelView.Text("pencil.write_special", _selectedSlot + 1)
-                : ShopPanelView.Text("pencil.pick_special_slot");
-            Header("OfferHeader", 0.52f, 0.94f, ShopPanelView.Text("step.special"));
-            Grid("Offer", 0.52f, 0.94f, offers.Count, 1, 6,
-                i => YachtScoreRules.GetDisplayName(offers[i]),
-                i => hasSlot && offers[i] != current,
-                i => WriteSpecial(offers[i]));
+            IReadOnlyList<YachtPointEnum> types = _game.YachtPointTypes;
+            bool hasSlot = _selectedSlot >= 0 && _selectedSlot < types.Count;
+            StepState[] states = PencilSteps.States(2, hasSlot ? 1 : 0);
+            BuildSlotStep(states[0], types, hasSlot);
+            YachtPointEnum current = hasSlot ? types[_selectedSlot] : YachtPointEnum.NONE;
+            string slotName = hasSlot ? YachtScoreRules.GetDisplayName(current) : string.Empty;
+            _memo = hasSlot ? Localization.Get("ui.shop.pencil.memo.slot", _selectedSlot + 1, slotName, "?")
+                : Localization.Get("ui.shop.pencil.hint.slot");
+
+            // The paid strip stays visible; its hands become writable once a slot is chosen.
+            Step(2, states[1], "ui.shop.pencil.step.new_hand",
+                hasSlot ? Localization.Get("ui.shop.pencil.step.write_now") : null);
+            const float rowWidth = 380f, rowHeight = 56f, gap = 12f;
+            int slot = _selectedSlot;
+            for (int i = 0; i < offers.Count; i++)
+            {
+                YachtPointEnum offer = offers[i];
+                string name = YachtScoreRules.GetDisplayName(offer);
+                FaceTileView row = Tile(ChoicesLeft + (i % 2) * (rowWidth + gap), _y + (i / 2) * (rowHeight + 8f), rowWidth, rowHeight);
+                row.ShowRow(CasinoArt.ScoreIcon(offer), name, false, hasSlot && offer != current);
+                row.Clicked += () => WriteSpecial(offer);
+                row.Hovered += on => ShowMemo(on ? Localization.Get("ui.shop.pencil.memo.slot", slot + 1, slotName, name) : _memo);
+            }
+            _y += PencilSteps.Rows(offers.Count, 2) * (rowHeight + 8f) + StepGap;
         }
 
         void BuildFaceTab()
         {
-            ShopPanelView.Card("Die Target Card", _content, new Vector2(0.03f, 0.225f), new Vector2(0.23f, 0.69f));
-            ShopPanelView.Card("Face Target Card", _content, new Vector2(0.25f, 0.225f), new Vector2(0.59f, 0.69f));
-            ShopPanelView.Card("Face Value Card", _content, new Vector2(0.61f, 0.225f), new Vector2(0.97f, 0.69f));
-            // Built from the dice data: one entry per die, faces as the data holds them.
+            // Built from the dice data: one slot per die, faces as the data holds them.
             IReadOnlyPlayerDice dice = _game.PlayerDice;
-            IReadOnlyList<string> dieLabels = FaceTabDieLabels(dice, _selectedDie);
-            Header("DieHeader", 0.04f, 0.22f, ShopPanelView.Text("step.die"));
-            Grid("Die", 0.04f, 0.22f, dieLabels.Count, 1, ShopTuning.MaxPlayerDice,
-                i => dieLabels[i],
-                i => true,
-                i => SelectDie(i));
+            bool hasDie = _selectedDie >= 0 && _selectedDie < dice.Count;
+            int faceCount = hasDie ? dice.FaceCount(_selectedDie) : 0;
+            bool hasFace = hasDie && _selectedFace >= 0 && _selectedFace < faceCount;
+            StepState[] states = PencilSteps.States(3, hasFace ? 2 : hasDie ? 1 : 0);
 
-            if (_selectedDie < 0 || _selectedDie >= dice.Count)
+            string dieName = hasDie ? DiceShopPanel.DieLabel(dice.KindOf(_selectedDie)) : string.Empty;
+            Step(1, states[0], "ui.shop.pencil.step.die", hasDie ? $"{_selectedDie + 1} · {dieName}" : null);
+            const float slotWidth = 100f, slotHeight = 112f, slotGap = 12f;
+            for (int i = 0; i < dice.Count; i++)
             {
-                _status.text = ShopPanelView.Text("pencil.pick_die");
+                int die = i;
+                DiceBagSlotView slot = Instantiate(_dieSlotPrefab, _content);
+                Place((RectTransform)slot.transform, ChoicesLeft + i * (slotWidth + slotGap), _y, slotWidth, slotHeight);
+                slot.Show(new DiceBagSlot(DiceBagSlotKind.Owned, dice.KindOf(i), true), null,
+                    $"{i + 1} · {DiceShopPanel.DieLabel(dice.KindOf(i))}");
+                slot.SetSelected(i == _selectedDie);
+                slot.Clicked += () => SelectDie(die);
+            }
+            _y += slotHeight + StepGap;
+
+            if (!hasDie)
+            {
+                _memo = Localization.Get("ui.shop.pencil.hint.face");
+                Step(2, states[1], "ui.shop.pencil.step.face", null);
+                Step(3, states[2], "ui.shop.pencil.step.new_number", null);
                 return;
             }
 
-            int die = _selectedDie;
-            int faceCount = dice.FaceCount(die);
-            Header("FaceHeader", 0.26f, 0.58f, ShopPanelView.Text("step.face"));
-            Grid("Face", 0.26f, 0.58f, faceCount, 4, 5,
-                i => i == _selectedFace ? "[" + ShopPanelView.Text("pencil.face_cell", i + 1, dice.GetFace(die, i)) + "]"
-                    : ShopPanelView.Text("pencil.face_cell", i + 1, dice.GetFace(die, i)),
-                i => true,
-                i => SelectFace(i));
-
-            if (_selectedFace < 0 || _selectedFace >= faceCount)
+            int current = hasFace ? dice.GetFace(_selectedDie, _selectedFace) : 0;
+            Step(2, states[1], "ui.shop.pencil.step.face",
+                hasFace ? ShopPanelView.Text("pencil.face_cell", _selectedFace + 1, current) : null);
+            float size = PencilSteps.TileSize(faceCount), gap = PencilSteps.TileGap(size);
+            int perRow = PencilSteps.PerRow(ChoicesWidth, size, gap);
+            const float captionHeight = 22f;
+            for (int i = 0; i < faceCount; i++)
             {
-                _status.text = ShopPanelView.Text("pencil.pick_face", _selectedDie + 1, faceCount);
+                int face = i;
+                FaceTileView tile = Tile(ChoicesLeft + (i % perRow) * (size + gap),
+                    _y + captionHeight + (i / perRow) * (size + captionHeight + 6f), size, size);
+                tile.ShowFace(Localization.Get("ui.shop.pencil.face_n", i + 1),
+                    dice.GetFace(_selectedDie, i).ToString(), i == _selectedFace);
+                tile.Clicked += () => SelectFace(face);
+            }
+            _y += PencilSteps.Rows(faceCount, perRow) * (size + captionHeight + 6f) + StepGap;
+
+            if (!hasFace)
+            {
+                _memo = Localization.Get("ui.shop.pencil.memo.die", _selectedDie + 1, dieName);
+                Step(3, states[2], "ui.shop.pencil.step.new_number", null);
                 return;
             }
 
-            int current = dice.GetFace(die, _selectedFace);
-            _status.text = ShopPanelView.Text("pencil.write_face", _selectedDie + 1, _selectedFace + 1, faceCount);
-            Header("ValueHeader", 0.62f, 0.96f, ShopPanelView.Text("step.value"));
-            Grid("Value", 0.62f, 0.96f, faceCount, 4, 5,
-                i => (i + 1).ToString(),
-                i => i + 1 != current,
-                i => WriteFace(i + 1));
+            int dieNumber = _selectedDie + 1, faceNumber = _selectedFace + 1;
+            _memo = Localization.Get("ui.shop.pencil.memo.face", dieNumber, dieName, faceNumber, current, "?");
+            Step(3, states[2], "ui.shop.pencil.step.new_number", Localization.Get("ui.shop.pencil.step.write_now"));
+            var numbers = new List<int>();
+            for (int n = 1; n <= faceCount; n++)
+            {
+                if (n != current)
+                    numbers.Add(n);
+            }
+            NewNumberTiles(numbers, n => Localization.Get("ui.shop.pencil.memo.face", dieNumber, dieName, faceNumber, current, n),
+                WriteFace);
+        }
+
+        /// <summary>Step 1 of the two scorecard pencils: the scorecard's slots, picture and name, in two columns.</summary>
+        void BuildSlotStep(StepState state, IReadOnlyList<YachtPointEnum> types, bool hasSlot)
+        {
+            Step(1, state, "ui.shop.pencil.step.slot",
+                hasSlot ? $"{_selectedSlot + 1} · {YachtScoreRules.GetDisplayName(types[_selectedSlot])}" : null);
+            const float rowHeight = 56f, rowGap = 8f, columnGap = 12f;
+            int columns = types.Count > 6 ? 2 : 1;
+            int perColumn = PencilSteps.Rows(types.Count, columns);
+            float rowWidth = (ChoicesWidth - (columns - 1) * columnGap) / columns;
+            for (int i = 0; i < types.Count; i++)
+            {
+                int slot = i;
+                FaceTileView row = Tile(ChoicesLeft + (i / perColumn) * (rowWidth + columnGap),
+                    _y + (i % perColumn) * (rowHeight + rowGap), rowWidth, rowHeight);
+                row.ShowRow(CasinoArt.ScoreIcon(types[i]), $"{i + 1}. {YachtScoreRules.GetDisplayName(types[i])}",
+                    i == _selectedSlot, true);
+                row.Clicked += () => SelectSlot(slot);
+            }
+            _y += perColumn * (rowHeight + rowGap) + StepGap - rowGap;
+        }
+
+        /// <summary>The last step: the numbers that can be written. Pointing at one shows the result on the memo; a click writes it.</summary>
+        void NewNumberTiles(IReadOnlyList<int> numbers, Func<int, string> memoFor, Action<int> write)
+        {
+            float size = PencilSteps.TileSize(numbers.Count), gap = PencilSteps.TileGap(size);
+            int perRow = PencilSteps.PerRow(ChoicesWidth, size, gap);
+            for (int i = 0; i < numbers.Count; i++)
+            {
+                int number = numbers[i];
+                FaceTileView tile = Tile(ChoicesLeft + (i % perRow) * (size + gap), _y + (i / perRow) * (size + gap), size, size);
+                tile.ShowNew(number.ToString(), true);
+                tile.Clicked += () => write(number);
+                tile.Hovered += on => ShowMemo(on ? memoFor(number) : _memo);
+            }
+            _y += PencilSteps.Rows(numbers.Count, perRow) * (size + gap) + StepGap;
+        }
+
+        void Step(int number, StepState state, string titleKey, string summary)
+        {
+            StepHeaderView header = Instantiate(_stepPrefab, _content);
+            Place((RectTransform)header.transform, 0f, _y, StepsWidth, HeaderHeight);
+            header.Show(number, state, Localization.Get(titleKey), summary);
+            _y += HeaderHeight + 6f;
+        }
+
+        FaceTileView Tile(float x, float y, float width, float height)
+        {
+            FaceTileView tile = Instantiate(_tilePrefab, _content);
+            Place((RectTransform)tile.transform, x, y, width, height);
+            return tile;
+        }
+
+        // From the top-left corner of the step column, y downward.
+        static void Place(RectTransform rect, float x, float y, float width, float height)
+        {
+            rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
+            rect.pivot = new Vector2(0f, 1f);
+            rect.anchoredPosition = new Vector2(x, -y);
+            rect.sizeDelta = new Vector2(width, height);
         }
 
         /// <summary>The face tab's die list: one "n: Dk" entry per die, the selected one in brackets.</summary>
@@ -303,47 +420,6 @@ namespace DieDiceDie
             }
 
             return labels;
-        }
-
-        void BuildSlotColumn(Vector2 xRange)
-        {
-            IReadOnlyList<YachtPointEnum> types = _game.YachtPointTypes;
-            Header("SlotHeader", xRange.x, xRange.y, ShopPanelView.Text("step.slot"));
-            Grid("Slot", xRange.x, xRange.y, types.Count, types.Count > 8 ? 2 : 1, 6,
-                i => i == _selectedSlot
-                    ? $"[{i + 1}. {YachtScoreRules.GetDisplayName(types[i])}]"
-                    : $"{i + 1}. {YachtScoreRules.GetDisplayName(types[i])}",
-                i => true,
-                i => SelectSlot(i));
-        }
-
-        void Header(string name, float xMin, float xMax, string text)
-        {
-            CasinoUI.Label(name, _content, new Vector2(xMin, RegionTop + 0.005f), new Vector2(xMax, RegionTop + 0.06f),
-                text, 26f, CasinoTheme.Ink, TextAlignmentOptions.Center);
-        }
-
-        // Buttons fill the region left to right, top to bottom; rows never get taller than 1/minRows of it.
-        void Grid(string prefix, float xMin, float xMax, int count, int columns, int minRows,
-            Func<int, string> label, Func<int, bool> interactable, Action<int> onClick)
-        {
-            int rows = Mathf.Max(minRows, (count + columns - 1) / columns);
-            float width = (xMax - xMin) / columns;
-            float height = (RegionTop - RegionBottom) / rows;
-            for (int i = 0; i < count; i++)
-            {
-                int index = i;
-                int column = i % columns;
-                int row = i / columns;
-                float left = xMin + column * width;
-                float top = RegionTop - row * height;
-                Button button = CasinoUI.Button(prefix + i, _content, new Vector2(left, top - height),
-                    new Vector2(left + width, top), label(i), () => onClick(index));
-                var rect = (RectTransform)button.transform;
-                rect.offsetMin = new Vector2(4f, 3f);
-                rect.offsetMax = new Vector2(-4f, -3f);
-                button.interactable = interactable(i);
-            }
         }
 
         void SelectTab(ShopAction action)
@@ -412,12 +488,6 @@ namespace DieDiceDie
             Refresh();
         }
 
-        void BuildTargetCards()
-        {
-            ShopPanelView.Card("Scorecard Target Card", _content, new Vector2(0.05f, 0.225f), new Vector2(0.45f, 0.69f));
-            ShopPanelView.Card("Pencil Choice Card", _content, new Vector2(0.51f, 0.225f), new Vector2(0.95f, 0.69f));
-        }
-
         // Rebuilt on every refresh; the old one is renamed so lookups by name never hit it before it is destroyed.
         void ResetContent()
         {
@@ -428,7 +498,8 @@ namespace DieDiceDie
                 Destroy(_content.gameObject);
             }
 
-            _content = CasinoUI.Rect("PencilContent", transform, Vector2.zero, Vector2.one);
+            _content = CasinoUI.Rect("PencilContent", _steps, Vector2.zero, Vector2.one);
+            _y = 0f;
         }
     }
 }

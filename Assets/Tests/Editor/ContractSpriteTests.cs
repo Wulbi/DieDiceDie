@@ -27,6 +27,12 @@ public class ContractSpriteTests
     [TestCase("key")]
     [TestCase("felt-tray")]
     [TestCase("slot")]
+    [TestCase("memo")]
+    [TestCase("tile")]
+    [TestCase("tile-line")]
+    [TestCase("pencil-card")]
+    [TestCase("pencil-bands")]
+    [TestCase("pencil-body")]
     [TestCase("box-dashed-light")]
     public void SlicedSprites_ExistAndAreSliced(string name)
     {
@@ -40,7 +46,13 @@ public class ContractSpriteTests
     [TestCase("bg-dots", 56, 56)]
     [TestCase("circle-white", 196, 204)]
     [TestCase("circle-selected", 240, 240)]
-    public void DiceShopSprites_ExistAtTheirSize(string name, int width, int height)
+    // Pencil shop: squared paper, the notebook's spiral (one hole and wire loop per 46px), step circles, a dash.
+    [TestCase("bg-grid", 34, 34)]
+    [TestCase("spiral", 56, 46)]
+    [TestCase("step-dot", 44, 44)]
+    [TestCase("step-ring", 44, 44)]
+    [TestCase("dash-v", 2, 14)]
+    public void ShopSprites_ExistAtTheirSize(string name, int width, int height)
     {
         var sprite = CasinoTheme.Sprite(name);
         Assert.IsNotNull(sprite, name);

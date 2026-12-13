@@ -28,6 +28,7 @@ namespace DieDiceDie.UI
 
         DiceBagSlot _slot;
         bool _hovered;
+        bool _selected;
         bool _hasDie;
         DieKind _shownDie;
 
@@ -51,7 +52,8 @@ namespace DieDiceDie.UI
         }
 
         /// <summary><paramref name="swapLabel"/> is the tab over an owned slot ("D10과 교체"), null when nothing is chosen.</summary>
-        public void Show(DiceBagSlot slot, string swapLabel)
+        /// <param name="caption">Replaces the "D6" under an owned die (the pencil shop numbers its dice: "7 · D4").</param>
+        public void Show(DiceBagSlot slot, string swapLabel, string caption = null)
         {
             Wire();
             _slot = slot;
@@ -59,7 +61,7 @@ namespace DieDiceDie.UI
             dashed.SetActive(!owned);
             plus.gameObject.SetActive(!owned);
             dieHost.gameObject.SetActive(owned);
-            label.text = owned ? "D" + (int)slot.Die : Localization.Get("ui.shop.bag.add");
+            label.text = !owned ? Localization.Get("ui.shop.bag.add") : caption ?? "D" + (int)slot.Die;
             label.color = owned ? CasinoTheme.InkSoft : CasinoTheme.Text;
             label.fontStyle = owned ? FontStyles.Normal : FontStyles.Bold;
             tabLabel.text = swapLabel ?? string.Empty;
@@ -85,6 +87,13 @@ namespace DieDiceDie.UI
             Redraw();
         }
 
+        /// <summary>Keeps the slot lit: the die picked in the pencil shop.</summary>
+        public void SetSelected(bool selected)
+        {
+            _selected = selected;
+            Redraw();
+        }
+
         public void OnPointerEnter(PointerEventData eventData) => SetHovered(true);
         public void OnPointerExit(PointerEventData eventData) => SetHovered(false);
 
@@ -94,7 +103,7 @@ namespace DieDiceDie.UI
         {
             bool owned = _slot.Kind == DiceBagSlotKind.Owned;
             bool lit = _hovered && _slot.CanAct;
-            fill.color = owned ? (lit ? CasinoTheme.PaperHover : CasinoTheme.Paper) : (lit ? EmptyHoverFill : EmptyFill);
+            fill.color = owned ? (lit || _selected ? CasinoTheme.PaperHover : CasinoTheme.Paper) : (lit ? EmptyHoverFill : EmptyFill);
             tab.SetActive(owned && lit && !string.IsNullOrEmpty(tabLabel.text));
         }
     }

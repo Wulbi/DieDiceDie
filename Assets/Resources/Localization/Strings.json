@@ -866,6 +866,61 @@
             "en": "D{0} face {1} → ?"
         },
         {
+            "key": "ui.shop.pencil.rule",
+            "ko": "연필은 쓸 때마다 값이 오릅니다.",
+            "en": "A pencil costs more each time you use it."
+        },
+        {
+            "key": "ui.shop.pencil.step.die",
+            "ko": "주사위",
+            "en": "Die"
+        },
+        {
+            "key": "ui.shop.pencil.step.face",
+            "ko": "고칠 면",
+            "en": "Face"
+        },
+        {
+            "key": "ui.shop.pencil.step.new_number",
+            "ko": "새 숫자",
+            "en": "New number"
+        },
+        {
+            "key": "ui.shop.pencil.step.slot",
+            "ko": "점수표 칸",
+            "en": "Scorecard slot"
+        },
+        {
+            "key": "ui.shop.pencil.step.new_hand",
+            "ko": "새 족보",
+            "en": "New hand"
+        },
+        {
+            "key": "ui.shop.pencil.step.write_now",
+            "ko": "누르면 바로 씁니다",
+            "en": "Click to write it"
+        },
+        {
+            "key": "ui.shop.pencil.face_n",
+            "ko": "면 {0}",
+            "en": "Face {0}"
+        },
+        {
+            "key": "ui.shop.pencil.memo.die",
+            "ko": "{0}번 {1}",
+            "en": "Die {0} · {1}"
+        },
+        {
+            "key": "ui.shop.pencil.memo.face",
+            "ko": "{0}번 {1} · 면 {2}:  {3} → {4}",
+            "en": "Die {0} · {1} · face {2}:  {3} → {4}"
+        },
+        {
+            "key": "ui.shop.pencil.memo.slot",
+            "ko": "{0}번 칸:  {1} → {2}",
+            "en": "Slot {0}:  {1} → {2}"
+        },
+        {
             "key": "dlg.intro.1",
             "ko": "여기는 아자엘의 블랙박스야. 영혼이 판돈이 되는 악마들의 도박장이지.",
             "en": "Welcome to Azael's Blackbox, a demons' casino where souls are the stakes."
