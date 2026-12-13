@@ -11,7 +11,9 @@ using UnityEngine.UI;
 namespace DieDiceDie
 {
     /// <summary>
-    /// Sticker printer window: three illustrated offers, the next print's price and credits; no odds or pity display.
+    /// Sticker printer window, dressed as a label printer: three kiss-cut label cards come out of the printer's mouth,
+    /// the stickers already owned sit on a strip below, and the next print's price is on the reprint button; no odds
+    /// or pity display. Choosing a card sticks its sticker at once.
     /// Every print is a paid use (the first of a visit too) whose price climbs within the visit; printing again after a
     /// pick is allowed (spec 5.4.2).
     /// </summary>
@@ -19,8 +21,18 @@ namespace DieDiceDie
     {
         const int SlotCount = 3;
 
-        // The whole view is in the prefab: three sticker cards, the picked line, reprint, credits and back.
+        const string CrimsonTag = "#73050D";
+        static readonly System.Text.RegularExpressions.Regex Amounts =
+            new System.Text.RegularExpressions.Regex(@"[×+\u2212]\s?\d+(?:\.\d+)?%?|\d+(?:\.\d+)?%");
+
+        // The whole view is in the prefab: three sticker cards, the hint line, the owned strip, reprint and back.
         [SerializeField] GameObject[] _slots = new GameObject[SlotCount];
+        [SerializeField] Image[] _slotCard = new Image[SlotCount];
+        [SerializeField] CanvasGroup[] _slotGroup = new CanvasGroup[SlotCount];
+        [SerializeField] GameObject[] _slotTab = new GameObject[SlotCount];
+        [SerializeField] TMP_Text[] _pickLabels = new TMP_Text[SlotCount];
+        [SerializeField] StickerStripView _owned;
+        [SerializeField] GameObject _nextSticker;
         [SerializeField] RawImage[] _slotArt = new RawImage[SlotCount];
         [SerializeField] AspectRatioFitter[] _slotAspect = new AspectRatioFitter[SlotCount];
         [SerializeField] TMP_Text[] _slotName = new TMP_Text[SlotCount];
@@ -28,7 +40,6 @@ namespace DieDiceDie
         [SerializeField] Button[] _pickButtons = new Button[SlotCount];
         [SerializeField] Button _reprintButton;
         [SerializeField] TMP_Text _reprintLabel;
-        [SerializeField] TMP_Text _creditsLabel;
         [SerializeField] TMP_Text _pickedLabel;
         [SerializeField] Button _backButton;
         bool _working;
@@ -147,12 +158,16 @@ namespace DieDiceDie
                 _slotAspect[i].aspectRatio = hasArt ? uv.width * texture.width / (uv.height * texture.height) : 1f;
                 SlotTexts(id, game.StickerTuning, out string name, out string description, game.ShopPricing);
                 _slotName[i].text = name;
-                _slotText[i].text = description;
+                _slotText[i].text = Emphasize(description);
                 _pickButtons[i].interactable = !picked;
                 bool chosen = picked && ReferenceEquals(strip, _pickedStrip) && i == _pickedIndex;
-                _slotArt[i].color = picked && !chosen ? new Color(1f, 1f, 1f, 0.45f) : Color.white;
-                _pickButtons[i].GetComponentInChildren<TMP_Text>(true).text = ShopPanelView.Text(chosen ? "selected" : "choose");
+                PaintSlot(i, picked, chosen);
+                _pickLabels[i].text = ApplyLabel(id);
             }
+
+            // What is already stuck on the scorecard, and a place for the one this visit adds.
+            _owned.Show(game != null && game.Stickers != null ? game.Stickers.Applied : null);
+            _nextSticker.SetActive(hasStrip && !picked);
 
             // Printing is always a paid use: the first print of a visit, another strip, or a new one after a pick.
             _reprintButton.gameObject.SetActive(game != null);
@@ -163,8 +178,6 @@ namespace DieDiceDie
                 _reprintButton.interactable = game.CanReprintStickers;
             }
 
-            _creditsLabel.text = Localization.Get("ui.shop.credits", game != null ? game.Growth.Credits : 0);
-
             if (!picked)
                 _pickedLabel.text = ShopPanelView.Text(hasStrip ? "sticker.hint" : "sticker.empty");
             else if (ReferenceEquals(strip, _pickedStrip))
@@ -173,6 +186,25 @@ namespace DieDiceDie
                 _pickedLabel.text = ShopPanelView.Text("sticker.picked");
             CasinoTheme.Apply(transform);
         }
+
+        /// <summary>A card after the visit's pick: the chosen label turns yellow with a solid edge and a "선택됨" tab
+        /// and loses its button (the sticker is already on); the others fade.</summary>
+        internal void PaintSlot(int index, bool picked, bool chosen)
+        {
+            _slotCard[index].sprite = CasinoTheme.Sprite(chosen ? "sticker-card-selected" : "sticker-card");
+            _slotTab[index].SetActive(chosen);
+            _slotGroup[index].alpha = picked && !chosen ? 0.55f : 1f;
+            _pickButtons[index].gameObject.SetActive(!chosen);
+        }
+
+        /// <summary>The button that sticks a sticker: "금지된 열쇠 붙이기", or just "붙이기" when none is named.</summary>
+        internal static string ApplyLabel(StickerId? picked)
+            => picked.HasValue ? Localization.Get("ui.shop.apply_named", StickerText.Name(picked.Value)) : Localization.Get("ui.shop.stick");
+
+        /// <summary>An effect line with its amounts ("×1.5", "+5", "−10%") in bold crimson.</summary>
+        internal static string Emphasize(string description)
+            => string.IsNullOrEmpty(description) ? string.Empty
+                : Amounts.Replace(description, match => $"<b><color={CrimsonTag}>{match.Value}</color></b>");
 
         /// <summary>What a card shows: the sticker's name and, below it, its effect (with the live shop pricing).</summary>
         internal static void SlotTexts(StickerId id, StickerTuning tuning, out string name, out string description,

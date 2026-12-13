@@ -726,6 +726,16 @@
             "en": "Apply"
         },
         {
+            "key": "ui.shop.apply_named",
+            "ko": "{0} 붙이기",
+            "en": "Apply {0}"
+        },
+        {
+            "key": "ui.shop.stickers.added_here",
+            "ko": "붙이면 여기에 추가됩니다",
+            "en": "Applied stickers appear here"
+        },
+        {
             "key": "ui.shop.cancel",
             "ko": "취소",
             "en": "Cancel"
@@ -1152,7 +1162,7 @@
         },
         {
             "key": "ui.shop.panel.sticker.hint",
-            "ko": "이번 방문에 붙일 스티커를 한 장 고르세요.",
+            "ko": "이번 방문에 붙일 스티커를 골라주세요.",
             "en": "Choose one sticker to apply this visit."
         },
         {

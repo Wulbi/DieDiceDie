@@ -28,6 +28,8 @@ public class ContractSpriteTests
     [TestCase("felt-tray")]
     [TestCase("slot")]
     [TestCase("memo")]
+    [TestCase("printer-slot")]
+    [TestCase("label-strip")]
     [TestCase("tile")]
     [TestCase("tile-line")]
     [TestCase("pencil-card")]
@@ -52,6 +54,12 @@ public class ContractSpriteTests
     [TestCase("step-dot", 44, 44)]
     [TestCase("step-ring", 44, 44)]
     [TestCase("dash-v", 2, 14)]
+    // Sticker printer: glossy backing paper, the torn edge of the roll, kiss-cut label cards, the "one more" circle.
+    [TestCase("bg-gloss", 37, 37)]
+    [TestCase("tear-edge", 16, 10)]
+    [TestCase("sticker-card", 432, 470)]
+    [TestCase("sticker-card-selected", 432, 470)]
+    [TestCase("circle-dashed", 52, 52)]
     public void ShopSprites_ExistAtTheirSize(string name, int width, int height)
     {
         var sprite = CasinoTheme.Sprite(name);

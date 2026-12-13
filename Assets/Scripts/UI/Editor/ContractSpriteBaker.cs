@@ -60,6 +60,14 @@ namespace DieDiceDie.UI.Editor
             Disc("step-dot", 44, 0f);
             Disc("step-ring", 44, 2f);
             DashV();
+            // Sticker printer: glossy label backing, the printer's mouth and the torn roll, kiss-cut label cards.
+            Gloss();
+            PrinterSlot();
+            TearEdge();
+            StickerCard("sticker-card", new Color32(0xFF, 0xFA, 0xF0, 255), CasinoTheme.PaperLine, true);
+            StickerCard("sticker-card-selected", new Color32(0xFF, 0xF3, 0xC4, 255), CasinoTheme.GoldDark, false);
+            LabelStrip();
+            CircleDashed();
 
             AssetDatabase.Refresh();
         }
@@ -239,6 +247,157 @@ namespace DieDiceDie.UI.Editor
             Write("pencil-card", width, height, card, slice);
             Write("pencil-body", width, height, body, slice);
             Write("pencil-bands", width, height, bands, slice);
+        }
+
+        /// <summary>Glossy backing paper (Image.Type.Tiled): #EFE6CF with a 3px white sheen running down-right at 45°,
+        /// about every 26px.</summary>
+        static void Gloss()
+        {
+            const int size = 37;
+            float period = size * 2f / Mathf.Sqrt(2f) / 2f; // two stripes cross a tile, so it repeats without a seam
+            Color paper = new Color32(0xEF, 0xE6, 0xCF, 255);
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float along = Mathf.Repeat((x + 0.5f + size - (y + 0.5f)) / Mathf.Sqrt(2f), period);
+                    float cover = Mathf.Clamp01(Mathf.Min(along + 0.5f, 3f - along + 0.5f));
+                    pixels[y * size + x] = Color.Lerp(paper, Color.white, 0.5f * cover);
+                }
+            Write("bg-gloss", size, size, pixels, Vector4.zero);
+        }
+
+        /// <summary>The label printer's mouth: a dark bar whose lower corners are rounded (14).</summary>
+        static void PrinterSlot()
+        {
+            const int width = 44, height = 22;
+            const float radius = 14f;
+            Color top = new Color32(0x3A, 0x2A, 0x22, 255), bottom = new Color32(0x14, 0x0C, 0x08, 255);
+            var pixels = new Color[width * height];
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                {
+                    float px = x + 0.5f, py = y + 0.5f;
+                    // Only the lower corners are round: measure against a box that runs off the top.
+                    float inside = -BoxDistance(px, py, width, height + radius, radius);
+                    Color color = Color.Lerp(bottom, top, py / height);
+                    color.a = Mathf.Clamp01(inside + 0.5f);
+                    pixels[y * width + x] = color;
+                }
+            Write("printer-slot", width, height, pixels, new Vector4(radius, radius, radius, 0f));
+        }
+
+        /// <summary>The torn end of the label roll (Image.Type.Tiled): one downward tooth, 16 wide and 10 high.</summary>
+        static void TearEdge()
+        {
+            const int width = 16, height = 10;
+            Color paper = new Color32(0xFF, 0xFA, 0xF0, 230);
+            var pixels = new Color[width * height];
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                {
+                    float fromTop = height - (y + 0.5f);
+                    float tooth = height * (1f - Mathf.Abs(x + 0.5f - width * 0.5f) / (width * 0.5f));
+                    Color color = paper;
+                    color.a *= Mathf.Clamp01(tooth - fromTop + 0.5f);
+                    pixels[y * width + x] = color;
+                }
+            Write("tear-edge", width, height, pixels, Vector4.zero);
+        }
+
+        /// <summary>
+        /// A label on its backing sheet, at the size the sticker printer shows it (not sliced): rounded 26, a 2px cut
+        /// line (dashed = kiss-cut, solid once picked), a hard shadow 5 below, and the top-right 54px corner peeled
+        /// back so the backing shows through.
+        /// </summary>
+        static void StickerCard(string name, Color fill, Color line, bool dashed)
+        {
+            const int width = 432, height = 470, shadow = 5, peel = 54;
+            const float radius = 26f, lineWidth = 2f;
+            int body = height - shadow;
+            Color flap = new Color32(0xCF, 0xC3, 0xA6, 255);
+            var pixels = new Color[width * height];
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                {
+                    float px = x + 0.5f, py = y + 0.5f;
+                    float inside = -BoxDistance(px, py - shadow, width, body, radius);
+                    float under = -BoxDistance(px, py, width, body, radius);
+                    float u = px - (width - peel), v = height - py; // inside the peeled corner: u right, v down
+                    bool corner = u >= 0f && v < peel;
+
+                    Color color = fill;
+                    float alpha = Mathf.Clamp01(inside + 0.5f);
+                    float onLine = Mathf.Clamp01(lineWidth - inside + 0.5f);
+                    if (dashed && onLine > 0f)
+                    {
+                        bool straightX = px >= radius && px < width - radius, straightY = py - shadow >= radius && py - shadow < body - radius;
+                        if (straightX && Mathf.Repeat(px - radius, 14f) >= 8f || straightY && Mathf.Repeat(py - shadow - radius, 14f) >= 8f)
+                            onLine = 0f;
+                    }
+                    if (corner)
+                    {
+                        // Above the fold the label is gone; below it is the label's underside, folded over.
+                        alpha = u - v > 0.5f ? 0f : Mathf.Clamp01(v - u + 0.5f);
+                        color = Mathf.Abs(u - v) < 1.5f ? CasinoTheme.PaperLine : flap;
+                        onLine = 0f;
+                    }
+                    color = Color.Lerp(color, line, onLine);
+
+                    float shade = 0.12f * Mathf.Clamp01(under + 0.5f) * (corner ? 0f : 1f);
+                    float outAlpha = alpha + shade * (1f - alpha);
+                    Color result = outAlpha > 0f ? Color.Lerp(Color.black, color, alpha / outAlpha) : Clear;
+                    result.a = outAlpha;
+                    pixels[y * width + x] = result;
+                }
+            Write(name, width, height, pixels, Vector4.zero);
+        }
+
+        /// <summary>The strip of stickers already owned: a white pill 84 high with a 2px ink edge and a 4px shadow.</summary>
+        static void LabelStrip()
+        {
+            const int width = 88, height = 88, shadow = 4;
+            const float radius = 42f, lineWidth = 2f;
+            int body = height - shadow;
+            Color fill = new Color32(0xFF, 0xFA, 0xF0, 255);
+            var pixels = new Color[width * height];
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                {
+                    float px = x + 0.5f, py = y + 0.5f;
+                    float inside = -BoxDistance(px, py - shadow, width, body, radius);
+                    float under = -BoxDistance(px, py, width, body, radius);
+                    float alpha = Mathf.Clamp01(inside + 0.5f);
+                    Color color = Color.Lerp(fill, CasinoTheme.Ink, Mathf.Clamp01(lineWidth - inside + 0.5f));
+                    float shade = 0.14f * Mathf.Clamp01(under + 0.5f);
+                    float outAlpha = alpha + shade * (1f - alpha);
+                    Color result = outAlpha > 0f ? Color.Lerp(Color.black, color, alpha / outAlpha) : Clear;
+                    result.a = outAlpha;
+                    pixels[y * width + x] = result;
+                }
+            Write("label-strip", width, height, pixels, new Vector4(43f, radius + shadow, 43f, radius));
+        }
+
+        /// <summary>Where the next sticker will go: a 52px crimson circle drawn in twelve dashes.</summary>
+        static void CircleDashed()
+        {
+            const int size = 52;
+            const float lineWidth = 2f;
+            var pixels = new Color[size * size];
+            float radius = size * 0.5f;
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = x + 0.5f - radius, dy = y + 0.5f - radius;
+                    float inside = radius - Mathf.Sqrt(dx * dx + dy * dy);
+                    float alpha = Mathf.Clamp01(inside + 0.5f) * Mathf.Clamp01(lineWidth - inside + 0.5f);
+                    if (Mathf.Repeat(Mathf.Atan2(dy, dx) / (2f * Mathf.PI) * 12f, 1f) >= 0.6f)
+                        alpha = 0f;
+                    Color color = CasinoTheme.Crimson;
+                    color.a = alpha;
+                    pixels[y * size + x] = color;
+                }
+            Write("circle-dashed", size, size, pixels, Vector4.zero);
         }
 
         /// <summary>A white disc (<paramref name="ring"/> 0) or a white ring that wide.</summary>
