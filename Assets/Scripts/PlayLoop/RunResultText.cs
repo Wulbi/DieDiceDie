@@ -35,11 +35,11 @@ namespace DieDiceDie.PlayLoop
         public static string Reached(RunResultSummary s) =>
             Localization.Get("ui.run_result.reached", Number(s.ReachedDuel), Number(s.DuelCount));
 
-        public static string ThisDuel(RunResultSummary s) =>
-            Localization.Get("ui.run_result.this_duel", Number(s.PlayerTotal), Number(s.OpponentTotal));
+        /// <summary>A score as the sheet writes it: plain digits.</summary>
+        public static string Score(int value) => Number(value);
 
-        public static string Total(RunResultSummary s) =>
-            Localization.Get("ui.run_result.total", Number(s.TotalGamePoint));
+        /// <summary>True when the player finished the last duel with fewer points than Null. A tie is not a loss here.</summary>
+        public static bool PlayerLost(int mine, int nulls) => mine < nulls;
 
         /// <summary>Null's run end dialogue as one quoted paragraph; empty when the event has no lines.</summary>
         public static string NullLine(RunResultSummary s)

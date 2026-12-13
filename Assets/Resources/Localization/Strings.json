@@ -971,19 +971,19 @@
             "en": "Duel reached  {0} / {1}"
         },
         {
-            "key": "ui.run_result.this_duel",
-            "ko": "이번 판  내 점수 {0} · Null {1}",
-            "en": "This duel  You {0} · Null {1}"
+            "key": "ui.run_result.this_duel_short",
+            "ko": "이번 판",
+            "en": "This duel"
         },
         {
-            "key": "ui.run_result.total",
-            "ko": "총 점수  {0}",
-            "en": "Total score  {0}"
+            "key": "ui.run_result.total_short",
+            "ko": "총 점수",
+            "en": "Total"
         },
         {
             "key": "ui.run_result.null_says",
-            "ko": "Null: \"{0}\"",
-            "en": "Null: \"{0}\""
+            "ko": "“{0}”",
+            "en": "“{0}”"
         },
         {
             "key": "ui.run_result.new_run",
