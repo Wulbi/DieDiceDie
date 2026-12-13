@@ -23,6 +23,7 @@ public class ContractSpriteTests
     [TestCase("box-dashed")]
     [TestCase("tab")]
     [TestCase("stamp")]
+    [TestCase("pill-paper")]
     public void SlicedSprites_ExistAndAreSliced(string name)
     {
         var sprite = CasinoTheme.Sprite(name);

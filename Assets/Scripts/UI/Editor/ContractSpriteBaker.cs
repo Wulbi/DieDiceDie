@@ -34,6 +34,9 @@ namespace DieDiceDie.UI.Editor
                 new[] { (CasinoTheme.Gold, 2f) }, new Vector4(32, 31, 32, 31));
             Box("tab", 50, 32, 16f, CasinoTheme.Crimson, new[] { (CasinoTheme.Gold, 3f) }, new Vector4(16, 15, 16, 15));
             Box("stamp", 24, 24, 4f, Clear, new[] { (CasinoTheme.Stamp, 3f) }, new Vector4(8, 8, 8, 8));
+            // The die tooltip: a paper pill 48 high with a gold rim, and the little tail under it.
+            Box("pill-paper", 74, 48, 24f, CasinoTheme.Paper, new[] { (CasinoTheme.Gold, 3f) }, new Vector4(24, 23, 24, 23));
+            Tail();
             DashedBox();
             HandCircle();
             NotePaper();
@@ -87,6 +90,24 @@ namespace DieDiceDie.UI.Editor
 
         // 8 on / 6 off along every edge. Use with Image.Type.Tiled so the dashes repeat instead of stretching:
         // the 28px middle holds exactly two periods.
+        /// <summary>A gold triangle pointing down, 18 wide and 10 high.</summary>
+        static void Tail()
+        {
+            const int width = 18, height = 10;
+            var pixels = new Color[width * height];
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                {
+                    // Half-width of the triangle at this row: 0 at the bottom tip, width/2 at the top.
+                    float half = (y + 0.5f) / height * (width * 0.5f);
+                    float inside = half - Mathf.Abs(x + 0.5f - width * 0.5f);
+                    Color color = CasinoTheme.Gold;
+                    color.a = Mathf.Clamp01(inside + 0.5f);
+                    pixels[y * width + x] = color;
+                }
+            Write("tail", width, height, pixels, Vector4.zero);
+        }
+
         static void DashedBox()
         {
             const int size = 52, corner = 12;

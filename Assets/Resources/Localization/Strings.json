@@ -301,6 +301,11 @@
             "en": "You"
         },
         {
+            "key": "ui.duel.die_value",
+            "ko": "눈",
+            "en": "Face"
+        },
+        {
             "key": "ui.stickers.count",
             "ko": "스티커 {0}",
             "en": "Stickers {0}"

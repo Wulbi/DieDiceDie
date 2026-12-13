@@ -139,6 +139,16 @@ namespace DieDiceDie.Dice
             return null;
         }
 
+        /// <summary>The camera the dice are picked with: use it to turn a die's position into a screen point.</summary>
+        public Camera RaycastCamera => raycastCamera;
+
+        /// <summary>The die under the pointer, if any (the same pick a click makes). Does not change anything.</summary>
+        public bool TryGetDieUnderPointer(out Die die)
+        {
+            die = null;
+            return raycastCamera != null && TryRaycastDie(out die);
+        }
+
         bool TryRaycastDie(out Die die)
         {
             die = null;

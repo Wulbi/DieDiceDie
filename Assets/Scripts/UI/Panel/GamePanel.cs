@@ -11,6 +11,9 @@ namespace DieDiceDie
         public override UIPanelStyleType TypeOfPanelStyle => UIPanelStyleType.PANEL;
 
         [SerializeField] VersusPlateView versusPlate;
+        [SerializeField] DieTooltipView dieTooltip;
+        DieDiceDie.Dice.DiceFixController _dicePicker;
+        const float DieTooltipOffset = 54f; // from the die's centre: clears a die seen from above
         [SerializeField] RerollDiceIcons rerollIcons;
         [SerializeField] UnityEngine.UI.Button practiceButton;
         [SerializeField] TMP_Text practiceLabel;
@@ -79,6 +82,44 @@ namespace DieDiceDie
 
             RefreshRerolls();
             RefreshDuel();
+        }
+
+        void Update() => RefreshDieTooltip();
+
+        /// <summary>Shows "D6 | 눈 4" over the landed die under the pointer, in the tray or in a hold slot.</summary>
+        void RefreshDieTooltip()
+        {
+            var game = GameManager.Instance;
+            var events = UnityEngine.EventSystems.EventSystem.current;
+            bool open = game != null && game.HasStarted && !game.IsUiPaused
+                && game.Phase == GameManager.ProgressPhase.Playing && !GameMasterDialogue.IsBlocking
+                && (events == null || !events.IsPointerOverGameObject());
+            if (open && _dicePicker == null)
+                _dicePicker = FindAnyObjectByType<DieDiceDie.Dice.DiceFixController>();
+
+            if (!open || _dicePicker == null || !_dicePicker.TryGetDieUnderPointer(out var die)
+                || !DieTooltip.ShouldShow(die.IsSettled, die.IsRolling, die.TopValue))
+            {
+                if (dieTooltip.gameObject.activeSelf)
+                    dieTooltip.Hide();
+                return;
+            }
+
+            // The tooltip is positioned from the bottom-left of its parent, in canvas units.
+            var area = (RectTransform)dieTooltip.transform.parent;
+            var canvas = area.GetComponentInParent<Canvas>();
+            Camera uiCamera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
+            Vector2 screen = _dicePicker.RaycastCamera.WorldToScreenPoint(die.transform.position);
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(area, screen, uiCamera, out Vector2 local))
+                return;
+            Vector2 at = local - area.rect.min;
+
+            // Show first so the pill has its real width, then place it.
+            dieTooltip.Show(DieTooltip.Kind(die.FaceCount), die.TopValue, dieTooltip.Anchored, false);
+            Vector2 size = dieTooltip.Size;
+            dieTooltip.Show(DieTooltip.Kind(die.FaceCount), die.TopValue,
+                DieTooltip.Place(at, size, area.rect.size, DieTooltipOffset),
+                DieTooltip.IsBelow(at, size, area.rect.size, DieTooltipOffset));
         }
 
         void RefreshDuel()
