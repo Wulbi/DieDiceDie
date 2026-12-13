@@ -301,6 +301,26 @@
             "en": "You"
         },
         {
+            "key": "ui.stickers.count",
+            "ko": "스티커 {0}",
+            "en": "Stickers {0}"
+        },
+        {
+            "key": "ui.stickers.mine",
+            "ko": "내 스티커",
+            "en": "Your stickers"
+        },
+        {
+            "key": "ui.stickers.null",
+            "ko": "Null의 스티커",
+            "en": "Null’s stickers"
+        },
+        {
+            "key": "ui.stickers.sheets",
+            "ko": "{0}장",
+            "en": "×{0}"
+        },
+        {
             "key": "ui.duel.status.round_won",
             "ko": "대결 승리",
             "en": "Round won"

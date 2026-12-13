@@ -9,7 +9,7 @@ namespace DieDiceDie
     {
         // The rows fill the same band of the card as the player's PointZone (YachtPaperPanel), so both scorecards
         // line up side by side.
-        static readonly Vector2 RowZoneMin = new(0.06f, 0.19f);
+        static readonly Vector2 RowZoneMin = new(0.06f, 0.265f);
         static readonly Vector2 RowZoneMax = new(0.94f, 0.82f);
 
         // Heading and total ("합계" + number, as on the player's card) are in the prefab; one row prefab copy per
@@ -17,6 +17,9 @@ namespace DieDiceDie
         [SerializeField] TMP_Text totalText;
         [SerializeField] BonusProgressView bonusProgress;
         [SerializeField] OpponentScoreRow rowPrefab;
+
+        // Null has no stickers in the rules yet, so this strip always reads "스티커 0" and opens nothing.
+        [SerializeField] StickerStripView stickerStrip;
 
         readonly List<OpponentScoreRow> rows = new();
 
@@ -53,6 +56,7 @@ namespace DieDiceDie
             if (game == null)
                 return;
 
+            stickerStrip.Show(null);
             totalText.text = game.OpponentTotal.ToString(System.Globalization.CultureInfo.InvariantCulture);
             bonusProgress.Show(game.OpponentBonus);
             int count = game.OpponentCategories.Count;

@@ -17,6 +17,10 @@ namespace DieDiceDie
         [SerializeField] TMP_Text totalPointText;
         [SerializeField] DieDiceDie.UI.BonusProgressView bonusProgress;
 
+        // The sticker strip between the rows and the bonus, and the list it opens to the right of the card.
+        [SerializeField] DieDiceDie.UI.StickerStripView stickerStrip;
+        [SerializeField] DieDiceDie.UI.StickerSheetView stickerSheet;
+
         readonly List<GameObject> _spawnedPanels = new();
 
         public override UIPanelType TypeOfPanel => UIPanelType.YACHT_PANEL;
@@ -108,6 +112,11 @@ namespace DieDiceDie
             }
 
             EventManager.Instance.AddListener(GameProgressEventType.LOOP_ENDED, RefreshTotalPoint);
+            if (GameManager.Instance != null && GameManager.Instance.Stickers != null)
+                GameManager.Instance.Stickers.ModifiersChanged += RefreshStickers;
+            Localization.Changed += RefreshStickers;
+            stickerStrip.Clicked += ToggleStickerSheet;
+            RefreshStickers();
 
             ApplyPointTypesFromGameManager();
             RebuildPointPanels();
@@ -116,6 +125,12 @@ namespace DieDiceDie
 
         void OnDisable()
         {
+            Localization.Changed -= RefreshStickers;
+            stickerStrip.Clicked -= ToggleStickerSheet;
+            stickerSheet.Close();
+            if (GameManager.Instance != null && GameManager.Instance.Stickers != null)
+                GameManager.Instance.Stickers.ModifiersChanged -= RefreshStickers;
+
             if (EventManager.Instance != null)
             {
                 EventManager.Instance.RemoveListener(GameProgressEventType.LOOP_ENDED, RefreshTotalPoint);
@@ -126,6 +141,36 @@ namespace DieDiceDie
                 GameManager.Instance.CategoryScoresChanged -= RefreshTotalPoint;
                 GameManager.Instance.YachtPointTypesChanged -= HandleYachtPointTypesChanged;
             }
+        }
+
+        /// <summary>An empty strip opens nothing: there is no list to show.</summary>
+        internal static bool CanOpenStickerSheet(int count) => count > 0;
+
+        void RefreshStickers()
+        {
+            var board = GameManager.Instance != null ? GameManager.Instance.Stickers : null;
+            stickerStrip.Show(board != null ? board.Applied : null);
+            if (stickerSheet.IsOpen)
+                OpenStickerSheet();
+        }
+
+        void ToggleStickerSheet()
+        {
+            if (stickerSheet.IsOpen)
+                stickerSheet.Close();
+            else
+                OpenStickerSheet();
+        }
+
+        void OpenStickerSheet()
+        {
+            var board = GameManager.Instance != null ? GameManager.Instance.Stickers : null;
+            if (board == null || !CanOpenStickerSheet(board.Applied.Count))
+            {
+                stickerSheet.Close();
+                return;
+            }
+            stickerSheet.Open(board.Applied, board.Tuning, Localization.Get("ui.stickers.mine"), true);
         }
 
         void HandleYachtPointTypesChanged()

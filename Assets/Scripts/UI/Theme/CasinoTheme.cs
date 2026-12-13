@@ -226,7 +226,8 @@ namespace DieDiceDie.UI
             }
 
             foreach (var button in root.GetComponentsInChildren<UnityEngine.UI.Button>(true))
-                ApplyButton(button, button.GetComponentInParent<YachtPointContainer>() != null);
+                if (button.GetComponentInParent<OwnColors>(true) == null)
+                    ApplyButton(button, button.GetComponentInParent<YachtPointContainer>() != null);
 
             foreach (var label in root.GetComponentsInChildren<TMP_Text>(true))
             {
@@ -244,7 +245,7 @@ namespace DieDiceDie.UI
                     continue;
                 if (label.name == BonusProgressView.ValueLabelName)
                     continue;
-                if (label.GetComponentInParent<OwnLabelColors>(true) != null)
+                if (label.GetComponentInParent<OwnColors>(true) != null)
                     continue;
 
                 var owningButton = label.GetComponentInParent<UnityEngine.UI.Button>(true);

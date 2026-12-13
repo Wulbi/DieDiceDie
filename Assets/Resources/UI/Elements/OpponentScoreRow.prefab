@@ -504,4 +504,4 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c63a9fc768d96214e9ca3c0f9e7512ee, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: DieDiceDie::DieDiceDie.UI.OwnLabelColors
+  m_EditorClassIdentifier: DieDiceDie::DieDiceDie.UI.OwnColors

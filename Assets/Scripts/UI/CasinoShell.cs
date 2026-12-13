@@ -98,6 +98,9 @@ namespace DieDiceDie.UI
 #endif
             if (!escape)
                 return;
+            // An open sticker list takes the Esc: it closes, and settings do not open on the same press.
+            if (StickerSheetView.CloseOpenSheet())
+                return;
             if (IsReturnToMenuOpen)
                 CloseReturnToMenu();
             else if (IsSettingsOpen)
