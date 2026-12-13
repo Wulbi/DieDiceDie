@@ -125,7 +125,7 @@ Material:
     - _ShadeThreshold: 0.05
     - _Smoothness: 0.65
     - _SmoothnessTextureChannel: 0
-    - _SpecSize: 0.22
+    - _SpecSize: 0.12
     - _SpecSoftness: 0.02
     - _SpecularHighlights: 1
     - _SrcBlend: 1
@@ -141,6 +141,6 @@ Material:
     - _OutlineColor: {r: 0.1716, g: 0.028799996, b: 0.031999994, a: 1}
     - _RimColor: {r: 1, g: 0.9, b: 0.8, a: 0.25}
     - _ShadeColor: {r: 0.52, g: 0.4, b: 0.5, a: 1}
-    - _SpecColor: {r: 1, g: 1, b: 1, a: 1}
+    - _SpecColor: {r: 0.2, g: 0.2, b: 0.2, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
