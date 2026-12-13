@@ -9,12 +9,18 @@ using UnityEngine.UI;
 
 namespace DieDiceDie
 {
-    public class YachtPointContainer : MonoBehaviour
+    /// <summary>
+    /// One category row of the player's scorecard (Resources/UI/Containers/YachtPointContainerOnes): figure, name,
+    /// the stamp of the row's stickers, what the dice gave, and the score written by hand.
+    /// </summary>
+    public class YachtPointContainer : MonoBehaviour, UnityEngine.EventSystems.IPointerEnterHandler,
+        UnityEngine.EventSystems.IPointerExitHandler
     {
         // Null's scorecard (GameMasterScorePanel) uses the same score marks.
         internal const string EmptyScoreText = "-";
+        // An empty score on the ledger is an en dash in the faint line colour.
+        internal const string EmptyHandScore = "–";
         internal static Color CommittedScoreColor => CasinoTheme.InkBlue;
-        static Color PreviewScoreColor => CasinoTheme.Pencil;
         internal static Color EmptyScoreColor => CasinoTheme.NoteLine;
 
         [SerializeField] YachtPointEnum pointType;
@@ -25,14 +31,23 @@ namespace DieDiceDie
         [SerializeField] TMP_Text dicePointText;
         [SerializeField] SimpleButton pointButton;
 
-        // In the prefab: the row art (off until the row has a sprite) and the strip for applied category stickers
-        // (small icons in the gap between the name and the score box) with its icon prefab.
+        // In the prefab: the category figure, the red circle behind the score (off until the row is under the
+        // pointer), the row's own image (its tint) and the stamp that says what the row's stickers do.
         [SerializeField] Image categoryArt;
-        [SerializeField] RectTransform stickerIcons;
-        [SerializeField] RawImage stickerIconPrefab;
+        [SerializeField] Image circle;
+        [SerializeField] Image tint;
+        [SerializeField] RectTransform badge;
+        [SerializeField] TMP_Text badgeText;
+        [SerializeField] LayoutElement badgeLayout;
+
+        static readonly Color RowTintColor = new(CasinoTheme.Stamp.r, CasinoTheme.Stamp.g, CasinoTheme.Stamp.b, 0.07f);
+        const float BadgePadding = 14f;
+
+        ScoreBoxState state = ScoreBoxState.Empty;
+        bool boosted;
+        bool hovered;
 
         int slotIndex = -1;
-        readonly List<RawImage> stickerIconImages = new();
 
         public YachtPointEnum PointType => pointType;
         public bool IsCommitted { get; private set; }
@@ -91,104 +106,85 @@ namespace DieDiceDie
 
         public void RefreshDisplay()
         {
-            RefreshArt();
             ApplyCategoryLabel();
             ApplyScoreLabel();
             ApplyButtonState();
-            ApplyStickerIcons();
+            ApplyBadge();
+            RefreshArt();
         }
 
-        /// <summary>Restores row-specific artwork after a shared theme pass.</summary>
+        /// <summary>Restores what a shared theme pass paints over: the figure, the clear score cell and the look.</summary>
         public void RefreshArt()
         {
-            Sprite sprite = CasinoArt.ScoreRow(pointType);
-            if (sprite == null)
-                return;
-
+            Sprite sprite = CasinoArt.ScoreIcon(pointType);
             categoryArt.sprite = sprite;
-            categoryArt.enabled = true;
-            if (TryGetComponent(out Image oldSurface))
-                oldSurface.enabled = false;
+            categoryArt.enabled = sprite != null;
 
-            if (nameText != null)
-            {
-                Layout(nameText.rectTransform, new Vector2(0.29f, 0.20f), new Vector2(0.55f, 0.80f));
-                nameText.enableAutoSizing = true;
-                nameText.fontSizeMin = 16f;
-                nameText.fontSizeMax = 26f;
-                nameText.textWrappingMode = TextWrappingModes.Normal;
-                nameText.alignment = TextAlignmentOptions.Center;
-                nameText.color = CasinoTheme.Ink;
-            }
             if (pointButton != null)
             {
-                Layout((RectTransform)pointButton.transform, new Vector2(0.76f, 0.27f), new Vector2(0.97f, 0.73f));
+                // The score has no box: the cell only catches the click.
                 if (pointButton.TryGetComponent(out Image hitArea))
                 {
                     hitArea.sprite = null;
                     hitArea.color = Color.clear;
                     hitArea.raycastTarget = true;
                 }
-                var button = pointButton.GetComponent<Button>();
-                if (button != null)
+                if (pointButton.TryGetComponent(out Button button))
                     button.transition = Selectable.Transition.None;
             }
+
+            ApplyLook();
         }
 
-        static void Layout(RectTransform rect, Vector2 min, Vector2 max)
+        public void OnPointerEnter(UnityEngine.EventSystems.PointerEventData eventData)
         {
-            rect.anchorMin = min;
-            rect.anchorMax = max;
-            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            hovered = true;
+            ApplyLook();
         }
 
-        // The icons are sized in pixels from the row's height: lay them out again when the row is resized.
-        void OnRectTransformDimensionsChange()
+        public void OnPointerExit(UnityEngine.EventSystems.PointerEventData eventData)
         {
-            if (stickerIconImages.Count > 0)
-                ApplyStickerIcons();
+            hovered = false;
+            ApplyLook();
         }
 
-        void ApplyStickerIcons()
+        /// <summary>Writes the score in the given state. The pointer only turns a preview into the hover look.</summary>
+        internal void ShowLook(ScoreBoxState next, bool isBoosted)
+        {
+            state = next;
+            boosted = isBoosted;
+            ApplyLook();
+        }
+
+        void ApplyLook()
+        {
+            bool underPointer = hovered && state == ScoreBoxState.Preview && CanCommitScore();
+            ScoreBoxLook look = ScoreBoxStyle.For(underPointer ? ScoreBoxState.Hover : state, boosted);
+            pointText.color = look.Text;
+            circle.enabled = look.Circle;
+            tint.color = look.RowTint ? RowTintColor : Color.clear;
+            dicePointText.color = state == ScoreBoxState.Empty ? CasinoTheme.NoteLine : CasinoTheme.NoteInkSoft;
+        }
+
+        void ApplyBadge()
         {
             StickerBoard board = GameManager.Instance != null ? GameManager.Instance.Stickers : null;
-            List<StickerId> icons = StickerArt.RowIcons(pointType, board != null ? board.Applied : null);
-            if (icons.Count == 0 && stickerIconImages.Count == 0)
+            ShowBadge(board != null ? StickerText.RowBadge(pointType, board.Applied, board.Tuning) : string.Empty);
+        }
+
+        /// <summary>Shows the stamp with <paramref name="text"/>, or hides it when the text is empty.</summary>
+        internal void ShowBadge(string text)
+        {
+            bool shown = !string.IsNullOrEmpty(text);
+            badge.gameObject.SetActive(shown);
+            if (!shown)
                 return;
 
-            while (stickerIconImages.Count < icons.Count)
-            {
-                var image = Instantiate(stickerIconPrefab, stickerIcons, false);
-                image.name = "StickerIcon";
-                stickerIconImages.Add(image);
-            }
-
-            // One square per sticker, stacked top to bottom down the gap; they overlap once there is no room.
-            Rect area = stickerIcons.rect;
-            float size = Mathf.Min(area.width, area.height);
-            float pitch = icons.Count > 1 ? Mathf.Min(size, (area.height - size) / (icons.Count - 1)) : 0f;
-            float top = 0.5f * (Mathf.Min(area.height, size + pitch * (icons.Count - 1)));
-            for (int i = 0; i < stickerIconImages.Count; i++)
-            {
-                RawImage image = stickerIconImages[i];
-                bool shown = i < icons.Count;
-                image.gameObject.SetActive(shown);
-                if (!shown)
-                    continue;
-
-                Texture2D texture = StickerArt.TextureFor(icons[i]);
-                Rect uv = StickerArt.Uv(icons[i]);
-                image.texture = texture;
-                image.uvRect = uv;
-                bool hasArt = texture != null && uv.width > 0f && uv.height > 0f;
-                image.enabled = hasArt;
-                float aspect = hasArt ? uv.width * texture.width / (uv.height * texture.height) : 1f;
-                var rect = image.rectTransform;
-                rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
-                rect.pivot = new Vector2(0.5f, 1f);
-                rect.sizeDelta = new Vector2(size * aspect, size);
-                rect.anchoredPosition = new Vector2(0f, top - i * pitch);
-            }
+            badgeText.text = text;
+            badgeText.color = CasinoTheme.Stamp;
+            // The stamp is as wide as its text; the name gets what is left of the row.
+            float width = badgeText.GetPreferredValues(text).x + BadgePadding;
+            badgeLayout.minWidth = badgeLayout.preferredWidth = width;
         }
 
         void ApplyCategoryLabel()
@@ -230,20 +226,17 @@ namespace DieDiceDie
         void ApplyCommittedScore(int score, int diceScore)
         {
             IsCommitted = true;
-            ShowScores(score, diceScore, CommittedScoreColor);
+            ShowScores(score, diceScore, ScoreBoxState.Committed);
         }
 
-        // A score that stickers changed stands out from its dice score in the theme's red.
-        void ShowScores(int score, int diceScore, Color color)
+        // A score that stickers changed is written in red (ScoreBoxStyle).
+        void ShowScores(int score, int diceScore, ScoreBoxState next)
         {
             Points = score;
             BasePoints = diceScore;
             pointText.text = score.ToString();
-            pointText.color = score != diceScore
-                ? new Color(CasinoTheme.Crimson.r, CasinoTheme.Crimson.g, CasinoTheme.Crimson.b, color.a)
-                : color;
             dicePointText.text = diceScore.ToString();
-            dicePointText.color = color;
+            ShowLook(next, score != diceScore);
         }
 
         void ApplyPreviewScore()
@@ -263,7 +256,7 @@ namespace DieDiceDie
                 return;
             }
 
-            ShowScores(result.DisplayScore, result.BaseScore, PreviewScoreColor);
+            ShowScores(result.DisplayScore, result.BaseScore, ScoreBoxState.Preview);
         }
 
         void ApplyEmptyScore()
@@ -271,10 +264,9 @@ namespace DieDiceDie
             IsCommitted = false;
             Points = 0;
             BasePoints = 0;
-            pointText.text = EmptyScoreText;
-            pointText.color = EmptyScoreColor;
-            dicePointText.text = EmptyScoreText;
-            dicePointText.color = EmptyScoreColor;
+            pointText.text = EmptyHandScore;
+            dicePointText.text = EmptyHandScore;
+            ShowLook(ScoreBoxState.Empty, false);
         }
 
         void ApplyButtonState()

@@ -8,6 +8,7 @@ namespace DieDiceDie.UI
     public static class CasinoArt
     {
         static readonly Dictionary<YachtPointEnum, Sprite> scoreRows = new();
+        static readonly Dictionary<YachtPointEnum, Sprite> scoreIcons = new();
         static Sprite dialoguePanel;
         static Sprite dialogueAdvance;
 
@@ -17,12 +18,26 @@ namespace DieDiceDie.UI
         public static Sprite DialogueAdvance => dialogueAdvance != null ? dialogueAdvance
             : dialogueAdvance = Load("UI/Art/Dialogue/advance");
 
-        public static Sprite ScoreRow(YachtPointEnum category)
+        /// <summary>The painted row of the old scorecard: figure, frame and score box in one picture.</summary>
+        public static Sprite ScoreRow(YachtPointEnum category) => Cached(scoreRows, "UI/Art/ScoreRows/", category);
+
+        /// <summary>Just the category's figure on a clear background, for the ledger rows (cut from the row art).</summary>
+        public static Sprite ScoreIcon(YachtPointEnum category) => Cached(scoreIcons, "UI/Art/ScoreIcons/", category);
+
+        static Sprite Cached(Dictionary<YachtPointEnum, Sprite> cache, string folder, YachtPointEnum category)
         {
-            if (scoreRows.TryGetValue(category, out Sprite sprite))
+            if (cache.TryGetValue(category, out Sprite sprite))
                 return sprite;
 
-            string file = category switch
+            string file = FileName(category);
+            sprite = file != null ? Load(folder + file) : null;
+            cache[category] = sprite;
+            return sprite;
+        }
+
+        static string FileName(YachtPointEnum category)
+        {
+            return category switch
             {
                 YachtPointEnum.ONES => "ones",
                 YachtPointEnum.TWOS => "twos",
@@ -38,9 +53,6 @@ namespace DieDiceDie.UI
                 YachtPointEnum.YACHT => "yacht",
                 _ => YachtScoreRules.TryGetNumberFace(category, out int face) ? "number-" + face : null,
             };
-            sprite = file != null ? Load("UI/Art/ScoreRows/" + file) : null;
-            scoreRows[category] = sprite;
-            return sprite;
         }
 
         static Sprite Load(string path)
@@ -53,6 +65,7 @@ namespace DieDiceDie.UI
         static void ResetStatics()
         {
             scoreRows.Clear();
+            scoreIcons.Clear();
             dialoguePanel = dialogueAdvance = null;
         }
     }

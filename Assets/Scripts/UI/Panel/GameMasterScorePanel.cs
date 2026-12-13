@@ -63,11 +63,12 @@ namespace DieDiceDie
             {
                 var row = rows[i];
                 row.Category.text = YachtScoreRules.GetDisplayName(game.OpponentCategories[i]);
-                row.Art.sprite = CasinoArt.ScoreRow(game.OpponentCategories[i]);
+                row.Art.sprite = CasinoArt.ScoreIcon(game.OpponentCategories[i]);
                 row.Art.enabled = row.Art.sprite != null;
                 bool recorded = game.TryGetOpponentSlotScore(i, out int points);
-                row.Score.text = recorded ? points.ToString() : YachtPointContainer.EmptyScoreText;
-                row.Score.color = recorded ? YachtPointContainer.CommittedScoreColor : YachtPointContainer.EmptyScoreColor;
+                row.Score.text = recorded ? points.ToString() : YachtPointContainer.EmptyHandScore;
+                // Null's card has no previews and no stickers: a row is either blank or written in ink.
+                row.Score.color = ScoreBoxStyle.For(recorded ? ScoreBoxState.Committed : ScoreBoxState.Empty, false).Text;
             }
         }
 

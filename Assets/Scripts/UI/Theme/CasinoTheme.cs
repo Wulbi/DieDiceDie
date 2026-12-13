@@ -121,6 +121,10 @@ namespace DieDiceDie.UI
 
         public static TMP_FontAsset FontFor(string labelName) => IsTitleLabel(labelName) ? TitleFont : Font;
 
+        /// <summary>The font for a label: handwriting if it carries <see cref="HandwrittenText"/>, else by its name.</summary>
+        public static TMP_FontAsset FontFor(TMP_Text label)
+            => label.GetComponent<HandwrittenText>() != null ? HandFont : FontFor(label.name);
+
         /// <summary>
         /// Handwriting for the scores on the ledger paper (Nanum Pen Script, OFL). Until the font file is in
         /// Resources/Fonts this is the Korean body font, so the numbers still show.
@@ -189,7 +193,7 @@ namespace DieDiceDie.UI
                 return;
             foreach (var label in root.GetComponentsInChildren<TMP_Text>(true))
             {
-                var themed = FontFor(label.name);
+                var themed = FontFor(label);
                 if (themed != null)
                     label.font = themed;
             }
@@ -229,7 +233,7 @@ namespace DieDiceDie.UI
                 if (IsInStickerZone(label.transform, root))
                     continue;
 
-                var themed = FontFor(label.name);
+                var themed = FontFor(label);
                 if (themed != null)
                     label.font = themed;
                 label.raycastTarget = false;
