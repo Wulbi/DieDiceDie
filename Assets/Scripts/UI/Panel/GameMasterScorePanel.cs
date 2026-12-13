@@ -7,10 +7,9 @@ namespace DieDiceDie
 {
     public sealed class GameMasterScorePanel : BasePanel
     {
-        // The rows fill the same band of the card as the player's PointZone (YachtPaperPanel), so both scorecards
-        // line up side by side.
-        static readonly Vector2 RowZoneMin = new(0.06f, 0.265f);
-        static readonly Vector2 RowZoneMax = new(0.94f, 0.82f);
+        // The rows fill this rect: the same band of the sheet as the player's PointZone (YachtPaperPanel), so both
+        // scorecards line up side by side.
+        [SerializeField] RectTransform rowZone;
 
         // Heading and total ("합계" + number, as on the player's card) are in the prefab; one row prefab copy per
         // category of the current scorecard.
@@ -93,12 +92,12 @@ namespace DieDiceDie
         /// heading and the total. Its labels get the theme font (with the Korean fallback) at once.</summary>
         internal OpponentScoreRow CreateRow(int index, int count)
         {
-            float top = Mathf.Lerp(RowZoneMax.y, RowZoneMin.y, (float)index / count);
-            float bottom = Mathf.Lerp(RowZoneMax.y, RowZoneMin.y, (float)(index + 1) / count);
-            var row = Instantiate(rowPrefab, transform, false);
+            float top = 1f - (float)index / count;
+            float bottom = 1f - (float)(index + 1) / count;
+            var row = Instantiate(rowPrefab, rowZone, false);
             row.name = $"Row {index + 1}";
-            CasinoUI.Place((RectTransform)row.transform, new Vector2(RowZoneMin.x, bottom), new Vector2(RowZoneMax.x, top));
-            row.Category.color = CasinoTheme.Ink;
+            CasinoUI.Place((RectTransform)row.transform, new Vector2(0f, bottom), new Vector2(1f, top));
+            row.Category.color = CasinoTheme.NoteInk;
             row.Category.name = $"Category {index + 1}";
             row.Score.name = $"Score {index + 1}";
             CasinoTheme.ApplyFonts(row.transform);

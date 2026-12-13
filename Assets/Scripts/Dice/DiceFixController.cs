@@ -84,6 +84,20 @@ namespace DieDiceDie.Dice
             return false;
         }
 
+        /// <summary>How many hold slots have a die in them (GetFixedDice().Count without the list).</summary>
+        public int FixedCount
+        {
+            get
+            {
+                int count = 0;
+                if (_slots != null)
+                    foreach (DiceFixSlot slot in _slots)
+                        if (slot != null && slot.IsOccupied && slot.OccupyingDie != null)
+                            count++;
+                return count;
+            }
+        }
+
         public IReadOnlyList<Die> GetFixedDice()
         {
             var fixedDice = new List<Die>();

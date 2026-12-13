@@ -208,8 +208,19 @@ namespace DieDiceDie.UI
             paper |= Current == CasinoStyle.Contract || panel != null && (panel.TypeOfPanel == UIPanelType.YACHT_PANEL
                 || panel.TypeOfPanel == UIPanelType.OPPONENT_SCORE_PANEL);
 
+            // The two scorecards are ledger paper: one whole sheet (grain, fold, margin line), written in Note-ink.
+            bool ledger = panel != null && (panel.TypeOfPanel == UIPanelType.YACHT_PANEL
+                || panel.TypeOfPanel == UIPanelType.OPPONENT_SCORE_PANEL);
+            Color ink = ledger ? NoteInk : Ink;
+
             var rootImage = root.GetComponent<UnityEngine.UI.Image>();
-            if (rootImage != null)
+            if (rootImage != null && ledger && Sprite("note-paper") != null)
+            {
+                rootImage.sprite = Sprite("note-paper");
+                rootImage.type = UnityEngine.UI.Image.Type.Simple;
+                rootImage.color = Color.white;
+            }
+            else if (rootImage != null)
                 ApplySurface(rootImage, paper);
 
             foreach (var image in root.GetComponentsInChildren<UnityEngine.UI.Image>(true))
@@ -222,7 +233,7 @@ namespace DieDiceDie.UI
                     || objectName == "Duel Status" || objectName == "Score Charm" || objectName == "Reroll Token")
                     ApplySurface(image, paper);
                 else if (paper && (objectName == "PointZone" || objectName == "StickerZone"))
-                    image.color = new Color(Ink.r, Ink.g, Ink.b, 0.06f);
+                    image.color = ledger ? Color.clear : new Color(Ink.r, Ink.g, Ink.b, 0.06f);
             }
 
             foreach (var button in root.GetComponentsInChildren<UnityEngine.UI.Button>(true))
@@ -257,7 +268,7 @@ namespace DieDiceDie.UI
                     float maxSize = ((RectTransform)owningButton.transform).rect.height <= 60f ? 20f : 32f;
                     label.fontSizeMax = Mathf.Min(label.fontSizeMax, maxSize);
                 }
-                label.color = paper && (!onButton || scoreRow != null) ? Ink : Text;
+                label.color = paper && (!onButton || scoreRow != null) ? ink : Text;
             }
 
             foreach (var row in root.GetComponentsInChildren<YachtPointContainer>(true))

@@ -331,6 +331,11 @@
             "en": "Show scorecards"
         },
         {
+            "key": "ui.duel.hold_slots",
+            "ko": "고정 칸",
+            "en": "Held"
+        },
+        {
             "key": "ui.stickers.count",
             "ko": "스티커 {0}",
             "en": "Stickers {0}"
@@ -409,6 +414,11 @@
             "key": "ui.scorecard.score",
             "ko": "점수",
             "en": "Score"
+        },
+        {
+            "key": "ui.scorecard.category",
+            "ko": "족보",
+            "en": "Hand"
         },
         {
             "key": "ui.scorecard.bonus",
