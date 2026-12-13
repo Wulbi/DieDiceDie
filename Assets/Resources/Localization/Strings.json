@@ -286,14 +286,19 @@
             "en": "QUIT"
         },
         {
-            "key": "ui.duel.status.your_turn",
+            "key": "ui.duel.turn.mine",
             "ko": "내 차례",
             "en": "Your turn"
         },
         {
-            "key": "ui.duel.status.null_turn",
-            "ko": "Null의 차례",
+            "key": "ui.duel.turn.null",
+            "ko": "Null 차례",
             "en": "Null’s turn"
+        },
+        {
+            "key": "ui.duel.you",
+            "ko": "나",
+            "en": "You"
         },
         {
             "key": "ui.duel.status.round_won",
@@ -324,11 +329,6 @@
             "key": "ui.duel.status.interrupted",
             "ko": "대결 중단",
             "en": "Round interrupted"
-        },
-        {
-            "key": "ui.duel.header",
-            "ko": "{0}/{1}번째 대결  ·  {2}",
-            "en": "Duel {0}/{1}  ·  {2}"
         },
         {
             "key": "ui.duel.practice.learn",

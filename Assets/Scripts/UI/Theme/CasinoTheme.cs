@@ -30,7 +30,7 @@ namespace DieDiceDie.UI
         static readonly System.Collections.Generic.HashSet<string> TitleLabels = new()
         {
             "Game Title", "Settings Title", "Sound Heading", "ShopHeading", "StickerHeading",
-            "Player Heading", "Heading", "Speaker"
+            "Player Heading", "Heading", "Speaker", "Null Name"
         };
         static Sprite panelSprite;
         static Sprite buttonSprite;
@@ -239,6 +239,8 @@ namespace DieDiceDie.UI
                 if (scoreRow != null && (label.name == "PointText" || label.name == "DicePointText"))
                     continue;
                 if (label.name == BonusProgressView.ValueLabelName)
+                    continue;
+                if (label.GetComponentInParent<OwnLabelColors>(true) != null)
                     continue;
 
                 var owningButton = label.GetComponentInParent<UnityEngine.UI.Button>(true);

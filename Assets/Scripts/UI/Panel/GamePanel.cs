@@ -1,4 +1,3 @@
-using System.Globalization;
 using TMPro;
 using UnityEngine;
 using DieDiceDie.UI;
@@ -11,7 +10,7 @@ namespace DieDiceDie
         public override UIPanelType TypeOfPanel => UIPanelType.GAME_PANEL;
         public override UIPanelStyleType TypeOfPanelStyle => UIPanelStyleType.PANEL;
 
-        [SerializeField] TMP_Text duelStatus;
+        [SerializeField] VersusPlateView versusPlate;
         [SerializeField] RerollDiceIcons rerollIcons;
         [SerializeField] UnityEngine.UI.Button practiceButton;
         [SerializeField] TMP_Text practiceLabel;
@@ -38,6 +37,7 @@ namespace DieDiceDie
             {
                 GameManager.Instance.RerollsChanged += RefreshRerolls;
                 GameManager.Instance.DuelChanged += RefreshDuel;
+                GameManager.Instance.TotalGamePointChanged += RefreshDuel;
                 GameManager.Instance.TopValuesChanged += RefreshDuel;
                 GameManager.Instance.Growth.Changed += RefreshDuel;
             }
@@ -58,6 +58,7 @@ namespace DieDiceDie
             {
                 GameManager.Instance.RerollsChanged -= RefreshRerolls;
                 GameManager.Instance.DuelChanged -= RefreshDuel;
+                GameManager.Instance.TotalGamePointChanged -= RefreshDuel;
                 GameManager.Instance.TopValuesChanged -= RefreshDuel;
                 GameManager.Instance.Growth.Changed -= RefreshDuel;
             }
@@ -86,34 +87,15 @@ namespace DieDiceDie
             if (game == null)
                 return;
 
-            // A dialogue beat hides this HUD; after a duel it keeps the result line, before the first duel "your turn".
-            bool showResult = game.Phase == GameManager.ProgressPhase.RoundResult
-                || (game.Phase == GameManager.ProgressPhase.Dialogue && game.Outcome != GameManager.DuelOutcome.None);
-            string statusKey = showResult
-                ? game.Outcome switch
-                {
-                    GameManager.DuelOutcome.Win => game.RunCleared ? "ui.duel.status.run_cleared" : "ui.duel.status.you_win_round",
-                    GameManager.DuelOutcome.Tie => "ui.duel.status.draw",
-                    GameManager.DuelOutcome.Loss => "ui.duel.status.run_ended",
-                    _ => "ui.duel.status.interrupted"
-                }
-                : game.Phase switch
-                {
-                    GameManager.ProgressPhase.OpponentTurn => "ui.duel.status.null_turn",
-                    GameManager.ProgressPhase.Shop => "ui.duel.status.round_won",
-                    _ => "ui.duel.status.your_turn"
-                };
-
-            duelStatus.gameObject.SetActive(!game.TutorialActive);
-            duelStatus.transform.parent.GetComponent<UnityEngine.UI.Image>().enabled = !game.TutorialActive;
+            // The practice round has no opponent: the plate gives way to the tutorial card.
+            versusPlate.gameObject.SetActive(!game.TutorialActive);
             if (game.TutorialActive)
                 GameMasterDialogue.ShowTutorial();
             else
             {
                 GameMasterDialogue.HideTutorial();
-                duelStatus.text = Localization.Get("ui.duel.header",
-                    game.CurrentDuel.ToString(CultureInfo.InvariantCulture),
-                    game.DuelCount.ToString(CultureInfo.InvariantCulture), Localization.Get(statusKey));
+                versusPlate.Show(game.TotalPoint, game.OpponentTotal,
+                    Localization.Get(VersusPlate.StatusKey(game.Phase, game.Outcome, game.RunCleared)));
             }
 
             practiceButton.gameObject.SetActive(game.CanStartTutorial);
