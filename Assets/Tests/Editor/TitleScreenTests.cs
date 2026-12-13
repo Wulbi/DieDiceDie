@@ -93,6 +93,7 @@ public class TitleScreenTests
         UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true; // no PanelRoot in an edit-mode test
 
         stage.Enter();
+        UnityEngine.TestTools.LogAssert.ignoreFailingMessages = false;
 
         Assert.IsFalse(stage.IsTitle);
         Assert.IsTrue(stage.IsActive);
@@ -161,6 +162,34 @@ public class TitleScreenTests
         Assert.AreEqual(0f, shade.rectTransform.anchorMax.x);
         Assert.IsFalse(shade.raycastTarget);
         Assert.Less(Find(title.transform, "Title Shade").GetSiblingIndex(), Find(title.transform, "Title Menu").GetSiblingIndex());
+    }
+
+    // The panel is fitted to a 16:9 box; on a taller or wider screen the shade must still reach the screen's edges.
+    [Test]
+    public void Shade_ReachesPastThe16By9Box()
+    {
+        GameObject title = SpawnTitle();
+        var shade = (RectTransform)Find(title.transform, "Title Shade");
+        Assert.GreaterOrEqual(shade.sizeDelta.y, 4000f, "taller screens");
+        var fill = (RectTransform)Find(title.transform, "Title Shade Fill");
+        Assert.IsNotNull(fill, "wider screens: solid dark left of the gradient");
+        Assert.AreEqual(1f, fill.pivot.x);
+        Assert.AreEqual(0f, fill.anchorMax.x);
+        Assert.AreEqual(0f, fill.anchoredPosition.x);
+        Assert.GreaterOrEqual(fill.sizeDelta.x, 4000f);
+        Assert.GreaterOrEqual(fill.sizeDelta.y, 4000f);
+        var image = fill.GetComponent<Image>();
+        Assert.AreEqual(0.96f, image.color.a, 0.01f);
+        Assert.IsFalse(image.raycastTarget);
+    }
+
+    // With settings open over the title, arrow keys must not walk the menu behind it (Quit would fire on Enter).
+    [Test]
+    public void MenuButtons_AreNotReachableByKeyboardNavigation()
+    {
+        GameObject title = SpawnTitle();
+        foreach (var button in title.GetComponentsInChildren<Button>(true))
+            Assert.AreEqual(Navigation.Mode.None, button.navigation.mode, button.name);
     }
 
     [TestCase("ko")]

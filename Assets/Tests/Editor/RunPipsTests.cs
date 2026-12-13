@@ -77,6 +77,10 @@ public class RunPipsTests
     {
         var panel = Object.Instantiate(Resources.Load<GameObject>("UI/Panel/RunResultPanel"), _root.transform)
             .GetComponent<RunResultPanel>();
+        // The prefab keeps its view off until the panel shows; the fit checks need the labels live.
+        foreach (var t in panel.GetComponentsInChildren<Transform>(true))
+            if (t.name == "View")
+                t.gameObject.SetActive(true);
         return panel;
     }
 
@@ -165,13 +169,17 @@ public class RunPipsTests
         var row = (RectTransform)Find(panel.transform, "Duel Scores");
         LayoutRebuilder.ForceRebuildLayoutImmediate(row);
         Assert.LessOrEqual(LayoutUtility.GetPreferredWidth(row), ((RectTransform)row.parent).rect.width, "나 1234 / Null 1234");
+        int checkedLabels = 0;
         foreach (var label in panel.GetComponentsInChildren<TMP_Text>(true))
         {
-            if (!label.gameObject.activeInHierarchy)
+            // The score row sizes its labels itself; its own width check above covers them.
+            if (!label.gameObject.activeInHierarchy || label.transform.parent.GetComponent<HorizontalLayoutGroup>() != null)
                 continue;
+            checkedLabels++;
             label.ForceMeshUpdate();
             Assert.LessOrEqual(label.textBounds.size.x, label.rectTransform.rect.width + 3f, label.name + ": " + label.text);
         }
+        Assert.GreaterOrEqual(checkedLabels, 10, "the sheet's labels were live for the check");
     }
 
     static Transform Find(Transform root, string name)
