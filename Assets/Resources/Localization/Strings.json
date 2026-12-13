@@ -667,8 +667,8 @@
         },
         {
             "key": "ui.shop.info.spent",
-            "ko": "이번 상점에서 사용함",
-            "en": "Used this visit"
+            "ko": "크레딧 부족",
+            "en": "Not enough credits"
         },
         {
             "key": "ui.shop.bag.add",

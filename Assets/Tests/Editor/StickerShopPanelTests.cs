@@ -204,6 +204,34 @@ namespace DieDiceDie.Tests
             Assert.That(Localization.Get("ui.shop.panel.sticker.hint"), Is.EqualTo("Choose one sticker to apply this visit."));
         }
 
+        // Review Focus 1: the longest sticker name still fits its card and its "Apply …" button, in both languages.
+        [TestCase(Localization.Korean)]
+        [TestCase(Localization.English)]
+        public void LongestStickerName_FitsTheCard(string language)
+        {
+            Localization.Language = language;
+            _host = Object.Instantiate(Resources.Load<GameObject>("UI/Panel/StickerShopPanel"), new GameObject("Canvas", typeof(Canvas)).transform);
+            DieDiceDie.UI.CasinoTheme.Apply(_host.transform);
+            string longest = "";
+            foreach (StickerId id in StickerCatalog.All)
+                if (StickerText.Name(id).Length > longest.Length)
+                    longest = StickerText.Name(id);
+            Assert.That(longest, Is.Not.Empty);
+
+            TMP_Text name = FindLabel("StickerName0");
+            name.text = longest;
+            TMP_Text pick = Child(Find("PickSticker0"), "Pick Label").GetComponent<TMP_Text>();
+            pick.text = Localization.Get("ui.shop.apply_named", longest);
+            Canvas.ForceUpdateCanvases();
+            foreach (TMP_Text label in new[] { name, pick })
+            {
+                label.ForceMeshUpdate();
+                Assert.That(label.textBounds.size.x, Is.LessThanOrEqualTo(label.rectTransform.rect.width + 3f), label.text);
+            }
+            Object.DestroyImmediate(_host.transform.parent.gameObject);
+            _host = null;
+        }
+
         Transform Find(string objectName)
         {
             foreach (var t in _host.GetComponentsInChildren<Transform>(true))

@@ -302,7 +302,7 @@ public class DiceBagTests
         foreach (TMP_Text label in new[] { Label(bag.Slot(5), "Slot Label"), Label(bag.Slot(0), "Slot Label") })
         {
             label.ForceMeshUpdate();
-            Assert.IsFalse(label.isTextOverflowing, label.text);
+            Assert.LessOrEqual(label.textBounds.size.x, label.rectTransform.rect.width + 3f, label.text);
         }
         TMP_Text hint = Label(window.transform, "Bag Hint");
         hint.text = Localization.Get("ui.shop.bag.hint");

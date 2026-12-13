@@ -69,7 +69,63 @@ public class ShopInfoBarTests
     {
         var bar = SpawnBar();
         bar.Show(ShopInfoBar.For(UIPanelType.STICKER_SHOP_PANEL, 0, true));
-        Assert.AreEqual("이번 상점에서 사용함", Label(bar, "Info Value").text);
+        Assert.AreEqual("크레딧 부족", Label(bar, "Info Value").text);
+    }
+
+    class BrokeMachine : GachaMachine
+    {
+        public override bool IsSpent => true;
+    }
+
+    // A machine the player cannot pay for is not lit or clickable, but pointing at it still says what it is.
+    [Test]
+    public void PointingAtASpentMachine_ShowsItsInfoWithoutLightingIt()
+    {
+        var host = new GameObject("shop", typeof(ShopInteraction));
+        var machineHost = new GameObject("machine", typeof(BrokeMachine));
+        try
+        {
+            var interaction = host.GetComponent<ShopInteraction>();
+            var machine = machineHost.GetComponent<BrokeMachine>();
+            int fired = 0;
+            interaction.HoverChanged += () => fired++;
+
+            interaction.SetPointed(machine);
+            Assert.AreSame(machine, interaction.Pointed);
+            Assert.IsNull(interaction.Hovered, "not lit, not clickable");
+            Assert.AreEqual(1, fired);
+            interaction.SetPointed(machine);
+            Assert.AreEqual(1, fired);
+            interaction.SetPointed(null);
+            Assert.IsNull(interaction.Pointed);
+            Assert.AreEqual(2, fired);
+        }
+        finally
+        {
+            Object.DestroyImmediate(host);
+            Object.DestroyImmediate(machineHost);
+        }
+    }
+
+    // What is drawn must lie inside the label's own box, give or take a glyph's side bearing (isTextOverflowing does not
+    // catch a no-wrap line running wide).
+    static void AssertFits(TMP_Text label, string what)
+    {
+        label.ForceMeshUpdate();
+        Assert.LessOrEqual(label.textBounds.size.x, label.rectTransform.rect.width + 3f, what + " width: " + label.text);
+    }
+
+    [Test]
+    public void FitCheck_CatchesALineThatRunsWide()
+    {
+        var bar = SpawnBar();
+        bar.Show(ShopInfoBar.For(UIPanelType.DICE_SHOP_PANEL, 24, false));
+        TMP_Text name = Label(bar, "Info Name");
+        name.enableAutoSizing = false;
+        name.text = new string('W', 200);
+        Canvas.ForceUpdateCanvases();
+        name.ForceMeshUpdate();
+        Assert.Greater(name.textBounds.size.x, name.rectTransform.rect.width);
     }
 
     [Test]
@@ -111,12 +167,20 @@ public class ShopInfoBarTests
     [TestCase(UIPanelType.DICE_SHOP_PANEL)]
     [TestCase(UIPanelType.PENCIL_SHOP_PANEL)]
     [TestCase(UIPanelType.STICKER_SHOP_PANEL)]
-    public void English_FitsTheInfoBox(UIPanelType panel)
+    public void English_FitsTheInfoBox(UIPanelType panel) => InfoBoxFits(panel, "en");
+
+    [TestCase(UIPanelType.DICE_SHOP_PANEL)]
+    [TestCase(UIPanelType.PENCIL_SHOP_PANEL)]
+    [TestCase(UIPanelType.STICKER_SHOP_PANEL)]
+    public void Korean_FitsTheInfoBox(UIPanelType panel) => InfoBoxFits(panel, "ko");
+
+    void InfoBoxFits(UIPanelType panel, string language)
     {
-        Localization.Language = "en";
+        Localization.Language = language;
         var bar = SpawnBar();
         CasinoTheme.Apply(_root.transform);
         bar.Show(ShopInfoBar.For(panel, 1234, false));
+        LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)bar.transform);
         Canvas.ForceUpdateCanvases();
 
         foreach (string name in new[] { "Info Name", "Info Description", "Info Value" })
@@ -124,12 +188,13 @@ public class ShopInfoBarTests
             TMP_Text label = Label(bar, name);
             label.ForceMeshUpdate();
             Assert.AreEqual(1, label.textInfo.lineCount, name);
-            Assert.IsFalse(label.isTextOverflowing, name);
+            AssertFits(label, name);
             Assert.GreaterOrEqual(label.fontSize, 18f, name);
         }
         bar.Show(ShopInfoBar.For(panel, 0, true));
-        Label(bar, "Info Value").ForceMeshUpdate();
-        Assert.IsFalse(Label(bar, "Info Value").isTextOverflowing, "Used this visit");
+        LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)bar.transform);
+        Canvas.ForceUpdateCanvases();
+        AssertFits(Label(bar, "Info Value"), "spent");
     }
 
     // Review Focus 6: the plate grows with the number and stays centred.

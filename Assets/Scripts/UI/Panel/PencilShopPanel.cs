@@ -45,6 +45,8 @@ namespace DieDiceDie
         [SerializeField] FaceTileView _tilePrefab;
         [SerializeField] DiceBagSlotView _dieSlotPrefab;
         RectTransform _content;
+        RectTransform _dieRow;
+        readonly List<DiceBagSlotView> _dieSlots = new();
         float _y;
         bool _working;
         bool _lastUiPaused;
@@ -184,7 +186,7 @@ namespace DieDiceDie
             }
 
             ShowMemo(_memo);
-            _memoCost.text = PriceOf(_tab);
+            _memoCost.text = MemoCost(_tab, _game.PencilOffers.Count, PriceOf(_tab));
             CasinoTheme.Apply(transform);
         }
 
@@ -200,7 +202,51 @@ namespace DieDiceDie
             }
         }
 
-        void ShowMemo(string text) => _memoText.text = text;
+        void ShowMemo(string text)
+        {
+            if (_memoText != null)
+                _memoText.text = text;
+        }
+
+        /// <summary>What the write on the memo costs: the pencil's price, except that a hand from an already drawn
+        /// strip is written for free (its price is for the next draw).</summary>
+        internal static string MemoCost(ShopAction tab, int offersWaiting, string price)
+            => tab == ShopAction.SpecialPencil && offersWaiting > 0 ? Localization.Get("ui.shop.reprint_free") : price;
+
+        /// <summary>
+        /// The die step's slots, kept across redraws (each holds a live 3D preview): one per die, numbered, the
+        /// chosen one lit, in a row <paramref name="y"/> below the top of the step column.
+        /// </summary>
+        internal DiceBagSlotView[] ShowDieSlots(IReadOnlyList<DieKind> kinds, int selected, float y)
+        {
+            const float slotWidth = 100f, slotHeight = 112f, slotGap = 12f;
+            if (_dieRow == null)
+                _dieRow = CasinoUI.Rect("Die Slots", _steps, Vector2.zero, Vector2.one);
+            _dieRow.gameObject.SetActive(true);
+
+            while (_dieSlots.Count < kinds.Count)
+            {
+                int die = _dieSlots.Count;
+                DiceBagSlotView slot = Instantiate(_dieSlotPrefab, _dieRow);
+                slot.Clicked += () => SelectDie(die);
+                _dieSlots.Add(slot);
+            }
+
+            var shown = new DiceBagSlotView[kinds.Count];
+            for (int i = 0; i < _dieSlots.Count; i++)
+            {
+                DiceBagSlotView slot = _dieSlots[i];
+                slot.gameObject.SetActive(i < kinds.Count);
+                if (i >= kinds.Count)
+                    continue;
+
+                Place((RectTransform)slot.transform, ChoicesLeft + i * (slotWidth + slotGap), y, slotWidth, slotHeight);
+                slot.Show(new DiceBagSlot(DiceBagSlotKind.Owned, kinds[i], true), null, $"{i + 1} · {DiceShopPanel.DieLabel(kinds[i])}");
+                slot.SetSelected(i == selected);
+                shown[i] = slot;
+            }
+            return shown;
+        }
 
         void BuildNumberTab()
         {
@@ -290,17 +336,11 @@ namespace DieDiceDie
 
             string dieName = hasDie ? DiceShopPanel.DieLabel(dice.KindOf(_selectedDie)) : string.Empty;
             Step(1, states[0], "ui.shop.pencil.step.die", hasDie ? $"{_selectedDie + 1} · {dieName}" : null);
-            const float slotWidth = 100f, slotHeight = 112f, slotGap = 12f;
-            for (int i = 0; i < dice.Count; i++)
-            {
-                int die = i;
-                DiceBagSlotView slot = Instantiate(_dieSlotPrefab, _content);
-                Place((RectTransform)slot.transform, ChoicesLeft + i * (slotWidth + slotGap), _y, slotWidth, slotHeight);
-                slot.Show(new DiceBagSlot(DiceBagSlotKind.Owned, dice.KindOf(i), true), null,
-                    $"{i + 1} · {DiceShopPanel.DieLabel(dice.KindOf(i))}");
-                slot.SetSelected(i == _selectedDie);
-                slot.Clicked += () => SelectDie(die);
-            }
+            const float slotHeight = 112f;
+            var kinds = new DieKind[dice.Count];
+            for (int i = 0; i < kinds.Length; i++)
+                kinds[i] = dice.KindOf(i);
+            ShowDieSlots(kinds, _selectedDie, _y);
             _y += slotHeight + StepGap;
 
             if (!hasDie)
@@ -500,6 +540,9 @@ namespace DieDiceDie
 
             _content = CasinoUI.Rect("PencilContent", _steps, Vector2.zero, Vector2.one);
             _y = 0f;
+            // Only the face pencil shows the die row; BuildFaceTab turns it back on.
+            if (_dieRow != null)
+                _dieRow.gameObject.SetActive(false);
         }
     }
 }

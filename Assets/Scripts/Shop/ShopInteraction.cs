@@ -45,9 +45,13 @@ namespace DieDiceDie.Shop
         public ShopMachine Focused => _focused;
         public bool IsFocused => _focused != null;
         public ShopMachine Hovered => _hovered;
+        /// <summary>The machine under the pointer even when it cannot be used now (it is not lit, but the info box
+        /// still describes it).</summary>
+        public ShopMachine Pointed => _pointed;
+        ShopMachine _pointed;
         /// <summary>Raised when a machine is focused or the view returns to the overview.</summary>
         public event Action FocusChanged;
-        /// <summary>Raised when <see cref="Hovered"/> changes (to another machine or to none).</summary>
+        /// <summary>Raised when <see cref="Hovered"/> or <see cref="Pointed"/> changes (to another machine or to none).</summary>
         public event Action HoverChanged;
 
         Camera RaycastCamera => raycastCamera != null ? raycastCamera : Camera.main;
@@ -107,10 +111,8 @@ namespace DieDiceDie.Shop
             if (ShopPanel.IsSubShopOpen)
                 return;
 
-            ShopMachine target = overUi ? null : MachineUnderPointer();
-            if (target != null && target.IsSpent)
-                target = null;
-            SetHovered(target);
+            SetPointed(overUi ? null : MachineUnderPointer());
+            ShopMachine target = _hovered;
             if (target != null && WasLeftClickThisFrame())
                 TryOpen(target);
         }
@@ -227,15 +229,20 @@ namespace DieDiceDie.Shop
             FocusChanged?.Invoke();
         }
 
-        internal void SetHovered(ShopMachine machine)
+        internal void SetHovered(ShopMachine machine) => SetPointed(machine);
+
+        /// <summary>The pointer is over <paramref name="machine"/> (or nothing): it is lit and clickable unless spent.</summary>
+        internal void SetPointed(ShopMachine machine)
         {
-            if (_hovered == machine)
+            ShopMachine lit = machine != null && machine.IsSpent ? null : machine;
+            if (_pointed == machine && _hovered == lit)
                 return;
 
             // Take the highlight off at once; the next LateUpdate redraws whatever still applies (the spent look).
-            if (_hovered != null)
+            if (_hovered != null && _hovered != lit)
                 _hovered.ClearLook();
-            _hovered = machine;
+            _hovered = lit;
+            _pointed = machine;
             HoverChanged?.Invoke();
         }
 

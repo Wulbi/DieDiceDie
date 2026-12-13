@@ -61,7 +61,7 @@ namespace DieDiceDie.UI
 
         void Refresh()
         {
-            ShopMachine machine = _shop != null ? _shop.Hovered : null;
+            ShopMachine machine = _shop != null ? _shop.Pointed : null;
             var game = GameManager.Instance;
             if (machine == null || game == null)
                 ShowIdle();

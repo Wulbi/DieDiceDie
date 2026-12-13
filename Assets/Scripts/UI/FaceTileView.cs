@@ -111,10 +111,11 @@ namespace DieDiceDie.UI
         public void OnPointerEnter(PointerEventData eventData) => SetHovered(true);
         public void OnPointerExit(PointerEventData eventData) => SetHovered(false);
 
+        // A tile that goes away under the pointer just forgets it: whoever removed it redraws what it showed.
         void OnDisable()
         {
-            if (_hovered)
-                SetHovered(false);
+            _hovered = false;
+            Redraw();
         }
 
         void Redraw()

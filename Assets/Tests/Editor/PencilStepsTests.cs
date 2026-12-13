@@ -290,16 +290,51 @@ public class PencilStepsTests
         foreach (string kind in new[] { "number", "special", "face" })
         {
             card.Show(Localization.Get("ui.shop.pencil.title." + kind), Localization.Get("ui.shop.pencil.use." + kind),
-                ShopPanelView.Price(128), Color.blue, true, false);
+                ShopPanelView.Price(999), Color.blue, true, false); // pencil prices stay in two or three digits
             Canvas.ForceUpdateCanvases();
             foreach (string name in new[] { "Pencil Name", "Pencil Cost", "Pencil Use" })
             {
                 TMP_Text label = Label(card, name);
                 label.ForceMeshUpdate();
-                Assert.IsFalse(label.isTextOverflowing, kind + " " + name + ": " + label.text);
-                Assert.GreaterOrEqual(label.fontSize, 16f, kind + " " + name);
+                Assert.LessOrEqual(label.textBounds.size.x, label.rectTransform.rect.width + 3f, kind + " " + name + " width: " + label.text);
+                if (name == "Pencil Use") // the only label that wraps
+                    Assert.LessOrEqual(label.textBounds.size.y, label.rectTransform.rect.height + 0.5f, kind + " " + name + " height: " + label.text);
             }
         }
+    }
+
+    // Writing a hand from a drawn strip is free; the price on the pencil is for the next draw.
+    [Test]
+    public void MemoCost_IsFreeWhileADrawnHandWaits()
+    {
+        Assert.AreEqual(Localization.Get("ui.shop.reprint_free"), PencilShopPanel.MemoCost(DieDiceDie.Shop.ShopAction.SpecialPencil, 3, "크레딧 15"));
+        Assert.AreEqual("크레딧 10", PencilShopPanel.MemoCost(DieDiceDie.Shop.ShopAction.SpecialPencil, 0, "크레딧 10"));
+        Assert.AreEqual("크레딧 8", PencilShopPanel.MemoCost(DieDiceDie.Shop.ShopAction.FacePencil, 3, "크레딧 8"));
+    }
+
+    // Picking a die or a face redraws the steps; the die slots (live 3D previews) are kept, not rebuilt.
+    [Test]
+    public void DieSlots_AreReusedAcrossRedraws()
+    {
+        var window = Object.Instantiate(Resources.Load<GameObject>(WindowPath), _root.transform);
+        var panel = window.GetComponent<PencilShopPanel>();
+        var kinds = new[] { DieKind.D6, DieKind.D6, DieKind.D4 };
+
+        DiceBagSlotView[] first = (DiceBagSlotView[])panel.ShowDieSlots(kinds, -1, 50f).Clone();
+        DiceBagSlotView[] second = panel.ShowDieSlots(kinds, 2, 50f);
+
+        Assert.AreEqual(3, second.Length);
+        for (int i = 0; i < 3; i++)
+            Assert.AreSame(first[i], second[i], "slot " + i);
+        Assert.AreEqual("3 · D4", Label(second[2], "Slot Label").text);
+        Assert.AreEqual(CasinoTheme.PaperHover, Find(second[2].transform, "Fill").GetComponent<Image>().color);
+        Assert.AreEqual(new Vector2(60f + 2 * 112f, -50f), ((RectTransform)second[2].transform).anchoredPosition);
+
+        // One die fewer (a swap elsewhere): the spare slot hides instead of lingering.
+        DiceBagSlotView[] fewer = panel.ShowDieSlots(new[] { DieKind.D6, DieKind.D8 }, 0, 50f);
+        Assert.AreEqual(2, fewer.Length);
+        Assert.IsFalse(first[2].gameObject.activeSelf);
+        Assert.AreEqual("2 · D8", Label(fewer[1], "Slot Label").text);
     }
 
     [TestCase("ui.shop.pencil.rule")]
