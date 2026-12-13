@@ -83,7 +83,7 @@ public class ScorecardTurnTests
             TMP_Text total = Label(host, "TotalNumber");
             Assert.AreEqual(CasinoTheme.InkBlue, total.color);
             Assert.AreSame(CasinoTheme.HandFont, total.font);
-            Assert.AreEqual(76f, total.fontSize);
+            Assert.AreEqual(100f, total.fontSize); // the pen font draws small: 100 reads like 60 of the body font
             // The stamp keeps its own red at 88% through the theme pass.
             Color stamp = CasinoTheme.Stamp;
             Assert.AreEqual(new Color(stamp.r, stamp.g, stamp.b, 0.88f), Label(host, "Turn Label").color);
@@ -154,6 +154,20 @@ public class ScorecardTurnTests
         Assert.AreEqual((Color32)CasinoTheme.Gold, (Color32)so.FindProperty("borderColor").colorValue);
         Assert.AreEqual(3f, so.FindProperty("borderWidth").floatValue);
         Assert.AreEqual(10f, so.FindProperty("cornerRadius").floatValue);
+    }
+
+    // Handwritten scores are 64 and totals 100 on both cards (user decision, 2026-12-14: the mock's 50 / 76 looked small).
+    [Test]
+    public void HandwrittenNumbers_AreLargeEnoughToRead()
+    {
+        var row = Resources.Load<GameObject>("UI/Containers/YachtPointContainerOnes");
+        Assert.AreEqual(64f, Label(row, "PointText").fontSize);
+        var nullRow = Resources.Load<OpponentScoreRow>("UI/Elements/OpponentScoreRow");
+        Assert.AreEqual(64f, nullRow.Score.fontSize);
+        Assert.AreEqual(100f, Label(Resources.Load<GameObject>(MinePath), "TotalNumber").fontSize);
+        Assert.AreEqual(100f, Label(Resources.Load<GameObject>(NullPath), "TotalNumber").fontSize);
+        foreach (var text in new[] { Label(row, "PointText"), nullRow.Score })
+            Assert.IsFalse(text.enableAutoSizing, text.name);
     }
 
     [TestCase("ui.duel.hold_slots")]
