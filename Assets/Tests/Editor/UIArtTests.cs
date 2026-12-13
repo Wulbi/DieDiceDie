@@ -64,7 +64,8 @@ namespace DieDiceDie.Tests
                 Assert.That(row.Category.font, Is.SameAs(CasinoTheme.FontFor("Category 1")));
                 Assert.That(row.Category.font.fallbackFontAssetTable, Is.Not.Empty,
                     "Dynamically created opponent labels need the Korean font fallback immediately.");
-                Assert.That(row.Score.font, Is.SameAs(CasinoTheme.FontFor("Score 1")));
+                // Scores on the ledger are handwritten (HandwrittenText on the label), whatever the label is called.
+                Assert.That(row.Score.font, Is.SameAs(CasinoTheme.HandFont));
             }
             finally
             {
