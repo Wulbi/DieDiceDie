@@ -22,8 +22,9 @@ namespace DieDiceDie.UI
     }
 
     /// <summary>
-    /// How a score is written on the ledger paper (DESIGN.md): a preview is pencil, the row under the pointer is red
-    /// and circled, a recorded score is blue ink. A score that stickers raised is red in every written state.
+    /// How a score is written on the ledger paper (DESIGN.md): a preview is pencil grey (also when stickers raise
+    /// it: it is not written yet), the row under the pointer is red and circled, a recorded score is blue ink, or
+    /// red when stickers raised it.
     /// </summary>
     public static class ScoreBoxStyle
     {
@@ -34,7 +35,7 @@ namespace DieDiceDie.UI
                 case ScoreBoxState.Hover:
                     return new ScoreBoxLook(CasinoTheme.Stamp, true, true);
                 case ScoreBoxState.Preview:
-                    return new ScoreBoxLook(boosted ? CasinoTheme.Stamp : CasinoTheme.Pencil, false, false);
+                    return new ScoreBoxLook(CasinoTheme.Pencil, false, false);
                 case ScoreBoxState.Committed:
                     return new ScoreBoxLook(boosted ? CasinoTheme.Stamp : CasinoTheme.InkBlue, false, false);
                 default:

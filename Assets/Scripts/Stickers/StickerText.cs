@@ -20,8 +20,9 @@ namespace DieDiceDie.Stickers
         /// Empty when the sticker has no definition.
         /// </summary>
         /// <summary>
-        /// The stamp on a score row: what the row's own stickers do to it, as "×2", "+5" or "×2 +5". Empty when no
-        /// category sticker is on the row. Common stickers act on every row and are not stamped on any.
+        /// The stamp on a score row, written in the order the score is worked out: everything the stickers add to the
+        /// row (its own "+n" stickers and the ones that add to every row), then what the row's stickers multiply it
+        /// by: "+16 / ×2.25", "+5" or "×2". Empty when nothing adds to or multiplies the row.
         /// </summary>
         public static string RowBadge(YachtPointEnum category, System.Collections.Generic.IReadOnlyList<StickerId> applied,
             StickerTuning tuning)
@@ -33,19 +34,20 @@ namespace DieDiceDie.Stickers
             int bonus = 0;
             foreach (StickerId id in applied)
             {
-                if (id.IsCommon || id.Category != category)
+                if (id.Effect == StickerEffect.AllFlat)
+                    bonus += tuning.allFlatBonus;
+                else if (id.IsCommon || id.Category != category)
                     continue;
-                if (id.Effect == StickerEffect.CategoryMult)
+                else if (id.Effect == StickerEffect.CategoryMult)
                     multiplier *= tuning.MultiplierFor(category);
                 else if (id.Effect == StickerEffect.CategoryFlat)
                     bonus += tuning.categoryFlatBonus;
             }
 
             var invariant = System.Globalization.CultureInfo.InvariantCulture;
-            string text = multiplier != 1.0 ? "×" + multiplier.ToString("0.##", invariant) : string.Empty;
-            if (bonus != 0)
-                text += (text.Length > 0 ? " +" : "+") + bonus.ToString(invariant);
-            return text;
+            string sum = bonus != 0 ? "+" + bonus.ToString(invariant) : string.Empty;
+            string times = multiplier != 1.0 ? "\u00D7" + multiplier.ToString("0.##", invariant) : string.Empty;
+            return sum.Length > 0 && times.Length > 0 ? sum + " / " + times : sum + times;
         }
 
         public static string Name(StickerId id)

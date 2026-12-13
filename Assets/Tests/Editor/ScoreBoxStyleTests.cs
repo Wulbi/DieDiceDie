@@ -30,10 +30,10 @@ public class ScoreBoxStyleTests
     }
 
     [Test]
-    public void Preview_IsPencil_OrRedWhenBoosted()
+    public void Preview_IsPencilGrey_AlsoWhenBoosted()
     {
         Assert.AreEqual(CasinoTheme.Pencil, ScoreBoxStyle.For(ScoreBoxState.Preview, false).Text);
-        Assert.AreEqual(CasinoTheme.Stamp, ScoreBoxStyle.For(ScoreBoxState.Preview, true).Text);
+        Assert.AreEqual(CasinoTheme.Pencil, ScoreBoxStyle.For(ScoreBoxState.Preview, true).Text, "not written yet: pencil grey even when stickers raise it");
         Assert.IsFalse(ScoreBoxStyle.For(ScoreBoxState.Preview, true).Circle);
         Assert.IsFalse(ScoreBoxStyle.For(ScoreBoxState.Preview, true).RowTint);
     }
@@ -68,19 +68,50 @@ public class ScoreBoxStyleTests
         Assert.AreEqual("", StickerText.RowBadge(YachtPointEnum.YACHT, applied, tuning));
     }
 
+    // The stamp reads in the order the score is worked out: everything added first, then the multiplier.
     [Test]
-    public void RowBadge_JoinsMultiplierAndBonus_AndIgnoresCommonStickers()
+    public void RowBadge_WritesTheSumThenTheMultiplier_WithASlashBetween()
     {
-        var tuning = new StickerTuning { specialMultiplier = 1.75f, categoryFlatBonus = 5 };
+        var tuning = new StickerTuning { specialMultiplier = 1.75f, categoryFlatBonus = 5, allFlatBonus = 2 };
         var applied = new List<StickerId>
         {
             StickerId.Flat(YachtPointEnum.CHOICE), StickerId.Mult(YachtPointEnum.CHOICE),
             StickerId.Common(StickerEffect.AllFlat)
         };
-        Assert.AreEqual("×1.75 +5", StickerText.RowBadge(YachtPointEnum.CHOICE, applied, tuning));
+        Assert.AreEqual("+7 / ×1.75", StickerText.RowBadge(YachtPointEnum.CHOICE, applied, tuning));
         Assert.AreEqual("+5", StickerText.RowBadge(YachtPointEnum.CHOICE,
             new List<StickerId> { StickerId.Flat(YachtPointEnum.CHOICE) }, tuning));
         Assert.AreEqual("", StickerText.RowBadge(YachtPointEnum.CHOICE, null, tuning));
+    }
+
+    // A sticker that adds to every row is part of every row's sum, so it is stamped on every row.
+    [Test]
+    public void RowBadge_CountsStickersThatAddToEveryRow()
+    {
+        var tuning = new StickerTuning { specialMultiplier = 1.75f, categoryFlatBonus = 5, allFlatBonus = 2 };
+        var applied = new List<StickerId>
+        {
+            StickerId.Common(StickerEffect.AllFlat), StickerId.Common(StickerEffect.AllFlat),
+            StickerId.Common(StickerEffect.DiceReroll), StickerId.Mult(YachtPointEnum.YACHT)
+        };
+        Assert.AreEqual("+4", StickerText.RowBadge(YachtPointEnum.CHOICE, applied, tuning), "a row with no sticker of its own");
+        Assert.AreEqual("+4 / ×1.75", StickerText.RowBadge(YachtPointEnum.YACHT, applied, tuning));
+    }
+
+    // The case from play: two x1.5 and two +5 on Sixes plus three +2 on every row; 30 points become 104.
+    [Test]
+    public void RowBadge_StackedStickers_MatchTheScore()
+    {
+        var tuning = new StickerTuning();
+        var applied = new List<StickerId>
+        {
+            StickerId.Mult(YachtPointEnum.SIXES), StickerId.Mult(YachtPointEnum.SIXES),
+            StickerId.Flat(YachtPointEnum.SIXES), StickerId.Flat(YachtPointEnum.SIXES),
+            StickerId.Common(StickerEffect.AllFlat), StickerId.Common(StickerEffect.AllFlat),
+            StickerId.Common(StickerEffect.AllFlat)
+        };
+        Assert.AreEqual("+16 / ×2.25", StickerText.RowBadge(YachtPointEnum.SIXES, applied, tuning));
+        Assert.AreEqual(104, (int)System.Math.Round((30 + 16) * 2.25, System.MidpointRounding.AwayFromZero));
     }
 
     [Test]
@@ -122,13 +153,14 @@ public class ScoreBoxStyleTests
     }
 
     // Review Focus 1: the longest English name next to the widest badge.
-    [Test]
-    public void Row_LongEnglishName_DoesNotRunIntoTheBadge()
+    [TestCase("×1.75")]
+    [TestCase("+16 / ×2.25")]
+    public void Row_LongEnglishName_DoesNotRunIntoTheBadge(string stamp)
     {
         var row = SpawnRow();
         var name = Find<TMP_Text>(row, "NameLabel");
         name.text = "Small Straight";
-        row.ShowBadge("×1.75");
+        row.ShowBadge(stamp);
         LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)row.transform);
         Canvas.ForceUpdateCanvases();
         name.ForceMeshUpdate();
