@@ -22,14 +22,7 @@ namespace DieDiceDie.Sim
         {
             get
             {
-                int limit = BaseRerolls;
-                foreach (StickerId id in Stickers)
-                {
-                    if (id.Effect == StickerEffect.DiceReroll)
-                        limit++;
-                }
-
-                return limit;
+                return BaseRerolls + StickerTotals.Of(Stickers).ExtraRerolls;
             }
         }
 

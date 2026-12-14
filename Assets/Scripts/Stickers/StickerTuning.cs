@@ -21,22 +21,11 @@ namespace DieDiceDie.Stickers
         public int freeReprintsPerVisit = 1;
         public int reprintBaseCost = 4;
         public int reprintCostStep = 2;
-        public int categoryFlatBonus = 5;
-        public float specialMultiplier = 1.5f;
-        public float numberMultiplierK = 3f;
-        public int allFlatBonus = 2;
-        public int creditGainPercent = 25;
         public int strengthPerSlot = 1;
         public int strengthPerPencilSlot = 2;
 
         /// <summary>Independent copy (all fields are value types).</summary>
         public StickerTuning Clone() => (StickerTuning)MemberwiseClone();
-
-        public double MultiplierFor(YachtPointEnum c)
-        {
-            int n = StickerCatalog.NumberFace(c);
-            return n > 0 ? 1.0 + numberMultiplierK / n : specialMultiplier;
-        }
 
         public string ConditionName
         {

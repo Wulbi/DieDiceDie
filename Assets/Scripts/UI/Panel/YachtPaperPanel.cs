@@ -170,7 +170,7 @@ namespace DieDiceDie
                 stickerSheet.Close();
                 return;
             }
-            stickerSheet.Open(board.Applied, board.Tuning, Localization.Get("ui.stickers.mine"), true);
+            stickerSheet.Open(board.Applied, Localization.Get("ui.stickers.mine"), true);
         }
 
         void HandleYachtPointTypesChanged()

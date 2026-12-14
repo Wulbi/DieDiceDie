@@ -59,58 +59,72 @@ public class ScoreBoxStyleTests
         Assert.IsFalse(ScoreBoxStyle.For(ScoreBoxState.Committed, true).RowTint);
     }
 
+    static StickerSpec Flat(YachtPointEnum category, int amount) =>
+        new StickerSpec("t.flat", new StickerCondition[] { new CategoryIsCondition(category) }, new SlotFlatReward(amount),
+            null, null, null);
+
+    static StickerSpec Mult(YachtPointEnum category, double factor) =>
+        new StickerSpec("t.mult", new StickerCondition[] { new CategoryIsCondition(category) }, new SlotMultReward(factor),
+            null, null, null);
+
+    static StickerSpec AllFlat(int amount) =>
+        new StickerSpec("t.all", new StickerCondition[0], new SlotFlatReward(amount), null, null, null);
+
     [Test]
     public void RowBadge_ShowsTheMultiplierOfThatRow()
     {
-        var tuning = new StickerTuning { specialMultiplier = 2f };
-        var applied = new List<StickerId> { StickerId.Mult(YachtPointEnum.FULLHOUSE) };
-        Assert.AreEqual("×2", StickerText.RowBadge(YachtPointEnum.FULLHOUSE, applied, tuning));
-        Assert.AreEqual("", StickerText.RowBadge(YachtPointEnum.YACHT, applied, tuning));
+        var applied = new List<StickerSpec> { Mult(YachtPointEnum.FULLHOUSE, 2) };
+        Assert.AreEqual("×2", StickerText.RowBadge(YachtPointEnum.FULLHOUSE, applied));
+        Assert.AreEqual("", StickerText.RowBadge(YachtPointEnum.YACHT, applied));
     }
 
     // The stamp reads in the order the score is worked out: everything added first, then the multiplier.
     [Test]
     public void RowBadge_WritesTheSumThenTheMultiplier_WithASlashBetween()
     {
-        var tuning = new StickerTuning { specialMultiplier = 1.75f, categoryFlatBonus = 5, allFlatBonus = 2 };
-        var applied = new List<StickerId>
+        var applied = new List<StickerSpec>
         {
-            StickerId.Flat(YachtPointEnum.CHOICE), StickerId.Mult(YachtPointEnum.CHOICE),
-            StickerId.Common(StickerEffect.AllFlat)
+            Flat(YachtPointEnum.CHOICE, 5), Mult(YachtPointEnum.CHOICE, 1.75), AllFlat(2)
         };
-        Assert.AreEqual("+7 / ×1.75", StickerText.RowBadge(YachtPointEnum.CHOICE, applied, tuning));
+        Assert.AreEqual("+7 / ×1.75", StickerText.RowBadge(YachtPointEnum.CHOICE, applied));
         Assert.AreEqual("+5", StickerText.RowBadge(YachtPointEnum.CHOICE,
-            new List<StickerId> { StickerId.Flat(YachtPointEnum.CHOICE) }, tuning));
-        Assert.AreEqual("", StickerText.RowBadge(YachtPointEnum.CHOICE, null, tuning));
+            new List<StickerId> { StickerId.Flat(YachtPointEnum.CHOICE) }));
+        Assert.AreEqual("", StickerText.RowBadge(YachtPointEnum.CHOICE, (List<StickerId>)null));
     }
 
     // A sticker that adds to every row is part of every row's sum, so it is stamped on every row.
     [Test]
     public void RowBadge_CountsStickersThatAddToEveryRow()
     {
-        var tuning = new StickerTuning { specialMultiplier = 1.75f, categoryFlatBonus = 5, allFlatBonus = 2 };
-        var applied = new List<StickerId>
+        var applied = new List<StickerSpec>
         {
-            StickerId.Common(StickerEffect.AllFlat), StickerId.Common(StickerEffect.AllFlat),
-            StickerId.Common(StickerEffect.DiceReroll), StickerId.Mult(YachtPointEnum.YACHT)
+            AllFlat(2), AllFlat(2), StickerId.FromKey(StickerKeys.DiceReroll).Spec, Mult(YachtPointEnum.YACHT, 1.75)
         };
-        Assert.AreEqual("+4", StickerText.RowBadge(YachtPointEnum.CHOICE, applied, tuning), "a row with no sticker of its own");
-        Assert.AreEqual("+4 / ×1.75", StickerText.RowBadge(YachtPointEnum.YACHT, applied, tuning));
+        Assert.AreEqual("+4", StickerText.RowBadge(YachtPointEnum.CHOICE, applied), "a row with no sticker of its own");
+        Assert.AreEqual("+4 / ×1.75", StickerText.RowBadge(YachtPointEnum.YACHT, applied));
+    }
+
+    [Test]
+    public void RowBadge_LeavesOutStickersThatOnlyApplySometimes()
+    {
+        var sometimes = new StickerSpec("t.sometimes",
+            new StickerCondition[] { new CategoryIsCondition(YachtPointEnum.SIXES), new RerollsRemainingAtLeastCondition(1) },
+            new SlotMultReward(2), null, null, null);
+        Assert.AreEqual("", StickerText.RowBadge(YachtPointEnum.SIXES, new List<StickerSpec> { sometimes }));
     }
 
     // The case from play: two x1.5 and two +5 on Sixes plus three +2 on every row; 30 points become 104.
     [Test]
     public void RowBadge_StackedStickers_MatchTheScore()
     {
-        var tuning = new StickerTuning();
         var applied = new List<StickerId>
         {
             StickerId.Mult(YachtPointEnum.SIXES), StickerId.Mult(YachtPointEnum.SIXES),
             StickerId.Flat(YachtPointEnum.SIXES), StickerId.Flat(YachtPointEnum.SIXES),
-            StickerId.Common(StickerEffect.AllFlat), StickerId.Common(StickerEffect.AllFlat),
-            StickerId.Common(StickerEffect.AllFlat)
+            StickerId.FromKey(StickerKeys.AllFlat), StickerId.FromKey(StickerKeys.AllFlat),
+            StickerId.FromKey(StickerKeys.AllFlat)
         };
-        Assert.AreEqual("+16 / ×2.25", StickerText.RowBadge(YachtPointEnum.SIXES, applied, tuning));
+        Assert.AreEqual("+16 / ×2.25", StickerText.RowBadge(YachtPointEnum.SIXES, applied));
         Assert.AreEqual(104, (int)System.Math.Round((30 + 16) * 2.25, System.MidpointRounding.AwayFromZero));
     }
 

@@ -41,7 +41,7 @@ namespace DieDiceDie.Sim
         public void BeginVisit(PlayerLoadout l)
         {
             if (l == null) throw new ArgumentNullException(nameof(l));
-            StickerTotals stickers = StickerTotals.Of(l.Stickers, null);
+            StickerTotals stickers = StickerTotals.Of(l.Stickers);
             _session.BeginVisit(stickers.ExtraFreeReprints, stickers.ShopDiscounts);
         }
 

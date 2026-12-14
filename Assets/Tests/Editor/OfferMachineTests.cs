@@ -12,7 +12,7 @@ namespace DieDiceDie.Tests
         static readonly StickerId FourKind = StickerId.Flat(YachtPointEnum.FOURKIND);
         static readonly StickerId Yacht = StickerId.Flat(YachtPointEnum.YACHT);
         static readonly StickerId Choice = StickerId.Flat(YachtPointEnum.CHOICE);
-        static readonly StickerId Credit = StickerId.Common(StickerEffect.CreditGain);
+        static readonly StickerId Credit = StickerId.FromKey(StickerKeys.CreditGain);
 
         static OfferMachine<StickerId> NewPrinter() => new OfferMachine<StickerId>(ShopMachineKind.Printer, ItemAffinity.Of);
 

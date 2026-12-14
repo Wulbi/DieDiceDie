@@ -31,21 +31,7 @@ public static class StickerParitySnapshot
     /// <summary>Resolves a sticker key. Only this body changes when the sticker id type changes.</summary>
     public static StickerId Sticker(string key)
     {
-        switch (key)
-        {
-            case "common.free_reprint": return StickerId.Common(StickerEffect.ShopFreeReprint);
-            case "common.credit_gain": return StickerId.Common(StickerEffect.CreditGain);
-            case "common.dice_reroll": return StickerId.Common(StickerEffect.DiceReroll);
-            case "common.all_flat": return StickerId.Common(StickerEffect.AllFlat);
-            case "common.shop_discount": return StickerId.Common(StickerEffect.ShopDiscount);
-        }
-
-        int dot = key.IndexOf('.');
-        var category = Enum.Parse<YachtPointEnum>(key.Substring(0, dot));
-        string kind = key.Substring(dot + 1);
-        if (kind == "flat") return StickerId.Flat(category);
-        if (kind == "mult") return StickerId.Mult(category);
-        throw new ArgumentException("Unknown sticker key: " + key);
+        return StickerId.FromKey(key);
     }
 
     static List<string> StickerKeys()
@@ -92,11 +78,10 @@ public static class StickerParitySnapshot
             sb.Append('\n');
 
             List<YachtPointEnum> categories = ScoreCategories();
-            var tuning = new StickerTuning();
             foreach (string key in keys)
             {
                 StickerId id = Sticker(key);
-                var modifiers = StickerModifiers.Build(new[] { id }, null);
+                var modifiers = StickerModifiers.Build(new[] { id });
                 var evaluator = new YachtScoreEvaluator(() => modifiers);
                 foreach (int[] hand in Hands)
                 {
@@ -109,13 +94,13 @@ public static class StickerParitySnapshot
                     sb.Append('\n');
                 }
 
-                StickerTotals t = StickerTotals.Of(new[] { id }, null);
+                StickerTotals t = StickerTotals.Of(new[] { id });
                 sb.Append("totals ").Append(key)
                     .Append(" rerolls=").Append(t.ExtraRerolls)
                     .Append(" credit=").Append(t.CreditGainPercent)
                     .Append(" reprints=").Append(t.ExtraFreeReprints)
                     .Append(" discounts=").Append(t.ShopDiscounts)
-                    .Append(" text=").Append(StickerText.Describe(id, tuning).Replace("\r", "").Replace("\n", "\\n"))
+                    .Append(" text=").Append(StickerText.Describe(id).Replace("\r", "").Replace("\n", "\\n"))
                     .Append('\n');
             }
 

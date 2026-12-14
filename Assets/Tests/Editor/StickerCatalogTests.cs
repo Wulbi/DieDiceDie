@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using DieDiceDie.Stickers;
 using GameLogic.Enum;
@@ -30,33 +31,50 @@ public class StickerCatalogTests
     [Test]
     public void Discount_HasOwnKeyAndText()
     {
-        var discount = StickerId.Common(StickerEffect.ShopDiscount);
-        var allFlat = StickerId.Common(StickerEffect.AllFlat);
+        var discount = StickerId.FromKey(StickerKeys.ShopDiscount);
+        var allFlat = StickerId.FromKey(StickerKeys.AllFlat);
         Assert.AreEqual("common.shop_discount", discount.Key);
         Assert.AreNotEqual(allFlat.Key, discount.Key);
         // Until the table has a sticker.shop_discount row, Localization returns the key itself: still not AllFlat's text.
-        var t = new StickerTuning();
-        Assert.AreNotEqual(StickerText.Describe(allFlat, t), StickerText.Describe(discount, t));
+        Assert.AreNotEqual(StickerText.Describe(allFlat), StickerText.Describe(discount));
+    }
+
+    static double Factor(YachtPointEnum c) => StickerId.Mult(c).Spec.Reward.FactorFor(c);
+
+    [Test]
+    public void Catalog_KeepsLegacyOrder()
+    {
+        var expected = new List<string>();
+        for (var c = YachtPointEnum.ONES; c <= YachtPointEnum.YACHT; c++)
+        {
+            expected.Add(c + ".flat");
+            expected.Add(c + ".mult");
+        }
+
+        expected.AddRange(new[]
+        {
+            StickerKeys.FreeReprint, StickerKeys.CreditGain, StickerKeys.DiceReroll, StickerKeys.AllFlat,
+            StickerKeys.ShopDiscount,
+        });
+        Assert.That(StickerCatalog.All.Take(expected.Count).Select(id => id.Key), Is.EqualTo(expected));
     }
 
     [Test]
     public void NumberMultipliers_MatchSpec()
     {
-        var t = new StickerTuning();
-        Assert.AreEqual(4.0, t.MultiplierFor(YachtPointEnum.ONES), 1e-9);
-        Assert.AreEqual(2.5, t.MultiplierFor(YachtPointEnum.TWOS), 1e-9);
-        Assert.AreEqual(2.0, t.MultiplierFor(YachtPointEnum.THREES), 1e-9);
-        Assert.AreEqual(1.75, t.MultiplierFor(YachtPointEnum.FOURS), 1e-9);
-        Assert.AreEqual(1.6, t.MultiplierFor(YachtPointEnum.FIVES), 1e-9);
-        Assert.AreEqual(1.5, t.MultiplierFor(YachtPointEnum.SIXES), 1e-9);
+        Assert.AreEqual(4.0, Factor(YachtPointEnum.ONES), 1e-9);
+        Assert.AreEqual(2.5, Factor(YachtPointEnum.TWOS), 1e-9);
+        Assert.AreEqual(2.0, Factor(YachtPointEnum.THREES), 1e-9);
+        Assert.AreEqual(1.75, Factor(YachtPointEnum.FOURS), 1e-9);
+        Assert.AreEqual(1.6, Factor(YachtPointEnum.FIVES), 1e-9);
+        Assert.AreEqual(1.5, Factor(YachtPointEnum.SIXES), 1e-9);
     }
 
     [Test]
     public void NumberEightMultiplier()
     {
-        var t = new StickerTuning();
-        Assert.AreEqual(1.375, t.MultiplierFor(YachtPointEnum.NUM8), 1e-9);
-        Assert.AreEqual(1.15, t.MultiplierFor(YachtPointEnum.NUM20), 1e-9);
+        Assert.AreEqual(1.375, Factor(YachtPointEnum.NUM8), 1e-9);
+        Assert.AreEqual(1.15, Factor(YachtPointEnum.NUM20), 1e-9);
         Assert.AreEqual(8, StickerCatalog.NumberFace(YachtPointEnum.NUM8));
         Assert.AreEqual(0, StickerCatalog.NumberFace(YachtPointEnum.YACHT));
     }
@@ -113,13 +131,12 @@ public class StickerCatalogTests
     [Test]
     public void SpecialMultiplier_Is1Point5()
     {
-        var t = new StickerTuning();
         foreach (var c in new[]
                  {
                      YachtPointEnum.CHOICE, YachtPointEnum.FOURKIND, YachtPointEnum.FULLHOUSE,
                      YachtPointEnum.SSTRAIGHT, YachtPointEnum.LSTRAIGHT, YachtPointEnum.YACHT
                  })
-            Assert.AreEqual(1.5, t.MultiplierFor(c), 1e-9, c.ToString());
+            Assert.AreEqual(1.5, Factor(c), 1e-9, c.ToString());
     }
 
     [Test]
@@ -154,23 +171,21 @@ public class StickerCatalogTests
     static void DescribeExamples()
     {
         DieDiceDie.Localization.Language = "en";
-        var te = new StickerTuning();
-        Assert.AreEqual("4 of a Kind +5", StickerText.Describe(StickerId.Flat(YachtPointEnum.FOURKIND), te));
-        Assert.AreEqual("Ones ×4", StickerText.Describe(StickerId.Mult(YachtPointEnum.ONES), te));
-        Assert.AreEqual("Fives ×1.6", StickerText.Describe(StickerId.Mult(YachtPointEnum.FIVES), te));
-        Assert.AreEqual("Credit gain +25%", StickerText.Describe(StickerId.Common(StickerEffect.CreditGain), te));
-        Assert.AreEqual("Free shop use +1", StickerText.Describe(StickerId.Common(StickerEffect.ShopFreeReprint), te));
-        Assert.AreEqual("Shop prices −25%", StickerText.Describe(StickerId.Common(StickerEffect.ShopDiscount), te));
+        Assert.AreEqual("4 of a Kind +5", StickerText.Describe(StickerId.Flat(YachtPointEnum.FOURKIND)));
+        Assert.AreEqual("Ones ×4", StickerText.Describe(StickerId.Mult(YachtPointEnum.ONES)));
+        Assert.AreEqual("Fives ×1.6", StickerText.Describe(StickerId.Mult(YachtPointEnum.FIVES)));
+        Assert.AreEqual("Credit gain +25%", StickerText.Describe(StickerId.FromKey(StickerKeys.CreditGain)));
+        Assert.AreEqual("Free shop use +1", StickerText.Describe(StickerId.FromKey(StickerKeys.FreeReprint)));
+        Assert.AreEqual("Shop prices −25%", StickerText.Describe(StickerId.FromKey(StickerKeys.ShopDiscount)));
         DieDiceDie.Localization.Language = "ko";
-        var t = new StickerTuning();
-        Assert.AreEqual("포 카드 +5", StickerText.Describe(StickerId.Flat(YachtPointEnum.FOURKIND), t));
-        Assert.AreEqual("에이스 ×4", StickerText.Describe(StickerId.Mult(YachtPointEnum.ONES), t));
-        Assert.AreEqual("파이브 ×1.6", StickerText.Describe(StickerId.Mult(YachtPointEnum.FIVES), t));
-        Assert.AreEqual("크레딧 획득 +25%", StickerText.Describe(StickerId.Common(StickerEffect.CreditGain), t));
-        Assert.AreEqual("상점 무료 이용 +1", StickerText.Describe(StickerId.Common(StickerEffect.ShopFreeReprint), t));
-        Assert.AreEqual("상점 가격 −25%", StickerText.Describe(StickerId.Common(StickerEffect.ShopDiscount), t));
+        Assert.AreEqual("포 카드 +5", StickerText.Describe(StickerId.Flat(YachtPointEnum.FOURKIND)));
+        Assert.AreEqual("에이스 ×4", StickerText.Describe(StickerId.Mult(YachtPointEnum.ONES)));
+        Assert.AreEqual("파이브 ×1.6", StickerText.Describe(StickerId.Mult(YachtPointEnum.FIVES)));
+        Assert.AreEqual("크레딧 획득 +25%", StickerText.Describe(StickerId.FromKey(StickerKeys.CreditGain)));
+        Assert.AreEqual("상점 무료 이용 +1", StickerText.Describe(StickerId.FromKey(StickerKeys.FreeReprint)));
+        Assert.AreEqual("상점 가격 −25%", StickerText.Describe(StickerId.FromKey(StickerKeys.ShopDiscount)));
         // The live pricing decides the percentage (GameManager passes its ShopPricing).
         var pricing = new DieDiceDie.Shop.Offers.ShopPricing { discountPercentPerSticker = 30 };
-        Assert.AreEqual("상점 가격 −30%", StickerText.Describe(StickerId.Common(StickerEffect.ShopDiscount), t, pricing));
+        Assert.AreEqual("상점 가격 −30%", StickerText.Describe(StickerId.FromKey(StickerKeys.ShopDiscount), pricing));
     }
 }

@@ -63,7 +63,7 @@ namespace DieDiceDie.Tests
         {
             var game = new GameDuel(s.Condition, s.Dda);
             PlayerLoadout player = s.Player;
-            List<ICategoryScoreModifier> modifiers = StickerModifiers.Build(player.Stickers, null);
+            List<ICategoryScoreModifier> modifiers = StickerModifiers.Build(player.Stickers);
             var evaluator = new YachtScoreEvaluator(() => modifiers);
             var playerEngine = new ExpectedValueEngine(ScoreFunctions.From(evaluator));
             var nullEngine = new ExpectedValueEngine(ScoreFunctions.Plain());

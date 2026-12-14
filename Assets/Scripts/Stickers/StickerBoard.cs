@@ -25,15 +25,6 @@ namespace DieDiceDie.Stickers
             Rebuild();
         }
 
-        public int Count(StickerEffect effect)
-        {
-            int n = 0;
-            foreach (StickerId id in _applied)
-                if (id.Effect == effect)
-                    n++;
-            return n;
-        }
-
         public void Apply(StickerId id)
         {
             _applied.Add(id);
@@ -48,7 +39,7 @@ namespace DieDiceDie.Stickers
 
         void Rebuild()
         {
-            StickerTotals totals = StickerTotals.Of(_applied, _tuning);
+            StickerTotals totals = StickerTotals.Of(_applied);
             Totals = totals;
             _modifiers.Clear();
             totals.CopyModifiersTo(_modifiers);

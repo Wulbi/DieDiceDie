@@ -107,7 +107,7 @@ public class StickerStripViewTests
         Assert.IsFalse(sheet.IsOpen);
 
         var a = StickerId.Flat(YachtPointEnum.ONES);
-        sheet.Open(new List<StickerId> { a, StickerId.Mult(YachtPointEnum.SIXES), a }, new StickerTuning(), "내 스티커", true);
+        sheet.Open(new List<StickerId> { a, StickerId.Mult(YachtPointEnum.SIXES), a }, "내 스티커", true);
         Assert.IsTrue(sheet.IsOpen);
         Assert.AreEqual(2, sheet.RowCount);
 
@@ -120,7 +120,7 @@ public class StickerStripViewTests
     public void OpenSheet_ClosesOnRequest_SoEscDoesNotAlsoOpenSettings()
     {
         var sheet = Object.Instantiate(Resources.Load<StickerSheetView>(StickerSheetView.PrefabPath), _root.transform);
-        sheet.Open(Stickers(1), new StickerTuning(), "내 스티커", false);
+        sheet.Open(Stickers(1), "내 스티커", false);
         Assert.IsTrue(StickerSheetView.CloseOpenSheet());
         Assert.IsFalse(sheet.IsOpen);
     }
@@ -130,7 +130,7 @@ public class StickerStripViewTests
     public void Sheet_KeepsItsOwnButtons_AfterTheThemeIsApplied()
     {
         var sheet = Object.Instantiate(Resources.Load<StickerSheetView>(StickerSheetView.PrefabPath), _root.transform);
-        sheet.Open(Stickers(1), new StickerTuning(), "내 스티커", true);
+        sheet.Open(Stickers(1), "내 스티커", true);
         CasinoTheme.Apply(_root.transform);
 
         foreach (var button in sheet.GetComponentsInChildren<UnityEngine.UI.Button>(true))

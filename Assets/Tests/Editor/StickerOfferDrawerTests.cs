@@ -15,7 +15,7 @@ public class StickerOfferDrawerTests
         Assert.AreEqual(30.0, StickerOfferDrawer.WeightOf(StickerId.Flat(YachtPointEnum.YACHT), p, 1, 0, Default), 1e-9);
         Assert.AreEqual(15.0, StickerOfferDrawer.WeightOf(StickerId.Mult(YachtPointEnum.SIXES), p, 1, 0, Default), 1e-9);
         Assert.AreEqual(10.0, StickerOfferDrawer.WeightOf(StickerId.Flat(YachtPointEnum.CHOICE), p, 1, 0, Default), 1e-9);
-        Assert.AreEqual(10.0, StickerOfferDrawer.WeightOf(StickerId.Common(StickerEffect.CreditGain), p, 1, 0, Default), 1e-9);
+        Assert.AreEqual(10.0, StickerOfferDrawer.WeightOf(StickerId.FromKey(StickerKeys.CreditGain), p, 1, 0, Default), 1e-9);
         Assert.AreEqual(6.0, StickerOfferDrawer.WeightOf(StickerId.Flat(YachtPointEnum.CHOICE), p, 1, 1, Default), 1e-9);
         Assert.AreEqual(2.0, StickerOfferDrawer.WeightOf(StickerId.Flat(YachtPointEnum.CHOICE), p, 1, 5, Default), 1e-9);
     }

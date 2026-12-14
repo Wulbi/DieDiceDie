@@ -10,7 +10,7 @@ namespace DieDiceDie.Shop.Offers
     {
         public static CategoryAffinity Of(StickerId sticker)
         {
-            if (sticker.Effect == StickerEffect.CategoryFlat || sticker.Effect == StickerEffect.CategoryMult)
+            if (!sticker.IsCommon)
                 return CategoryAffinity.Of((sticker.Category, 1));
             return CategoryAffinity.None;
         }

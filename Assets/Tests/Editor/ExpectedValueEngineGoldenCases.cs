@@ -194,8 +194,8 @@ namespace DieDiceDie.Tests
         {
             List<ICategoryScoreModifier> modifiers = StickerModifiers.Build(new[]
             {
-                StickerId.Flat(YachtPointEnum.SIXES), StickerId.Mult(YachtPointEnum.SSTRAIGHT), StickerId.Common(StickerEffect.AllFlat),
-            }, null);
+                StickerId.Flat(YachtPointEnum.SIXES), StickerId.Mult(YachtPointEnum.SSTRAIGHT), StickerId.FromKey(StickerKeys.AllFlat),
+            });
             return new ExpectedValueEngine(ScoreFunctions.From(new YachtScoreEvaluator(() => modifiers)));
         }
 

@@ -18,14 +18,14 @@ public class StickerArtTests
             Sprite sprite = StickerArt.SpriteFor(id);
             Assert.That(sprite, Is.Not.Null, id.Key);
             Assert.That(sprite.texture.width, Is.EqualTo(sprite.texture.height));
-            if (id.Effect == StickerEffect.ShopDiscount)
+            if (id.Key == StickerKeys.ShopDiscount)
                 continue;
             Assert.That(sprites.Add(sprite), Is.True, id.Key + " reused another basic sticker's art.");
             Assert.That(textures.Add(sprite.texture), Is.True, id.Key);
         }
         Assert.That(sprites.Count, Is.EqualTo(28));
-        Assert.That(StickerArt.SpriteFor(StickerId.Common(StickerEffect.ShopDiscount)),
-            Is.SameAs(StickerArt.SpriteFor(StickerId.Common(StickerEffect.CreditGain))));
+        Assert.That(StickerArt.SpriteFor(StickerId.FromKey(StickerKeys.ShopDiscount)),
+            Is.SameAs(StickerArt.SpriteFor(StickerId.FromKey(StickerKeys.CreditGain))));
     }
 
     [Test]
@@ -46,14 +46,14 @@ public class StickerArtTests
         }
     }
 
-    [TestCase(StickerEffect.ShopFreeReprint, "13-reprint-ticket")]
-    [TestCase(StickerEffect.CreditGain, "14-credit-purse")]
-    [TestCase(StickerEffect.DiceReroll, "15-reroll-oath")]
-    [TestCase(StickerEffect.AllFlat, "16-devils-seal")]
-    [TestCase(StickerEffect.ShopDiscount, "14-credit-purse")]
-    public void CommonEffectsKeepTheirOwnSymbols(StickerEffect effect, string name)
+    [TestCase(StickerKeys.FreeReprint, "13-reprint-ticket")]
+    [TestCase(StickerKeys.CreditGain, "14-credit-purse")]
+    [TestCase(StickerKeys.DiceReroll, "15-reroll-oath")]
+    [TestCase(StickerKeys.AllFlat, "16-devils-seal")]
+    [TestCase(StickerKeys.ShopDiscount, "14-credit-purse")]
+    public void CommonEffectsKeepTheirOwnSymbols(string key, string name)
     {
-        Assert.That(StickerArt.SpriteFor(StickerId.Common(effect)).name, Is.EqualTo(name));
+        Assert.That(StickerArt.SpriteFor(StickerId.FromKey(key)).name, Is.EqualTo(name));
     }
 
     [TestCase(YachtPointEnum.NUM7)]
@@ -77,7 +77,7 @@ public class StickerArtTests
         StickerId[] applied =
         {
             StickerId.Flat(YachtPointEnum.THREES),
-            StickerId.Common(StickerEffect.AllFlat),
+            StickerId.FromKey(StickerKeys.AllFlat),
             StickerId.Mult(YachtPointEnum.CHOICE),
             StickerId.Mult(YachtPointEnum.THREES),
             StickerId.Flat(YachtPointEnum.THREES),
@@ -95,8 +95,8 @@ public class StickerArtTests
     {
         StickerId[] applied =
         {
-            StickerId.Common(StickerEffect.AllFlat),
-            StickerId.Common(StickerEffect.DiceReroll),
+            StickerId.FromKey(StickerKeys.AllFlat),
+            StickerId.FromKey(StickerKeys.DiceReroll),
             StickerId.Flat(YachtPointEnum.FIVES),
         };
 

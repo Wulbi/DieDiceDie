@@ -83,7 +83,7 @@ namespace DieDiceDie.Tests
         {
             Assert.AreEqual(1, ItemAffinity.Of(StickerId.Flat(YachtPointEnum.YACHT))[YachtPointEnum.YACHT]);
             Assert.AreEqual(1, ItemAffinity.Of(StickerId.Mult(YachtPointEnum.SIXES))[YachtPointEnum.SIXES]);
-            Assert.IsEmpty(ItemAffinity.Of(StickerId.Common(StickerEffect.AllFlat)).Categories);
+            Assert.IsEmpty(ItemAffinity.Of(StickerId.FromKey(StickerKeys.AllFlat)).Categories);
         }
 
         [Test]

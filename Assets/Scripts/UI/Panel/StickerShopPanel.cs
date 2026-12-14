@@ -156,7 +156,7 @@ namespace DieDiceDie
                 bool hasArt = texture != null && uv.width > 0f && uv.height > 0f;
                 _slotArt[i].enabled = hasArt;
                 _slotAspect[i].aspectRatio = hasArt ? uv.width * texture.width / (uv.height * texture.height) : 1f;
-                SlotTexts(id, game.StickerTuning, out string name, out string description, game.ShopPricing);
+                SlotTexts(id, out string name, out string description, game.ShopPricing);
                 _slotName[i].text = name;
                 _slotText[i].text = Emphasize(description);
                 _pickButtons[i].interactable = !picked;
@@ -181,7 +181,7 @@ namespace DieDiceDie
             if (!picked)
                 _pickedLabel.text = ShopPanelView.Text(hasStrip ? "sticker.hint" : "sticker.empty");
             else if (ReferenceEquals(strip, _pickedStrip))
-                _pickedLabel.text = PickedDetail(_pickedId, game.StickerTuning, game.ShopPricing);
+                _pickedLabel.text = PickedDetail(_pickedId, game.ShopPricing);
             else
                 _pickedLabel.text = ShopPanelView.Text("sticker.picked");
             CasinoTheme.Apply(transform);
@@ -207,18 +207,18 @@ namespace DieDiceDie
                 : Amounts.Replace(description, match => $"<b><color={CrimsonTag}>{match.Value}</color></b>");
 
         /// <summary>What a card shows: the sticker's name and, below it, its effect (with the live shop pricing).</summary>
-        internal static void SlotTexts(StickerId id, StickerTuning tuning, out string name, out string description,
+        internal static void SlotTexts(StickerId id, out string name, out string description,
             ShopPricing pricing = null)
         {
             name = StickerText.Name(id);
-            description = StickerText.Describe(id, tuning, pricing);
+            description = StickerText.Describe(id, pricing);
         }
 
         /// <summary>The line under the cards once a sticker is picked: its name and effect.</summary>
-        internal static string PickedDetail(StickerId id, StickerTuning tuning, ShopPricing pricing = null)
+        internal static string PickedDetail(StickerId id, ShopPricing pricing = null)
         {
             return ShopPanelView.Text("sticker.picked_detail", StickerText.Name(id),
-                StickerText.Describe(id, tuning, pricing));
+                StickerText.Describe(id, pricing));
         }
 
         void Pick(int index)

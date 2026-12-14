@@ -68,7 +68,6 @@ namespace DieDiceDie.Sim
             if (bot == null)
                 throw new InvalidOperationException("The bot factory returned no bot.");
 
-            int creditPercentPerSticker = new StickerTuning().creditGainPercent;
             var progress = new RunProgress();
             var growth = new RunGrowthState();
             var shop = new SimShop(s.Offers, s.Strategy, s.Pricing, shopRandom);
@@ -98,7 +97,7 @@ namespace DieDiceDie.Sim
                 LoopEvent finished;
                 if (d.Outcome > 0)
                 {
-                    int percent = creditPercentPerSticker * CountStickers(loadout, StickerEffect.CreditGain);
+                    int percent = StickerTotals.Of(loadout.Stickers).CreditGainPercent;
                     growth.AwardCredits(StickerEffects.ScaleCredits(d.PlayerTotal, percent));
                     progress.RecordWin();
                     finished = progress.IsCleared ? LoopEvent.DuelWonRunCleared : LoopEvent.DuelWon;
@@ -149,18 +148,6 @@ namespace DieDiceDie.Sim
             foreach (YachtPointEnum c in SimShop.AllCategories)
                 weights[c] = shop.Weights.Get(c);
             record.WeightsPerVisit.Add(weights);
-        }
-
-        static int CountStickers(PlayerLoadout l, StickerEffect effect)
-        {
-            int n = 0;
-            foreach (StickerId id in l.Stickers)
-            {
-                if (id.Effect == effect)
-                    n++;
-            }
-
-            return n;
         }
 
         static void Validate(RunSetup s)

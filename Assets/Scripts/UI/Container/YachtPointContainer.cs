@@ -169,7 +169,7 @@ namespace DieDiceDie
         void ApplyBadge()
         {
             StickerBoard board = GameManager.Instance != null ? GameManager.Instance.Stickers : null;
-            ShowBadge(board != null ? StickerText.RowBadge(pointType, board.Applied, board.Tuning) : string.Empty);
+            ShowBadge(board != null ? StickerText.RowBadge(pointType, board.Applied) : string.Empty);
         }
 
         /// <summary>Shows the stamp with <paramref name="text"/>, or hides it when the text is empty.</summary>

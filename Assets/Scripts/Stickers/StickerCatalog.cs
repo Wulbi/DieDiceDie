@@ -5,26 +5,26 @@ namespace DieDiceDie.Stickers
 {
     public static class StickerCatalog
     {
-        static readonly StickerId[] AllStickers = Build();
+        static StickerId[] _all;
 
+        /// <summary>The base catalog: the database's non-template stickers in array order.</summary>
         public static IReadOnlyList<StickerId> All => AllStickers;
 
-        static StickerId[] Build()
+        static StickerId[] AllStickers
         {
-            var list = new List<StickerId>(29);
-            for (var c = YachtPointEnum.ONES; c <= YachtPointEnum.YACHT; c++)
-                AddCategoryStickers(list, c);
-            foreach (StickerEffectRule rule in StickerRules.All)
-                if (!rule.PerCategory)
-                    list.Add(StickerId.Common(rule.Effect));
-            return list.ToArray();
-        }
-
-        static void AddCategoryStickers(List<StickerId> list, YachtPointEnum c)
-        {
-            foreach (StickerEffectRule rule in StickerRules.All)
-                if (rule.PerCategory)
-                    list.Add(StickerId.Of(rule.Effect, c));
+            get
+            {
+                if (_all != null)
+                    return _all;
+                StickerDatabase database = StickerDatabase.Load();
+                if (database == null)
+                    return System.Array.Empty<StickerId>();
+                var list = new List<StickerId>(database.Catalog.Count);
+                foreach (StickerSpec spec in database.Catalog)
+                    list.Add(StickerId.FromKey(spec.Key));
+                _all = list.ToArray();
+                return _all;
+            }
         }
 
         /// <summary>
@@ -40,7 +40,8 @@ namespace DieDiceDie.Stickers
                 var c = YachtScoreRules.NumberCategory(face);
                 if (face > maxFace && !OnCard(scorecard, c)) continue;
                 if (pool == null) pool = new List<StickerId>(AllStickers);
-                AddCategoryStickers(pool, c);
+                pool.Add(StickerId.Flat(c));
+                pool.Add(StickerId.Mult(c));
             }
             return pool != null ? pool : AllStickers;
         }

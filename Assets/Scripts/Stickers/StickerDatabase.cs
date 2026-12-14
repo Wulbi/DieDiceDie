@@ -7,7 +7,7 @@ namespace DieDiceDie.Stickers
 {
     /// <summary>
     /// Every <see cref="StickerDefinition"/> (Resources/Stickers/StickerDatabase).
-    /// Game logic and simulations keep using <see cref="StickerId"/>; only presentation looks here.
+    /// Game logic and simulations hold <see cref="StickerId"/> keys; this resolves them to <see cref="StickerSpec"/>s.
     /// </summary>
     [CreateAssetMenu(fileName = "StickerDatabase", menuName = "DieDiceDie/Sticker Database")]
     public sealed class StickerDatabase : ScriptableObject
@@ -16,8 +16,11 @@ namespace DieDiceDie.Stickers
 
         [SerializeField] StickerDefinition[] definitions = Array.Empty<StickerDefinition>();
 
-        Dictionary<StickerId, StickerDefinition> _exact;
-        Dictionary<StickerEffect, StickerDefinition> _templates;
+        // Built on first use and dropped whenever the definitions change (OnValidate, EditorSet).
+        Dictionary<string, StickerSpec> _exact;
+        Dictionary<string, StickerDefinition> _templates; // by key suffix, e.g. ".flat"
+        Dictionary<string, StickerSpec> _expanded;        // template expansions, by sticker key
+        List<StickerSpec> _catalog;
 
         static StickerDatabase _loaded;
 
@@ -34,41 +37,66 @@ namespace DieDiceDie.Stickers
             return _loaded;
         }
 
-        /// <summary>
-        /// The sticker's own definition, else the number template for categories 7..20, else null.
-        /// </summary>
-        public StickerDefinition Find(StickerId id)
+        /// <summary>Every non-template sticker, in the order of the definitions array.</summary>
+        public IReadOnlyList<StickerSpec> Catalog
         {
+            get
+            {
+                EnsureIndex();
+                return _catalog;
+            }
+        }
+
+        /// <summary>
+        /// The sticker's own spec, else the number template's spec for categories 7..20 (keys NUMn.flat/mult),
+        /// else null.
+        /// </summary>
+        public StickerSpec Find(StickerId id)
+        {
+            string key = id.Key;
+            if (string.IsNullOrEmpty(key))
+                return null;
             EnsureIndex();
-            if (_exact.TryGetValue(id, out StickerDefinition definition))
-                return definition;
-            if (!id.IsCommon && YachtScoreRules.TryGetNumberFace(id.Category, out int face) && face >= 7
-                && _templates.TryGetValue(id.Effect, out definition))
-                return definition;
-            return null;
+            if (_exact.TryGetValue(key, out StickerSpec spec) || _expanded.TryGetValue(key, out spec))
+                return spec;
+
+            int dot = key.IndexOf('.');
+            if (dot <= 0 || !Enum.TryParse(key.Substring(0, dot), out YachtPointEnum category)
+                || category.ToString() != key.Substring(0, dot)
+                || !YachtScoreRules.TryGetNumberFace(category, out int face) || face < 7
+                || !_templates.TryGetValue(key.Substring(dot), out StickerDefinition template))
+                return null;
+
+            spec = template.ToSpec(category);
+            _expanded[key] = spec;
+            return spec;
         }
 
         void EnsureIndex()
         {
             if (_exact != null)
                 return;
-            _exact = new Dictionary<StickerId, StickerDefinition>();
-            _templates = new Dictionary<StickerEffect, StickerDefinition>();
+            _exact = new Dictionary<string, StickerSpec>(StringComparer.Ordinal);
+            _templates = new Dictionary<string, StickerDefinition>(StringComparer.Ordinal);
+            _expanded = new Dictionary<string, StickerSpec>(StringComparer.Ordinal);
+            _catalog = new List<StickerSpec>();
             foreach (StickerDefinition definition in definitions)
             {
-                if (definition == null)
+                if (definition == null || string.IsNullOrEmpty(definition.Key))
                     continue;
                 if (definition.NumberTemplate)
-                    _templates.TryAdd(definition.Effect, definition);
+                {
+                    const string placeholder = "{0}";
+                    if (definition.Key.StartsWith(placeholder, StringComparison.Ordinal))
+                        _templates.TryAdd(definition.Key.Substring(placeholder.Length), definition);
+                }
                 else
-                    _exact.TryAdd(IdOf(definition), definition);
+                {
+                    StickerSpec spec = definition.ToSpec();
+                    if (_exact.TryAdd(spec.Key, spec))
+                        _catalog.Add(spec);
+                }
             }
-        }
-
-        /// <summary>The id a non-template definition stands for.</summary>
-        public static StickerId IdOf(StickerDefinition definition)
-        {
-            return StickerId.Of(definition.Effect, definition.Category);
         }
 
         void OnValidate() => _exact = null;

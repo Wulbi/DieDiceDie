@@ -32,14 +32,13 @@ namespace DieDiceDie.Tests
         public void CardShowsTheStickersNameAboveItsDescription(string language)
         {
             Localization.Language = language;
-            var tuning = new StickerTuning();
             StickerId id = StickerId.Mult(YachtPointEnum.NUM9);
 
-            StickerShopPanel.SlotTexts(id, tuning, out string name, out string description);
+            StickerShopPanel.SlotTexts(id, out string name, out string description);
 
             Assert.That(name, Is.EqualTo(StickerText.Name(id)));
             Assert.That(name, Is.Not.Empty);
-            Assert.That(description, Is.EqualTo(StickerText.Describe(id, tuning)));
+            Assert.That(description, Is.EqualTo(StickerText.Describe(id)));
         }
 
         [TestCase(Localization.Korean)]
@@ -47,13 +46,12 @@ namespace DieDiceDie.Tests
         public void PickedLineNamesTheStickerAndItsEffect(string language)
         {
             Localization.Language = language;
-            var tuning = new StickerTuning();
-            StickerId id = StickerId.Common(StickerEffect.CreditGain);
+            StickerId id = StickerId.FromKey(StickerKeys.CreditGain);
 
-            string line = StickerShopPanel.PickedDetail(id, tuning);
+            string line = StickerShopPanel.PickedDetail(id);
 
             Assert.That(line, Does.Contain(StickerText.Name(id)));
-            Assert.That(line, Does.Contain(StickerText.Describe(id, tuning)));
+            Assert.That(line, Does.Contain(StickerText.Describe(id)));
             Assert.That(line, Does.Not.Contain("{"));
         }
 

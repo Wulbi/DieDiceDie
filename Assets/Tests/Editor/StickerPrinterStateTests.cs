@@ -135,7 +135,7 @@ public class StickerPrinterStateTests
         var p = StickerTestProfiles.PencilTwoSlots();
         var top = StickerId.Flat(YachtPointEnum.YACHT);
         var weaker = StickerId.Flat(YachtPointEnum.SIXES);
-        var common = StickerId.Common(StickerEffect.CreditGain);
+        var common = StickerId.FromKey(StickerKeys.CreditGain);
         Assert.AreEqual(StickerTier.Top, p.TierOf(top));
         Assert.AreEqual(StickerTier.Weaker, p.TierOf(weaker));
 

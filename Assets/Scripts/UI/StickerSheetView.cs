@@ -68,7 +68,7 @@ namespace DieDiceDie.UI
 
         /// <param name="openToRight">True: the window grows to the right of the sheet's anchor (the player's card);
         /// false: to the left (Null's card).</param>
-        public void Open(IReadOnlyList<StickerId> stickers, StickerTuning tuning, string titleText, bool openToRight)
+        public void Open(IReadOnlyList<StickerId> stickers, string titleText, bool openToRight)
         {
             if (open != null && open != this)
                 open.Close();
@@ -91,7 +91,7 @@ namespace DieDiceDie.UI
                     continue;
 
                 StickerId id = groups[i].Key;
-                rows[i].Show(StickerArt.SpriteFor(id), StickerText.Name(id), StickerText.Describe(id, tuning),
+                rows[i].Show(StickerArt.SpriteFor(id), StickerText.Name(id), StickerText.Describe(id),
                     groups[i].Value > 1
                         ? Localization.Get("ui.stickers.sheets", groups[i].Value.ToString(CultureInfo.InvariantCulture))
                         : string.Empty);

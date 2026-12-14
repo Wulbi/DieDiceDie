@@ -62,7 +62,7 @@ public class StickerBoardTests
     [Test]
     public void AllFlat_EveryNonZeroRecord()
     {
-        _board.Apply(StickerId.Common(StickerEffect.AllFlat));
+        _board.Apply(StickerId.FromKey(StickerKeys.AllFlat));
         Assert.That(Score(YachtPointEnum.CHOICE, 1, 2, 3, 4, 6), Is.EqualTo(18));
     }
 
@@ -71,19 +71,19 @@ public class StickerBoardTests
     {
         _board.Apply(StickerId.Flat(YachtPointEnum.YACHT));
         _board.Apply(StickerId.Mult(YachtPointEnum.YACHT));
-        _board.Apply(StickerId.Common(StickerEffect.AllFlat));
+        _board.Apply(StickerId.FromKey(StickerKeys.AllFlat));
         Assert.That(Score(YachtPointEnum.YACHT, 1, 2, 3, 4, 6), Is.EqualTo(0));
     }
 
     [Test]
-    public void Count_And_Reset()
+    public void Totals_And_Reset()
     {
-        var reroll = StickerId.Common(StickerEffect.DiceReroll);
+        var reroll = StickerId.FromKey(StickerKeys.DiceReroll);
         _board.Apply(reroll);
         _board.Apply(reroll);
-        Assert.That(_board.Count(StickerEffect.DiceReroll), Is.EqualTo(2));
+        Assert.That(_board.Totals.ExtraRerolls, Is.EqualTo(2));
         _board.Reset();
-        Assert.That(_board.Count(StickerEffect.DiceReroll), Is.EqualTo(0));
+        Assert.That(_board.Totals.ExtraRerolls, Is.EqualTo(0));
         Assert.That(_board.Applied, Is.Empty);
     }
 

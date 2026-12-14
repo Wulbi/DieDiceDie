@@ -46,7 +46,7 @@ namespace DieDiceDie.Tests
 
         static readonly StickerId FourKind = StickerId.Flat(YachtPointEnum.FOURKIND);
         static readonly StickerId Yacht = StickerId.Flat(YachtPointEnum.YACHT);
-        static readonly StickerId Credit = StickerId.Common(StickerEffect.CreditGain);
+        static readonly StickerId Credit = StickerId.FromKey(StickerKeys.CreditGain);
 
         [Test]
         public void None_EqualsBaseWeights()

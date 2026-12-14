@@ -3,37 +3,30 @@ using GameLogic.Enum;
 
 namespace DieDiceDie.Stickers
 {
-    public enum StickerEffect { CategoryFlat, CategoryMult, ShopFreeReprint, CreditGain, DiceReroll, AllFlat, ShopDiscount }
-
+    /// <summary>
+    /// A sticker's log key ("ONES.flat", "common.credit_gain"). What it does lives in <see cref="StickerDatabase"/>.
+    /// </summary>
     public readonly struct StickerId : IEquatable<StickerId>
     {
-        public StickerEffect Effect { get; }
-        public YachtPointEnum Category { get; }
+        StickerId(string key) => Key = key;
 
-        StickerId(StickerEffect effect, YachtPointEnum category)
-        {
-            Effect = effect;
-            Category = category;
-        }
+        public string Key { get; }
 
-        /// <summary>What this sticker's effect does (<see cref="StickerRules"/>).</summary>
-        public StickerEffectRule Rule => StickerRules.For(Effect);
+        public static StickerId FromKey(string key) => new StickerId(key);
+        public static StickerId Flat(YachtPointEnum c) => new StickerId(c + ".flat");
+        public static StickerId Mult(YachtPointEnum c) => new StickerId(c + ".mult");
 
-        public bool IsCommon => !Rule.PerCategory;
+        /// <summary>The sticker's spec from the project database; null when the key is unknown.</summary>
+        public StickerSpec Spec => StickerDatabase.Load()?.Find(this);
 
-        public string Key => Rule.Key(Category);
+        /// <summary>The row the sticker belongs to; NONE for common stickers and unknown keys.</summary>
+        public YachtPointEnum Category => Spec?.Category ?? YachtPointEnum.NONE;
 
-        public static StickerId Flat(YachtPointEnum c) => new StickerId(StickerEffect.CategoryFlat, c);
-        public static StickerId Mult(YachtPointEnum c) => new StickerId(StickerEffect.CategoryMult, c);
-        public static StickerId Common(StickerEffect e) => new StickerId(e, YachtPointEnum.NONE);
+        public bool IsCommon => Category == YachtPointEnum.NONE;
 
-        /// <summary>The sticker of <paramref name="e"/>; the category only counts for per-category effects.</summary>
-        public static StickerId Of(StickerEffect e, YachtPointEnum c) =>
-            new StickerId(e, StickerRules.For(e).PerCategory ? c : YachtPointEnum.NONE);
-
-        public bool Equals(StickerId other) => Effect == other.Effect && Category == other.Category;
+        public bool Equals(StickerId other) => string.Equals(Key, other.Key, StringComparison.Ordinal);
         public override bool Equals(object obj) => obj is StickerId o && Equals(o);
-        public override int GetHashCode() => ((int)Effect * 397) ^ (int)Category;
-        public override string ToString() => Key;
+        public override int GetHashCode() => Key == null ? 0 : StringComparer.Ordinal.GetHashCode(Key);
+        public override string ToString() => Key ?? string.Empty;
     }
 }

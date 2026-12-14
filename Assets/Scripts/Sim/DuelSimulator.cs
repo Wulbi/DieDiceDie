@@ -64,7 +64,7 @@ namespace DieDiceDie.Sim
             PlayerLoadout player = s.Player;
             SimBand band = s.Band;
 
-            List<ICategoryScoreModifier> modifiers = StickerModifiers.Build(player.Stickers, null);
+            List<ICategoryScoreModifier> modifiers = StickerModifiers.Build(player.Stickers);
             ScoreFunction playerScore = ScoreFunctions.From(new YachtScoreEvaluator(() => modifiers));
             var playerEngine = new ExpectedValueEngine(playerScore);
             ScoreFunction diceScore = ScoreFunctions.Plain();

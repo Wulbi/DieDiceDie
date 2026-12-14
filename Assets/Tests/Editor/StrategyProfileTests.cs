@@ -13,7 +13,7 @@ public class StrategyProfileTests
         Assert.AreEqual("none", p.Describe());
         foreach (var id in StickerCatalog.All)
             if (!id.IsCommon) Assert.AreEqual(StickerTier.Off, p.TierOf(id), id.Key);
-        Assert.AreEqual(StickerTier.Common, p.TierOf(StickerId.Common(StickerEffect.CreditGain)));
+        Assert.AreEqual(StickerTier.Common, p.TierOf(StickerId.FromKey(StickerKeys.CreditGain)));
     }
 
     [Test]
@@ -30,7 +30,7 @@ public class StrategyProfileTests
         Assert.AreEqual(StickerTier.Top, p.TierOf(StickerId.Flat(YachtPointEnum.YACHT)));
         Assert.AreEqual(StickerTier.Weaker, p.TierOf(StickerId.Mult(YachtPointEnum.SIXES)));
         Assert.AreEqual(StickerTier.Off, p.TierOf(StickerId.Flat(YachtPointEnum.CHOICE)));
-        Assert.AreEqual(StickerTier.Common, p.TierOf(StickerId.Common(StickerEffect.CreditGain)));
+        Assert.AreEqual(StickerTier.Common, p.TierOf(StickerId.FromKey(StickerKeys.CreditGain)));
         Assert.AreEqual("FOURKIND:2;YACHT:2;THREES:1;FOURS:1;FIVES:1;SIXES:1", p.Describe());
     }
 

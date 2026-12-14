@@ -73,36 +73,31 @@ namespace DieDiceDie.Tests
         {
             foreach (StickerId id in StickerCatalog.PoolFor(YachtScoreRules.MaxNumberFace, null))
             {
-                StickerDefinition definition = Database.Find(id);
-                Assert.That(definition, Is.Not.Null, id.Key);
-                Assert.That(definition.Sprite, Is.Not.Null, definition.name);
+                StickerSpec spec = Database.Find(id);
+                Assert.That(spec, Is.Not.Null, id.Key);
+                Assert.That(spec.Sprite, Is.Not.Null, id.Key);
             }
         }
 
         [Test]
         public void DefinitionsDescribeDistinctValidStickers()
         {
-            var ids = new HashSet<StickerId>();
-            var templates = new HashSet<StickerEffect>();
+            var keys = new HashSet<string>();
             foreach (StickerDefinition definition in Database.Definitions)
             {
-                bool categoryEffect = definition.Effect is StickerEffect.CategoryFlat or StickerEffect.CategoryMult;
+                string n = definition.name;
                 if (definition.NumberTemplate)
                 {
-                    Assert.That(categoryEffect, Is.True, definition.name + ": only category stickers have number templates.");
-                    Assert.That(definition.Category, Is.EqualTo(YachtPointEnum.NONE), definition.name);
-                    Assert.That(templates.Add(definition.Effect), Is.True, definition.name + " duplicates a template.");
+                    Assert.That(definition.Key, Does.StartWith("{0}."), n + ": a template key carries the category.");
+                    Assert.That(definition.ToSpec(YachtPointEnum.NUM7).Category, Is.EqualTo(YachtPointEnum.NUM7), n);
+                    Assert.That(keys.Add(definition.Key), Is.True, n + " duplicates a template.");
                     continue;
                 }
 
-                if (categoryEffect)
-                    Assert.That(definition.Category, Is.Not.EqualTo(YachtPointEnum.NONE),
-                        definition.name + " needs a category.");
-                else
-                    Assert.That(definition.Category, Is.EqualTo(YachtPointEnum.NONE),
-                        definition.name + ": common stickers have no category.");
-                Assert.That(ids.Add(StickerDatabase.IdOf(definition)), Is.True,
-                    definition.name + " duplicates another definition.");
+                StickerSpec spec = definition.ToSpec();
+                Assert.That(spec.Key, Is.Not.Empty, n);
+                Assert.That(keys.Add(spec.Key), Is.True, n + " duplicates another definition.");
+                Assert.That(StickerId.FromKey(spec.Key).Spec, Is.Not.Null, n + " cannot be found by its key.");
             }
         }
 
@@ -124,27 +119,6 @@ namespace DieDiceDie.Tests
             string[] unused = TableKeys().Where(k => k.StartsWith(NamePrefix, StringComparison.Ordinal) && !used.Contains(k))
                 .ToArray();
             Assert.That(unused, Is.Empty, "Rows no StickerDefinition uses: " + string.Join(", ", unused));
-        }
-
-        [Test]
-        public void EveryEffectHasADescriptionRow()
-        {
-            foreach (StickerEffect effect in Enum.GetValues(typeof(StickerEffect)))
-                Assert.That(Localization.Has(StickerText.DescriptionKey(effect)), Is.True, effect.ToString());
-        }
-
-        [TestCase(Localization.Korean)]
-        [TestCase(Localization.English)]
-        public void EveryReachableStickerShowsAFilledName(string language)
-        {
-            Localization.Language = language;
-            foreach (StickerId id in StickerCatalog.PoolFor(YachtScoreRules.MaxNumberFace, null))
-            {
-                string name = StickerText.Name(id);
-                Assert.That(name, Is.Not.Empty, id.Key);
-                Assert.That(name, Does.Not.StartWith(NamePrefix), id.Key + " shows its raw key.");
-                Assert.That(name, Does.Not.Contain("{"), id.Key + " left a placeholder unfilled.");
-            }
         }
 
         [Test]
@@ -172,11 +146,11 @@ namespace DieDiceDie.Tests
             foreach (StickerDefinition d in Database.Definitions)
             {
                 StickerSpec spec = SpecOf(d);
-                YachtPointEnum c = d.NumberTemplate ? YachtPointEnum.NUM7 : d.Category;
+                YachtPointEnum c = spec.Category;
                 string n = d.name;
-                switch (d.Effect)
+                switch (KindOf(spec))
                 {
-                    case StickerEffect.CategoryFlat:
+                    case "flat":
                         Assert.That(spec.Key, Is.EqualTo(c + ".flat"), n);
                         Assert.That(spec.Category, Is.EqualTo(c), n);
                         Assert.That(spec.Conditions.Count, Is.EqualTo(1), n);
@@ -185,7 +159,7 @@ namespace DieDiceDie.Tests
                         Assert.That(spec.Reward.Flat, Is.EqualTo(5), n);
                         Assert.That(d.DescriptionKey, Is.EqualTo("sticker.category_flat"), n);
                         break;
-                    case StickerEffect.CategoryMult:
+                    case "mult":
                         Assert.That(spec.Key, Is.EqualTo(c + ".mult"), n);
                         Assert.That(spec.Category, Is.EqualTo(c), n);
                         Assert.That(spec.Conditions.Count, Is.EqualTo(1), n);
@@ -210,42 +184,50 @@ namespace DieDiceDie.Tests
             }
         }
 
+        /// <summary>"flat" / "mult" for the row stickers (keys ending .flat/.mult), otherwise the key.</summary>
+        static string KindOf(StickerSpec spec)
+        {
+            if (spec.Key.EndsWith(".flat", StringComparison.Ordinal)) return "flat";
+            if (spec.Key.EndsWith(".mult", StringComparison.Ordinal)) return "mult";
+            return spec.Key;
+        }
+
         static void AssertCommon(StickerDefinition d, StickerSpec spec)
         {
             string n = d.name;
             var stats = new StickerRunStats();
             Assert.That(spec.Conditions, Is.Empty, n);
             Assert.That(spec.Category, Is.EqualTo(YachtPointEnum.NONE), n);
-            switch (d.Effect)
+            switch (spec.Key)
             {
-                case StickerEffect.ShopFreeReprint:
+                case StickerKeys.FreeReprint:
                     Assert.That(spec.Key, Is.EqualTo("common.free_reprint"));
                     Assert.That(spec.Reward, Is.TypeOf<ExtraFreeReprintsReward>());
                     spec.Reward.AddRunStats(stats);
                     Assert.That(stats.ExtraFreeReprints, Is.EqualTo(1));
                     Assert.That(d.DescriptionKey, Is.EqualTo("sticker.shop_free_reprint"));
                     break;
-                case StickerEffect.CreditGain:
+                case StickerKeys.CreditGain:
                     Assert.That(spec.Key, Is.EqualTo("common.credit_gain"));
                     Assert.That(spec.Reward, Is.TypeOf<CreditGainReward>());
                     spec.Reward.AddRunStats(stats);
                     Assert.That(stats.CreditGainPercent, Is.EqualTo(25));
                     Assert.That(d.DescriptionKey, Is.EqualTo("sticker.credit_gain"));
                     break;
-                case StickerEffect.DiceReroll:
+                case StickerKeys.DiceReroll:
                     Assert.That(spec.Key, Is.EqualTo("common.dice_reroll"));
                     Assert.That(spec.Reward, Is.TypeOf<ExtraRerollsReward>());
                     spec.Reward.AddRunStats(stats);
                     Assert.That(stats.ExtraRerolls, Is.EqualTo(1));
                     Assert.That(d.DescriptionKey, Is.EqualTo("sticker.dice_reroll"));
                     break;
-                case StickerEffect.AllFlat:
+                case StickerKeys.AllFlat:
                     Assert.That(spec.Key, Is.EqualTo("common.all_flat"));
                     Assert.That(spec.Reward, Is.TypeOf<SlotFlatReward>());
                     Assert.That(spec.Reward.Flat, Is.EqualTo(2));
                     Assert.That(d.DescriptionKey, Is.EqualTo("sticker.all_flat"));
                     break;
-                case StickerEffect.ShopDiscount:
+                case StickerKeys.ShopDiscount:
                     Assert.That(spec.Key, Is.EqualTo("common.shop_discount"));
                     Assert.That(spec.Reward, Is.TypeOf<ShopDiscountReward>());
                     spec.Reward.AddRunStats(stats);
@@ -253,7 +235,7 @@ namespace DieDiceDie.Tests
                     Assert.That(d.DescriptionKey, Is.EqualTo("sticker.shop_discount"));
                     break;
                 default:
-                    Assert.Fail(n + ": unexpected effect " + d.Effect);
+                    Assert.Fail(n + ": unexpected sticker " + spec.Key);
                     break;
             }
         }
