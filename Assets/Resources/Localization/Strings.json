@@ -441,6 +441,11 @@
             "en": "Your Scorecard"
         },
         {
+            "key": "ui.scorecard.total_multiplier",
+            "ko": "×{0}",
+            "en": "×{0}"
+        },
+        {
             "key": "ui.duel.forfeit",
             "ko": "런 포기",
             "en": "Forfeit Run"

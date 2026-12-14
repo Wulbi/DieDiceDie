@@ -49,7 +49,7 @@ namespace DieDiceDie.Tests
             using var writer = Create();
             Assert.AreEqual("run_seed,condition,duel,attempt,turn,actor,roll_index,die_index,faces,fixed,base_probs,final_probs,modules,value,dda_s,dda_direction,candidates,noop_modules", Lines(_rolls)[0]);
             Assert.AreEqual("run_seed,condition,duel,attempt,turn,actor,slot,category,score,base_score,rerolls_used,null_decisions,null_suboptimal,null_ev_loss,bonus", Lines(_turns)[0]);
-            Assert.AreEqual("run_seed,condition,duel,attempt,band,target_score,player_total,opponent_total,outcome,null_decisions,null_suboptimal,null_ev_loss", Lines(_duels)[0]);
+            Assert.AreEqual("run_seed,condition,duel,attempt,band,target_score,player_total,opponent_total,outcome,null_decisions,null_suboptimal,null_ev_loss,player_total_raw", Lines(_duels)[0]);
             Assert.AreEqual("run_seed,condition,reached_duel,cleared,total_game_point,end_reason", Lines(_runs)[0]);
             Assert.AreEqual(1, Lines(_rolls).Length);
         }
@@ -164,6 +164,16 @@ namespace DieDiceDie.Tests
             using var writer = Create();
             writer.WriteDuel(new DuelLogEntry(Ctx(), "Tac,tical \"A\"", 100, 90, 80, "win"));
             StringAssert.Contains("\"Tac,tical \"\"A\"\"\"", Lines(_duels)[1]);
+        }
+
+        [Test]
+        public void WriteDuel_LastColumnIsTotalBeforeMultiplier()
+        {
+            using var writer = Create();
+            writer.WriteDuel(new DuelLogEntry(Ctx(), "B", 100, 90, 80, "win", 1, 0, 0, 60));
+            string[] cols = Lines(_duels)[1].Split(',');
+            Assert.AreEqual("60", cols[cols.Length - 1]);
+            Assert.AreEqual("90", cols[6]);
         }
 
         [Test]

@@ -295,6 +295,11 @@ public class GameManager : MonoBehaviour
         if (stickerBoard == null)
             stickerBoard = FindAnyObjectByType<StickerBoard>();
         stickerBoard?.Configure(stickerTuning);
+        if (stickerBoard != null)
+        {
+            stickerBoard.ModifiersChanged -= OnStickersChanged;
+            stickerBoard.ModifiersChanged += OnStickersChanged;
+        }
 
         _scoreEvaluator = new YachtScoreEvaluator(GetCategoryModifiers);
         _duel = CreateDuel(rollCondition, ddaTuning, this);
@@ -341,6 +346,7 @@ public class GameManager : MonoBehaviour
         turnsPerLoop = _activeYachtPointTypes.Count;
         _scorecard = turnsPerLoop > 0 ? new ScorecardState(turnsPerLoop) : null;
         ApplySubtotalBonus(_scorecard, _activeYachtPointTypes);
+        ApplyPlayerTotalMultiplier();
         InvalidatePlayerEngine();
     }
 
@@ -368,6 +374,7 @@ public class GameManager : MonoBehaviour
         YachtPointEnum previous = _activeYachtPointTypes[slotIndex];
         _activeYachtPointTypes[slotIndex] = category;
         ApplySubtotalBonus(_scorecard, _activeYachtPointTypes);
+        ApplyPlayerTotalMultiplier();
         InvalidatePlayerEngine();
         WriteShopLog("pencil_number", slotIndex.ToString(), YachtScoreRules.GetLogName(previous),
             YachtScoreRules.GetLogName(category));
@@ -415,6 +422,7 @@ public class GameManager : MonoBehaviour
         YachtPointEnum previousType = _activeYachtPointTypes[slotIndex];
         _activeYachtPointTypes[slotIndex] = newType;
         ApplySubtotalBonus(_scorecard, _activeYachtPointTypes);
+        ApplyPlayerTotalMultiplier();
         InvalidatePlayerEngine();
         WriteShopLog("pencil_special", slotIndex.ToString(), YachtScoreRules.GetLogName(previousType),
             YachtScoreRules.GetLogName(newType));
@@ -827,6 +835,20 @@ public class GameManager : MonoBehaviour
         card?.SetBonus(SubtotalBonusRules.Threshold(categories), SubtotalBonusRules.BonusValue());
     }
 
+    /// <summary>The player's card only: the all-number total multiplier of the applied stickers (Null's stays 1).</summary>
+    void ApplyPlayerTotalMultiplier()
+    {
+        _scorecard?.SetTotalMultiplier(AppliedStickers.TotalMultiplierFor(_activeYachtPointTypes));
+    }
+
+    void OnStickersChanged()
+    {
+        ApplyPlayerTotalMultiplier();
+        CategoryScoresChanged?.Invoke();
+    }
+
+    public double PlayerTotalMultiplier => _scorecard?.TotalMultiplier ?? 1.0;
+
     static bool TryReadScore(ScorecardState card, int slotIndex, out int score)
     {
         score = 0;
@@ -1127,7 +1149,8 @@ public class GameManager : MonoBehaviour
 
     void WriteDuelLog(string outcome) =>
         _playLog?.WriteDuel(new DuelLogEntry(CurrentLogContext(), _opponentBand?.DisplayName,
-            _opponentTargetScore, TotalPoint, OpponentTotal, outcome, _nullDecisions, _nullSubOptimal, _nullEvLoss));
+            _opponentTargetScore, TotalPoint, OpponentTotal, outcome, _nullDecisions, _nullSubOptimal, _nullEvLoss,
+            _scorecard?.TotalBeforeMultiplier ?? 0));
 
     void WriteRunLog(string endReason) =>
         _playLog?.WriteRun(new RunLogEntry(RunSeed, RollCondition, CurrentDuel, RunCleared, _totalGamePoint,

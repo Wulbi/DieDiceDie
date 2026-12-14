@@ -23,6 +23,8 @@ namespace DieDiceDie.Sim
         /// <see cref="Band"/> with it via <see cref="SimBands.Pick"/>); the duel itself does not draw from it.
         /// </summary>
         public Random PlayerRolls, NullRolls, Profile;
+        /// <summary>Test seam: sticker totals to use instead of looking up <see cref="PlayerLoadout.Stickers"/>.</summary>
+        internal StickerTotals PlayerStickersOverride;
     }
 
     public sealed class DuelRecord
@@ -65,7 +67,7 @@ namespace DieDiceDie.Sim
             SimBand band = s.Band;
 
             // Built here, before any scoring: score functions never look stickers up themselves (sims run in parallel).
-            StickerTotals stickers = StickerTotals.Of(player.Stickers);
+            StickerTotals stickers = s.PlayerStickersOverride ?? StickerTotals.Of(player.Stickers);
             var modifiers = new List<ICategoryScoreModifier>();
             stickers.CopyModifiersTo(modifiers);
             // As GameManager.PlayerEngine: the player's card is fixed for the duel, so the copied scorecard stays right.
@@ -89,6 +91,7 @@ namespace DieDiceDie.Sim
             };
             // Same subtotal bonus as the game: each card's own slots set its threshold, and totals include it once earned.
             record.PlayerSheet.SetBonus(SubtotalBonusRules.Threshold(player.Categories), SubtotalBonusRules.BonusValue());
+            record.PlayerSheet.SetTotalMultiplier(stickers.TotalMultiplierFor(player.Categories));
             record.NullSheet.SetBonus(SubtotalBonusRules.Threshold(band.Categories), SubtotalBonusRules.BonusValue());
 
             NearMissAdjuster nearMiss = s.Condition.NearMiss;

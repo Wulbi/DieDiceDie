@@ -67,7 +67,8 @@ namespace DieDiceDie.Rolls
     public readonly struct DuelLogEntry
     {
         public DuelLogEntry(LogContext context, string band, int targetScore, int playerTotal,
-            int opponentTotal, string outcome, int nullDecisions = 0, int nullSubOptimal = 0, double nullEvLoss = 0)
+            int opponentTotal, string outcome, int nullDecisions = 0, int nullSubOptimal = 0, double nullEvLoss = 0,
+            int playerTotalBeforeMultiplier = -1)
         {
             Context = context;
             Band = band;
@@ -78,6 +79,7 @@ namespace DieDiceDie.Rolls
             NullDecisions = nullDecisions;
             NullSubOptimal = nullSubOptimal;
             NullEvLoss = nullEvLoss;
+            PlayerTotalBeforeMultiplier = playerTotalBeforeMultiplier < 0 ? playerTotal : playerTotalBeforeMultiplier;
         }
 
         public LogContext Context { get; }
@@ -91,6 +93,8 @@ namespace DieDiceDie.Rolls
         public int NullDecisions { get; }
         public int NullSubOptimal { get; }
         public double NullEvLoss { get; }
+        /// <summary>The player's total before the sticker total multiplier (equals PlayerTotal without one).</summary>
+        public int PlayerTotalBeforeMultiplier { get; }
     }
 
     public readonly struct RunLogEntry

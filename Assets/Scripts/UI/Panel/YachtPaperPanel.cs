@@ -150,6 +150,7 @@ namespace DieDiceDie
         {
             var board = GameManager.Instance != null ? GameManager.Instance.Stickers : null;
             stickerStrip.Show(board != null ? board.Applied : null);
+            RefreshTotalPoint();
             if (stickerSheet.IsOpen)
                 OpenStickerSheet();
         }
@@ -189,7 +190,11 @@ namespace DieDiceDie
                 return;
 
             int total = GameManager.Instance != null ? GameManager.Instance.TotalPoint : 0;
-            totalPointText.text = total.ToString();
+            double multiplier = GameManager.Instance != null ? GameManager.Instance.PlayerTotalMultiplier : 1.0;
+            totalPointText.text = multiplier == 1.0
+                ? total.ToString()
+                : total + " " + Localization.Get("ui.scorecard.total_multiplier",
+                    multiplier.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
         }
 
         public override void OnExit()

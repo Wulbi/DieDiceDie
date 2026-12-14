@@ -31,8 +31,14 @@ namespace DieDiceDie.Score
         public bool BonusEarned => IsEarned(DiceSubtotal);
         public int Bonus => BonusEarned ? BonusValue : 0;
 
-        /// <summary>Recorded scores plus the bonus, if earned.</summary>
-        public int Total => scoreSum + Bonus;
+        /// <summary>Recorded scores plus the bonus, if earned; before the total multiplier.</summary>
+        public int TotalBeforeMultiplier => scoreSum + Bonus;
+
+        /// <summary>Multiplier on the whole total (stickers); 1 unless set. Survives <see cref="Reset"/>.</summary>
+        public double TotalMultiplier { get; private set; } = 1.0;
+
+        /// <summary>Recorded scores plus the bonus, times the total multiplier, rounded once.</summary>
+        public int Total => ApplyMultiplier(TotalBeforeMultiplier);
 
         public ScorecardState(int slotCount = 6)
         {
@@ -54,6 +60,14 @@ namespace DieDiceDie.Score
             BonusValue = enabled ? value : 0;
         }
 
+        /// <summary>Sets the multiplier on the whole total. It survives <see cref="Reset"/>.</summary>
+        public void SetTotalMultiplier(double factor)
+        {
+            if (!(factor > 0) || double.IsInfinity(factor))
+                throw new ArgumentOutOfRangeException(nameof(factor));
+            TotalMultiplier = factor;
+        }
+
         /// <summary>An independent copy (same slots, recorded scores, dice scores and bonus setting).</summary>
         public ScorecardState Copy()
         {
@@ -65,6 +79,7 @@ namespace DieDiceDie.Score
             copy.DiceSubtotal = DiceSubtotal;
             copy.BonusThreshold = BonusThreshold;
             copy.BonusValue = BonusValue;
+            copy.TotalMultiplier = TotalMultiplier;
             return copy;
         }
 
@@ -113,8 +128,11 @@ namespace DieDiceDie.Score
         public int TotalIfRecorded(int score, int diceScore)
         {
             int bonus = IsEarned(checked(DiceSubtotal + diceScore)) ? BonusValue : 0;
-            return checked(scoreSum + score + bonus);
+            return ApplyMultiplier(checked(scoreSum + score + bonus));
         }
+
+        int ApplyMultiplier(int raw) =>
+            TotalMultiplier == 1.0 ? raw : checked((int)Math.Round(raw * TotalMultiplier, MidpointRounding.AwayFromZero));
 
         public void Reset()
         {

@@ -18,7 +18,7 @@ namespace DieDiceDie.Rolls
         // Null turns only: keep decisions, those worse than the best keep, and their summed expected-score loss.
         // bonus (last) = the subtotal bonus this record earned, 0 if none.
         const string TurnsHeader = "run_seed,condition,duel,attempt,turn,actor,slot,category,score,base_score,rerolls_used,null_decisions,null_suboptimal,null_ev_loss,bonus";
-        const string DuelsHeader = "run_seed,condition,duel,attempt,band,target_score,player_total,opponent_total,outcome,null_decisions,null_suboptimal,null_ev_loss";
+        const string DuelsHeader = "run_seed,condition,duel,attempt,band,target_score,player_total,opponent_total,outcome,null_decisions,null_suboptimal,null_ev_loss,player_total_raw";
         const string RunsHeader = "run_seed,condition,reached_duel,cleared,total_game_point,end_reason";
 
         const string StickersHeader = "run_seed,condition,duel,visit_print_index,cost_type,cost,pity_before,strategy_scores,shown,base_probs,final_probs,top_prob_base,top_prob_final,strategy_prob_base,strategy_prob_final,modules,picked,picked_tier";
@@ -166,7 +166,7 @@ namespace DieDiceDie.Rolls
                 WriteLine(_duels, string.Join(",", Num(c.RunSeed), Text(c.Condition), Num(c.Duel),
                     Num(c.Attempt), Text(e.Band), Num(e.TargetScore), Num(e.PlayerTotal),
                     Num(e.OpponentTotal), Text(e.Outcome), Num(e.NullDecisions), Num(e.NullSubOptimal),
-                    Prob(e.NullEvLoss)));
+                    Prob(e.NullEvLoss), Num(e.PlayerTotalBeforeMultiplier)));
             }
             catch (Exception ex) { Fail(ex); }
         }
