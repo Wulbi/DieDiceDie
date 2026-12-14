@@ -1,6 +1,8 @@
 using System.Collections;
 using DieDiceDie.Dialogue;
 using DieDiceDie.Rolls;
+using GameLogic.Enum;
+using GameLogic.Manager;
 using UnityEngine;
 
 namespace DieDiceDie.PlayLoop
@@ -13,6 +15,8 @@ namespace DieDiceDie.PlayLoop
     /// <see cref="GameManager.RoundCompleted"/>, <see cref="GameManager.ShopFinished"/>); <see cref="PlayLoopFlow"/>
     /// says what comes next, and this component plays the Null dialogue beat (through <see cref="DialogueStage"/>)
     /// or the run end, and starts the next step.
+    /// The run's first beat is the opening: the title's view stays, Null snaps and the spotlights come on, the
+    /// camera glides to the dialogue pose; after the dialogue the view cuts to the duel as in every beat.
     /// </summary>
     public sealed class PlayLoopDirector : MonoBehaviour
     {
@@ -21,6 +25,14 @@ namespace DieDiceDie.PlayLoop
         [SerializeField, Min(0)] float resultHoldSeconds = 1.5f;
         [Tooltip("Seconds the screen darkens at the end of a run before the result screen (scaled time).")]
         [SerializeField, Min(0)] float runEndFadeSeconds = 1f;
+        [Header("Opening (start button to Null's first line)")]
+        [SerializeField] StageSpotlights spotlights;
+        [Tooltip("Seconds the dark title view stays after start is pressed, before the finger snap (scaled time).")]
+        [SerializeField, Min(0)] float openingDarkSeconds = 0.45f;
+        [Tooltip("Seconds the lit view holds before the camera moves to the dialogue pose.")]
+        [SerializeField, Min(0)] float openingLitSeconds = 0.6f;
+        [Tooltip("Seconds the camera takes from the title pose to the dialogue pose.")]
+        [SerializeField, Min(0)] float openingGlideSeconds = 0.9f;
 
         GameManager _game;
         RunResultPanel _resultPanel;
@@ -88,6 +100,7 @@ namespace DieDiceDie.PlayLoop
 
         IEnumerator Run(LoopEvent e, LoopStep step, bool afterDuel)
         {
+            bool opening = e == LoopEvent.GameStart || e == LoopEvent.TutorialStart;
             if (afterDuel)
             {
                 // Scaled time, so the settings pause (time scale 0) holds the scorecards too.
@@ -117,7 +130,9 @@ namespace DieDiceDie.PlayLoop
                 {
                     bool done = false;
                     if (stage != null)
-                        stage.Enter();
+                        stage.Enter(keepTitlePose: opening);
+                    if (opening)
+                        yield return Opening();
                     if (GameMasterDialogue.TryPlay(id, () => done = true))
                         yield return new WaitUntil(() => done);
                     else
@@ -126,6 +141,10 @@ namespace DieDiceDie.PlayLoop
                         stage.Exit();
                 }
             }
+
+            // A run that started without its opening beat (no dialogue line) still plays under the lights.
+            if (opening && spotlights != null && !spotlights.IsLit)
+                spotlights.TurnOn();
 
             if (step.RunEndEffect)
             {
@@ -138,6 +157,31 @@ namespace DieDiceDie.PlayLoop
             // Free before moving on: the next step can end at once (an interrupted duel) and raise a new event.
             _busy = false;
             GoTo(e, step);
+        }
+
+        /// <summary>
+        /// The opening beat before Null's first line (the stage already shows the title's view): a dark moment,
+        /// the finger snap with the spotlights, a lit moment, then the camera glides to the dialogue pose.
+        /// </summary>
+        IEnumerator Opening()
+        {
+            if (openingDarkSeconds > 0f)
+                yield return new WaitForSeconds(openingDarkSeconds);
+            SnapLightsOn();
+            if (openingLitSeconds > 0f)
+                yield return new WaitForSeconds(openingLitSeconds);
+            if (stage != null)
+                yield return stage.GlideHome(openingGlideSeconds);
+        }
+
+        void SnapLightsOn()
+        {
+            if (spotlights == null || spotlights.IsLit)
+                return;
+            spotlights.TurnOn();
+            AudioClip snap = CommonSounds.GetClip(SfxType.FINGER_SNAP);
+            if (snap != null)
+                SoundManager.Instance.PlaySfx(snap);
         }
 
         /// <summary>

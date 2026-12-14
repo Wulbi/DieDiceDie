@@ -20,6 +20,7 @@ Shader "DieDiceDie/Toon"
         _ShadeThreshold ("Shade Threshold", Range(-1, 1)) = 0.05
         _ShadeSoftness ("Shade Softness", Range(0.001, 0.5)) = 0.04
         _AmbientStrength ("Ambient Strength", Range(0, 2)) = 1
+        _DarkLift ("Dark Cloth Lift (0 = off)", Range(0, 0.5)) = 0
 
         [Header(Specular)]
         _SpecColor ("Specular Color", Color) = (1, 0.95, 0.85, 1)
@@ -52,6 +53,7 @@ Shader "DieDiceDie/Toon"
             half _ShadeThreshold;
             half _ShadeSoftness;
             half _AmbientStrength;
+            half _DarkLift;
             half4 _SpecColor;
             half _SpecSize;
             half _SpecSoftness;
@@ -164,8 +166,14 @@ Shader "DieDiceDie/Toon"
                 #endif
                 half3 color = ambient;
 
+                // near-black albedo stays black under any light; lift it only inside the
+                // direct-light term so dark cloth reads as lit while unlit areas stay dark.
+                // keyed on the brightest channel so saturated dark colours keep their hue
+                half darkness = saturate(1.0h - max(albedo.r, max(albedo.g, albedo.b)) * 6.0h);
+                half3 litAlbedo = albedo + _DarkLift * darkness;
+
                 Light mainLight = GetMainLight(inputData.shadowCoord, inputData.positionWS, inputData.shadowMask);
-                color += CelLight(mainLight, albedo, n, v);
+                color += CelLight(mainLight, litAlbedo, n, v);
 
                 #if defined(_ADDITIONAL_LIGHTS)
                 uint pixelLightCount = GetAdditionalLightsCount();
@@ -173,12 +181,12 @@ Shader "DieDiceDie/Toon"
                 [loop] for (uint lightIndex = 0; lightIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); lightIndex++)
                 {
                     Light light = GetAdditionalLight(lightIndex, inputData.positionWS, inputData.shadowMask);
-                    color += CelLight(light, albedo, n, v);
+                    color += CelLight(light, litAlbedo, n, v);
                 }
                 #endif
                 LIGHT_LOOP_BEGIN(pixelLightCount)
                     Light light = GetAdditionalLight(lightIndex, inputData.positionWS, inputData.shadowMask);
-                    color += CelLight(light, albedo, n, v);
+                    color += CelLight(light, litAlbedo, n, v);
                 LIGHT_LOOP_END
                 #endif
 

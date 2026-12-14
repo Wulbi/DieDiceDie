@@ -133,6 +133,47 @@ namespace DieDiceDie.Tests
             File.WriteAllText(Path.Combine(folder, "verify.txt"), log.ToString());
         }
 
+        [Test, Explicit("Null tolerance: default bands under dda-null-behavior with several ε_dda values (BAND_CALIB_EPS_DDA, comma list)"), Timeout(int.MaxValue)]
+        public void CompareNullTolerance()
+        {
+            string folder = Folder();
+            int runs = Count("BAND_CALIB_RUNS", 500);
+            string list = Environment.GetEnvironmentVariable("BAND_CALIB_EPS_DDA");
+            if (string.IsNullOrWhiteSpace(list)) list = "3,1,0.5,0.25";
+            string condition = Environment.GetEnvironmentVariable("BAND_CALIB_CONDITION");
+            if (string.IsNullOrWhiteSpace(condition)) condition = "dda-null-behavior";
+
+            var log = new StringBuilder();
+            void Line(string label, ConditionSummary s)
+            {
+                log.Append(string.Format(CultureInfo.InvariantCulture,
+                    "{0}: clear {1:P1} subopt {2:P1} lossPerSubopt {3:F2} lossPerDuel {4:F2} behind {5:P1} ahead {6:P1} |",
+                    label, s.ClearRate, s.NullSubOptimalRatio, s.NullEvLossPerSubOptimal, s.NullEvLossPerDuel,
+                    s.DdaBehindShare, s.DdaAheadShare));
+                foreach (DuelNumberStats d in s.ByDuel)
+                    log.Append(string.Format(CultureInfo.InvariantCulture, " d{0} {1:P1} ({2}) p{3:F1}/n{4:F1}",
+                        d.Duel, d.WinRate, d.Reached, d.MeanPlayerTotal, d.MeanNullTotal));
+                log.AppendLine();
+                File.WriteAllText(Path.Combine(folder, "tolerance.txt"), log.ToString());
+            }
+
+            Line("none", SimThesisDataGenerators.Simulate("none", SimThesisDataGenerators.EvBotName,
+                SimThesisDataGenerators.FollowPolicyName, runs));
+            foreach (string part in list.Split(','))
+            {
+                double eps = double.Parse(part, CultureInfo.InvariantCulture);
+                ConditionSummary s = SimMetrics.Simulate(condition, SimThesisDataGenerators.EvBotName,
+                    SimThesisDataGenerators.FollowPolicyName, "none", runs, SimThesisDataGenerators.FirstSeed, seed =>
+                    {
+                        RunSetup setup = SimThesisDataGenerators.Setup(condition, SimThesisDataGenerators.EvBotName,
+                            SimThesisDataGenerators.FollowPolicyName, seed);
+                        setup.Dda.nullEpsilonDda = eps;
+                        return setup;
+                    });
+                Line(condition + " eps_dda " + part, s);
+            }
+        }
+
         static SimBand Parse(string line)
         {
             string[] parts = line.Split('|');

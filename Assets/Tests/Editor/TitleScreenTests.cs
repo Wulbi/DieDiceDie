@@ -104,6 +104,82 @@ public class TitleScreenTests
         Assert.IsFalse(camera.gameObject.activeSelf, "back to how the scene had it");
     }
 
+    // ---- the opening: start button to Null's first line ----
+
+    // The opening beat must not cut: it starts where the title left the camera and glides to the dialogue pose.
+    [Test]
+    public void TheOpeningBeat_StartsAtTheTitlePose_AndGlidesToTheDialoguePose()
+    {
+        DialogueStage stage = Stage(out Camera camera);
+        stage.EnterTitle();
+        stage.ExitTitle(); // the title panel closes first, in the same frame, when start is pressed
+        UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true; // no PanelRoot in an edit-mode test
+
+        stage.Enter(keepTitlePose: true);
+        UnityEngine.TestTools.LogAssert.ignoreFailingMessages = false;
+
+        Assert.IsTrue(stage.IsActive);
+        Assert.IsFalse(stage.IsTitle);
+        Assert.AreEqual(new Vector3(10f, 8f, -31f) + DialogueStage.TitleOffset, camera.transform.position);
+
+        Drain(stage.GlideHome(0f));
+        Assert.AreEqual(new Vector3(10f, 8f, -31f), camera.transform.position);
+        stage.Exit();
+    }
+
+    [Test]
+    public void ABeatWithoutATitleBeforeIt_StartsAtTheDialoguePose()
+    {
+        DialogueStage stage = Stage(out Camera camera);
+        UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true;
+
+        stage.Enter(keepTitlePose: true);
+        UnityEngine.TestTools.LogAssert.ignoreFailingMessages = false;
+
+        Assert.AreEqual(new Vector3(10f, 8f, -31f), camera.transform.position);
+        stage.Exit();
+    }
+
+    [Test]
+    public void Spotlights_SwitchAllTheirLightsTogether()
+    {
+        var host = new GameObject("Spotlights", typeof(StageSpotlights));
+        var a = new GameObject("A", typeof(Light)).GetComponent<Light>();
+        var b = new GameObject("B", typeof(Light)).GetComponent<Light>();
+        try
+        {
+            var spotlights = host.GetComponent<StageSpotlights>();
+            var so = new SerializedObject(spotlights);
+            var lights = so.FindProperty("lights");
+            lights.arraySize = 2;
+            lights.GetArrayElementAtIndex(0).objectReferenceValue = a;
+            lights.GetArrayElementAtIndex(1).objectReferenceValue = b;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            spotlights.TurnOff();
+            Assert.IsFalse(spotlights.IsLit);
+            Assert.IsFalse(a.enabled || b.enabled);
+
+            spotlights.TurnOn();
+            Assert.IsTrue(spotlights.IsLit);
+            Assert.IsTrue(a.enabled && b.enabled);
+        }
+        finally
+        {
+            Object.DestroyImmediate(host);
+            Object.DestroyImmediate(a.gameObject);
+            Object.DestroyImmediate(b.gameObject);
+        }
+    }
+
+    // Runs a coroutine to its end without a player loop (0-second glides finish in one step).
+    static void Drain(System.Collections.IEnumerator routine)
+    {
+        while (routine.MoveNext())
+            if (routine.Current is System.Collections.IEnumerator inner)
+                Drain(inner);
+    }
+
     [Test]
     public void WithoutACamera_TheTitleKeepsItsBlackBackdrop()
     {
