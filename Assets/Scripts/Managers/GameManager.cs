@@ -294,8 +294,7 @@ public class GameManager : MonoBehaviour
 
         if (stickerBoard == null)
             stickerBoard = FindAnyObjectByType<StickerBoard>();
-        stickerBoard?.Configure(stickerTuning);
-        if (stickerBoard != null)
+                if (stickerBoard != null)
         {
             stickerBoard.ModifiersChanged -= OnStickersChanged;
             stickerBoard.ModifiersChanged += OnStickersChanged;
@@ -844,6 +843,7 @@ public class GameManager : MonoBehaviour
     void OnStickersChanged()
     {
         ApplyPlayerTotalMultiplier();
+        InvalidatePlayerEngine();
         CategoryScoresChanged?.Invoke();
     }
 

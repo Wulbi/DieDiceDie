@@ -10,20 +10,12 @@ namespace DieDiceDie.Stickers
     {
         readonly List<StickerId> _applied = new();
         readonly List<ICategoryScoreModifier> _modifiers = new();
-        StickerTuning _tuning = new StickerTuning();
 
         public IReadOnlyList<StickerId> Applied => _applied;
         public IReadOnlyList<ICategoryScoreModifier> Modifiers => _modifiers;
         /// <summary>What the applied stickers add up to outside the score pipeline (rerolls, credits, reprints).</summary>
         public StickerTotals Totals { get; private set; } = StickerTotals.None;
-        public StickerTuning Tuning => _tuning;
         public event Action ModifiersChanged;
-
-        public void Configure(StickerTuning tuning)
-        {
-            _tuning = tuning ?? new StickerTuning();
-            Rebuild();
-        }
 
         public void Apply(StickerId id)
         {

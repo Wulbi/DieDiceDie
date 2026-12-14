@@ -34,7 +34,7 @@ namespace DieDiceDie.Stickers
             }
 
             foreach (StickerCondition c in _conditions)
-                if (c is RerollsRemainingAtLeastCondition || c is LastEmptySlotCondition)
+                if (c.DependsOnSituation)
                     UsesSituation = true;
         }
 
@@ -74,6 +74,13 @@ namespace DieDiceDie.Stickers
 
             if (Reward.Kind == RewardKind.Run && _conditions.Length > 0)
                 errors.Add("A run reward cannot have conditions.");
+
+            if (Reward is TotalMultReward total && (double.IsNaN(total.Factor) || double.IsInfinity(total.Factor) || total.Factor <= 0))
+                errors.Add("A total multiplier needs a factor above zero.");
+
+            if (Reward is SlotMultByFaceReward && Category != YachtPointEnum.NONE
+                && !YachtScoreRules.TryGetNumberFace(Category, out _))
+                errors.Add("A face-scaled multiplier only works on a number category.");
 
             if (Reward.Kind == RewardKind.TotalMult)
             {

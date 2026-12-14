@@ -33,9 +33,10 @@ namespace DieDiceDie.Tests
         /// Bump by hand whenever a code change alters simulation results. It is part of the fingerprint, so resuming
         /// never mixes parts made before and after the change. 2: turn-start DDA reading for Null, behaviour-knob-gated
         /// "ahead = tolerance 0", sub-optimal loss epsilon. 3: each category scores its best five dice, at most five
-        /// dice held (Task 17). 4: the subtotal bonus counts in both totals.
+        /// dice held (Task 17). 4: the subtotal bonus counts in both totals. 5: stickers run from condition/reward blocks; six
+        /// stickers added to the offer pool.
         /// </summary>
-        public const int SimCodeVersion = 4;
+        public const int SimCodeVersion = 5;
 
         public const string EvBotName = "ev", RandomBotName = "random";
         public const string FollowPolicyName = "follow", NoShopPolicyName = "noshop";

@@ -18,6 +18,9 @@ namespace DieDiceDie.Stickers
 
         public abstract bool IsMet(in ScoreContext context);
 
+        /// <summary>True when the result depends on rerolls left or on the last empty slot.</summary>
+        public virtual bool DependsOnSituation => false;
+
         /// <summary>The slot category this condition pins the sticker to; NONE when it does not.</summary>
         public virtual YachtPointEnum Category => YachtPointEnum.NONE;
 
@@ -123,6 +126,7 @@ namespace DieDiceDie.Stickers
         }
 
         public override ConditionScope Scope => ConditionScope.Slot;
+        public override bool DependsOnSituation => true;
         public override bool IsMet(in ScoreContext context) => context.RerollsRemaining >= count;
         public override void AppendArgs(List<object> args) => args.Add(count);
     }
@@ -131,6 +135,7 @@ namespace DieDiceDie.Stickers
     public sealed class LastEmptySlotCondition : StickerCondition
     {
         public override ConditionScope Scope => ConditionScope.Slot;
+        public override bool DependsOnSituation => true;
         public override bool IsMet(in ScoreContext context) => context.IsLastEmptySlot;
     }
 

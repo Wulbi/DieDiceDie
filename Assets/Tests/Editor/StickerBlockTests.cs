@@ -116,6 +116,20 @@ public class StickerBlockTests
     }
 
     [Test]
+    public void Validate_RejectsNonPositiveTotalMultiplier()
+    {
+        foreach (double f in new[] { 0.0, -1.0, double.NaN, double.PositiveInfinity })
+            Assert.IsNotEmpty(Spec("t", new TotalMultReward(f), new ScorecardAllNumberCondition()).Validate(), f.ToString());
+    }
+
+    [Test]
+    public void Validate_RejectsFaceMultiplierOnNonNumberCategory()
+    {
+        Assert.IsNotEmpty(Spec("f", new SlotMultByFaceReward(3), new CategoryIsCondition(YachtPointEnum.CHOICE)).Validate());
+        Assert.IsEmpty(Spec("g", new SlotMultByFaceReward(3), new CategoryIsCondition(YachtPointEnum.FIVES)).Validate());
+    }
+
+    [Test]
     public void DescriptionArgs_ConditionsThenReward()
     {
         var a = Spec("a", new SlotFlatReward(10), new FaceCountAtLeastCondition(6, 3));

@@ -92,6 +92,7 @@ namespace DieDiceDie.Stickers
             this.k = k;
         }
 
+        public double K => k;
         public override RewardKind Kind => RewardKind.SlotMult;
 
         public override double FactorFor(YachtPointEnum category) =>
@@ -115,6 +116,7 @@ namespace DieDiceDie.Stickers
             this.factor = factor;
         }
 
+        public double Factor => factor;
         public override RewardKind Kind => RewardKind.TotalMult;
         public override double FactorFor(YachtPointEnum category) => factor;
         public override void AppendArgs(List<object> args, YachtPointEnum category, ShopPricing pricing) => args.Add(Format(factor));
