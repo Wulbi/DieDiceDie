@@ -79,6 +79,8 @@ public static class StickerParitySnapshot
     public static string Build()
     {
         CultureInfo previous = CultureInfo.CurrentCulture;
+        string previousLanguage = Localization.Language;
+        Localization.Language = Localization.Korean; // descriptions are recorded in Korean whatever the editor uses
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         try
         {
@@ -141,6 +143,7 @@ public static class StickerParitySnapshot
         finally
         {
             CultureInfo.CurrentCulture = previous;
+            Localization.Language = previousLanguage;
         }
     }
 
