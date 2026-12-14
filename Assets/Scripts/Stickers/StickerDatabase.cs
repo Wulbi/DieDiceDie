@@ -16,11 +16,18 @@ namespace DieDiceDie.Stickers
 
         [SerializeField] StickerDefinition[] definitions = Array.Empty<StickerDefinition>();
 
-        // Built on first use and dropped whenever the definitions change (OnValidate, EditorSet).
-        Dictionary<string, StickerSpec> _exact;
-        Dictionary<string, StickerDefinition> _templates; // by key suffix, e.g. ".flat"
-        Dictionary<string, StickerSpec> _expanded;        // template expansions, by sticker key
-        List<StickerSpec> _catalog;
+        /// <summary>
+        /// Everything resolved from the definitions, built whole and published with one assignment, so a thread
+        /// that sees it never sees it half filled. Nothing writes to it afterwards: simulation threads only read.
+        /// </summary>
+        sealed class Index
+        {
+            public readonly Dictionary<string, StickerSpec> Specs = new Dictionary<string, StickerSpec>(StringComparer.Ordinal);
+            public readonly List<StickerSpec> Catalog = new List<StickerSpec>();
+        }
+
+        volatile Index _index;
+        readonly object _indexLock = new object();
 
         static StickerDatabase _loaded;
 
@@ -38,75 +45,79 @@ namespace DieDiceDie.Stickers
         }
 
         /// <summary>Every non-template sticker, in the order of the definitions array.</summary>
-        public IReadOnlyList<StickerSpec> Catalog
-        {
-            get
-            {
-                EnsureIndex();
-                return _catalog;
-            }
-        }
+        public IReadOnlyList<StickerSpec> Catalog => GetIndex().Catalog;
 
         /// <summary>
         /// The sticker's own spec, else the number template's spec for categories 7..20 (keys NUMn.flat/mult),
-        /// else null.
+        /// else null. Safe to call from several threads once the project database is loaded (see <see cref="Warm"/>).
         /// </summary>
         public StickerSpec Find(StickerId id)
         {
             string key = id.Key;
             if (string.IsNullOrEmpty(key))
                 return null;
-            EnsureIndex();
-            if (_exact.TryGetValue(key, out StickerSpec spec) || _expanded.TryGetValue(key, out spec))
-                return spec;
-
-            int dot = key.IndexOf('.');
-            if (dot <= 0 || !Enum.TryParse(key.Substring(0, dot), out YachtPointEnum category)
-                || category.ToString() != key.Substring(0, dot)
-                || !YachtScoreRules.TryGetNumberFace(category, out int face) || face < 7
-                || !_templates.TryGetValue(key.Substring(dot), out StickerDefinition template))
-                return null;
-
-            spec = template.ToSpec(category);
-            _expanded[key] = spec;
-            return spec;
+            return GetIndex().Specs.TryGetValue(key, out StickerSpec spec) ? spec : null;
         }
 
-        void EnsureIndex()
+        /// <summary>
+        /// Builds the index now. Call on the main thread before running simulations on worker threads
+        /// (Resources.Load must not run there).
+        /// </summary>
+        public void Warm() => GetIndex();
+
+        Index GetIndex()
         {
-            if (_exact != null)
-                return;
-            _exact = new Dictionary<string, StickerSpec>(StringComparer.Ordinal);
-            _templates = new Dictionary<string, StickerDefinition>(StringComparer.Ordinal);
-            _expanded = new Dictionary<string, StickerSpec>(StringComparer.Ordinal);
-            _catalog = new List<StickerSpec>();
+            Index index = _index;
+            if (index != null)
+                return index;
+            lock (_indexLock)
+            {
+                if (_index == null)
+                    _index = BuildIndex();
+                return _index;
+            }
+        }
+
+        Index BuildIndex()
+        {
+            var index = new Index();
+            var templates = new List<StickerDefinition>();
             foreach (StickerDefinition definition in definitions)
             {
                 if (definition == null || string.IsNullOrEmpty(definition.Key))
                     continue;
                 if (definition.NumberTemplate)
                 {
-                    const string placeholder = "{0}";
-                    if (definition.Key.StartsWith(placeholder, StringComparison.Ordinal))
-                        _templates.TryAdd(definition.Key.Substring(placeholder.Length), definition);
+                    templates.Add(definition);
+                    continue;
                 }
-                else
+
+                StickerSpec spec = definition.ToSpec();
+                if (index.Specs.TryAdd(spec.Key, spec))
+                    index.Catalog.Add(spec);
+            }
+
+            // A template stands in for every number category 7..20 that has no definition of its own.
+            foreach (StickerDefinition template in templates)
+            {
+                for (int face = 7; face <= YachtScoreRules.MaxNumberFace; face++)
                 {
-                    StickerSpec spec = definition.ToSpec();
-                    if (_exact.TryAdd(spec.Key, spec))
-                        _catalog.Add(spec);
+                    StickerSpec spec = template.ToSpec(YachtScoreRules.NumberCategory(face));
+                    index.Specs.TryAdd(spec.Key, spec);
                 }
             }
+
+            return index;
         }
 
-        void OnValidate() => _exact = null;
+        void OnValidate() => _index = null;
 
 #if UNITY_EDITOR
         /// <summary>Editor-only setter for tools and tests.</summary>
         public void EditorSet(StickerDefinition[] newDefinitions)
         {
             definitions = newDefinitions ?? Array.Empty<StickerDefinition>();
-            _exact = null;
+            _index = null;
         }
 #endif
     }

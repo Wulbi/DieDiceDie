@@ -5,6 +5,7 @@ using DieDiceDie.Growth;
 using DieDiceDie.Rolls;
 using DieDiceDie.Rolls.Adjust;
 using DieDiceDie.Shop.Offers;
+using DieDiceDie.Stickers;
 using GameLogic.Enum;
 
 namespace DieDiceDie.Sim
@@ -287,6 +288,7 @@ namespace DieDiceDie.Sim
             {
                 MaxDegreeOfParallelism = maxThreads > 0 ? maxThreads : Math.Max(1, Environment.ProcessorCount - 1),
             };
+            StickerDatabase.Load()?.Warm(); // load and index the stickers here, not on a worker thread
             Parallel.For(0, runs, options, i => tallies[i] = Tally(RunSimulator.Run(setupForSeed(firstSeed + i))));
 
             ConditionSummary s = Labeled(condition, bot, policy, shopCondition);

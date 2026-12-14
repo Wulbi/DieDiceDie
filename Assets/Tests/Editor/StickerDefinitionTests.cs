@@ -121,6 +121,20 @@ namespace DieDiceDie.Tests
             Assert.That(unused, Is.Empty, "Rows no StickerDefinition uses: " + string.Join(", ", unused));
         }
 
+        [TestCase(Localization.Korean)]
+        [TestCase(Localization.English)]
+        public void EveryReachableStickerShowsAFilledName(string language)
+        {
+            Localization.Language = language;
+            foreach (StickerId id in StickerCatalog.PoolFor(YachtScoreRules.MaxNumberFace, null))
+            {
+                string name = StickerText.Name(id);
+                Assert.That(name, Is.Not.Empty, id.Key);
+                Assert.That(name, Does.Not.StartWith(NamePrefix), id.Key + " shows its raw key.");
+                Assert.That(name, Does.Not.Contain("{"), id.Key + " left a placeholder unfilled.");
+            }
+        }
+
         [Test]
         public void BasicStickersHaveDistinctNames()
         {
