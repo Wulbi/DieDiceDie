@@ -260,7 +260,7 @@ namespace DieDiceDie.Tests
             }
 
             public int ChooseSlot(IReadOnlyList<YachtPointEnum> cats, ScorecardState sheet, IReadOnlyList<int> values,
-                ExpectedValueEngine engine) => new EvBot().ChooseSlot(cats, sheet, values, engine);
+                int rerollsLeft, ExpectedValueEngine engine) => new EvBot().ChooseSlot(cats, sheet, values, rerollsLeft, engine);
         }
 
         [Test] public void Simulator_RefusesABotHoldingSix()

@@ -51,9 +51,14 @@ namespace DieDiceDie.Decision
 
     /// <summary>
     /// Expected value of keep / reroll / record decisions, shared by the Null AI, the player-side
-    /// DDA and the simulator bot. Scores only through <see cref="ScoreFunction"/>, which must stay a
-    /// pure function for the engine's lifetime (baselines, scores and search results are cached; build
-    /// a new engine when score modifiers change). Not thread-safe.
+    /// DDA and the simulator bot. Scores only through its score function, which must stay a pure
+    /// function for the engine's lifetime (baselines, scores and search results are cached; build a new
+    /// engine when score modifiers or the scorecard change). Not thread-safe; caches are per instance.
+    ///
+    /// Situational engines (stickers that pay by rerolls left or the last open slot) score the stop value
+    /// of a best-slot search with <see cref="ScoreSituation"/>(rerolls left, one open slot): such searches
+    /// keep one stop-value memo per level and score tables per (category, situation). Non-situational
+    /// engines ask every score with <see cref="ScoreSituation.None"/> and keep a single stop-value memo.
     ///
     /// Method: dice with the same faces are interchangeable, so a hand is a multiset per face group.
     /// Rerolls are expanded one die at a time over those multisets (exact) while the rerolled dice
@@ -63,8 +68,9 @@ namespace DieDiceDie.Decision
     ///
     /// Every search value is a pure function of (face groups, target, rerolls left, dice), so search
     /// states are kept across calls: a call with the same face groups and the same target (one
-    /// category, or the same open categories) reuses the states earlier calls computed, and calls with
-    /// the same face groups share one table of category scores. The least recently used searches are
+    /// category, or the same open categories, and for a situational engine whether one slot is open)
+    /// reuses the states earlier calls computed, and calls with the same face groups share one table of
+    /// scores per category and situation. The least recently used searches are
     /// dropped past a memory budget.
     ///
     /// Holds follow <see cref="HoldRules"/>: a reroll keeps at most <see cref="HoldRules.MaxHeldDice"/> dice, at every
@@ -78,16 +84,31 @@ namespace DieDiceDie.Decision
         const int MaxMaskDice = 16;
         static readonly int[] BaselineFaces = { 1, 2, 3, 4, 5, 6 };
 
-        readonly ScoreFunction _score;
+        readonly SituationalScoreFunction _score;
+        readonly bool _situational;
         readonly int _seed;
         readonly int _samples;
         readonly int _exactOutcomeLimit;
         readonly Dictionary<YachtPointEnum, double> _baselines = new Dictionary<YachtPointEnum, double>();
         readonly SolverCache _solvers = new SolverCache();
 
+        /// <summary>An engine whose scores never depend on the situation of recording.</summary>
         public ExpectedValueEngine(ScoreFunction score, EngineSettings settings = null)
+            : this(IgnoreSituation(score), false, settings)
+        {
+        }
+
+        /// <summary>
+        /// When <paramref name="situational"/> is false every score is asked with <see cref="ScoreSituation.None"/>,
+        /// exactly like the <see cref="ScoreFunction"/> constructor. When true, stopping with r rerolls left in a
+        /// best-slot search scores <c>ScoreSituation(r, one open slot)</c>, and <see cref="ChooseSlot(IReadOnlyList{YachtPointEnum}, ScorecardState, IReadOnlyList{int}, int)"/>
+        /// scores each slot with the rerolls left and whether it is the last empty slot. Baselines and one-category
+        /// targets (<see cref="CategoryExpectation"/>) always use <see cref="ScoreSituation.None"/>.
+        /// </summary>
+        public ExpectedValueEngine(SituationalScoreFunction score, bool situational, EngineSettings settings = null)
         {
             _score = score ?? throw new ArgumentNullException(nameof(score));
+            _situational = situational;
             settings ??= new EngineSettings();
             if (settings.Samples < 1)
                 throw new ArgumentOutOfRangeException(nameof(settings), "Samples must be at least 1.");
@@ -98,6 +119,13 @@ namespace DieDiceDie.Decision
             _seed = settings.Seed;
             _samples = settings.Samples;
             _exactOutcomeLimit = settings.ExactOutcomeLimit;
+        }
+
+        static SituationalScoreFunction IgnoreSituation(ScoreFunction score)
+        {
+            if (score == null)
+                throw new ArgumentNullException(nameof(score));
+            return (category, dice, _) => score(category, dice);
         }
 
         /// <summary>
@@ -116,7 +144,7 @@ namespace DieDiceDie.Decision
                 throw new ArgumentException($"At most {MaxMaskDice} dice are supported.", nameof(values));
 
             Search search = SlotSearch(faces, values, open);
-            double stop = search.Solver.Final(search.Encode(values, null));
+            double stop = search.Solver.Final(rerollsLeft, search.Encode(values, null));
             if (rerollsLeft == 0)
                 return new[] { new KeepOption(Filled(n, true), stop) };
 
@@ -153,10 +181,13 @@ namespace DieDiceDie.Decision
             return search.Solver.Value(rerollsLeft, search.Encode(values, null));
         }
 
-        /// <summary>Slot value = score now − <see cref="SlotBaseline"/>. The one approximation all consumers share.</summary>
+        /// <summary>
+        /// Slot value = score now (<see cref="ScoreSituation.None"/>) − <see cref="SlotBaseline"/>. The one
+        /// approximation all consumers share.
+        /// </summary>
         public double SlotValue(YachtPointEnum c, IReadOnlyList<int> values)
         {
-            return _score(c, values) - SlotBaseline(c);
+            return _score(c, values, ScoreSituation.None) - SlotBaseline(c);
         }
 
         /// <summary>Expected score of five D6 aiming only at c with two rerolls; cached per category.</summary>
@@ -174,9 +205,21 @@ namespace DieDiceDie.Decision
             return baseline;
         }
 
-        /// <summary>Highest <see cref="SlotValue"/> among unrecorded slots; ties go to the lower slot index.</summary>
+        /// <summary>The slot to record with no rerolls left.</summary>
         public SlotChoice ChooseSlot(IReadOnlyList<YachtPointEnum> categories, ScorecardState sheet, IReadOnlyList<int> values)
         {
+            return ChooseSlot(categories, sheet, values, 0);
+        }
+
+        /// <summary>
+        /// Highest score − <see cref="SlotBaseline"/> among unrecorded slots; ties go to the lower slot index. A
+        /// situational engine scores each slot with <paramref name="rerollsLeft"/> and whether it is the sheet's
+        /// last empty slot; otherwise with <see cref="ScoreSituation.None"/>.
+        /// </summary>
+        public SlotChoice ChooseSlot(IReadOnlyList<YachtPointEnum> categories, ScorecardState sheet, IReadOnlyList<int> values,
+            int rerollsLeft)
+        {
+            ValidateRerolls(rerollsLeft);
             if (categories == null)
                 throw new ArgumentNullException(nameof(categories));
             if (sheet == null)
@@ -194,7 +237,10 @@ namespace DieDiceDie.Decision
                 if (sheet.GetScore(slot).HasValue)
                     continue;
 
-                int score = _score(categories[slot], values);
+                ScoreSituation situation = _situational
+                    ? new ScoreSituation(rerollsLeft, sheet.IsLastEmptySlot(slot))
+                    : ScoreSituation.None;
+                int score = _score(categories[slot], values, situation);
                 double value = score - SlotBaseline(categories[slot]);
                 if (value > bestValue)
                 {
@@ -212,7 +258,7 @@ namespace DieDiceDie.Decision
 
         /// <summary>
         /// Dice with known[i] == null are rolled now; then rerollsLeft rerolls are spent aiming only at c.
-        /// Returns the expected raw score of c (no baseline).
+        /// Returns the expected raw score of c (no baseline), scored with <see cref="ScoreSituation.None"/>.
         /// </summary>
         public double CategoryExpectation(YachtPointEnum c, IReadOnlyList<int[]> faces, IReadOnlyList<int?> known, int rerollsLeft)
         {
@@ -230,8 +276,9 @@ namespace DieDiceDie.Decision
             if (solver == null)
             {
                 ScoreTable scores = null;
-                solver = _solvers.Add(key, layout, (hand, dice) => scores.Get(hand, dice), _seed, _samples, _exactOutcomeLimit);
-                scores = _solvers.Scores(solver, c, _score);
+                solver = _solvers.Add(key, layout, (level, hand, dice) => scores.Get(hand, dice), false, _seed, _samples,
+                    _exactOutcomeLimit);
+                scores = _solvers.Scores(solver, c, ScoreSituation.None, _score);
             }
 
             var search = new Search(solver, layout.DieGroup);
@@ -263,26 +310,74 @@ namespace DieDiceDie.Decision
                 shown[i] = values[i];
 
             Layout layout = Layout.Of(faces, shown);
-            var key = new SolverKey(TargetKind.BestSlot, categories, layout);
+            // Duplicate slots are still separate slots: the last open slot is one slot, not one category.
+            bool lastOpenSlot = _situational && open.Count == 1;
+            var key = new SolverKey(lastOpenSlot ? TargetKind.LastSlot : TargetKind.BestSlot, categories, layout);
             DiceSolver solver = _solvers.Find(key);
             if (solver == null)
             {
-                var tables = new ScoreTable[categories.Count];
-
-                double Terminal(long hand, int[] dice)
-                {
-                    double best = double.NegativeInfinity;
-                    for (int i = 0; i < tables.Length; i++)
-                        best = Math.Max(best, tables[i].Get(hand, dice) - baselines[i]);
-                    return best;
-                }
-
-                solver = _solvers.Add(key, layout, Terminal, _seed, _samples, _exactOutcomeLimit);
-                for (int i = 0; i < tables.Length; i++)
-                    tables[i] = _solvers.Scores(solver, categories[i], _score);
+                solver = _situational
+                    ? AddSituationalSlotSolver(key, layout, categories, baselines, lastOpenSlot)
+                    : AddSlotSolver(key, layout, categories, baselines);
             }
 
             return new Search(solver, layout.DieGroup);
+        }
+
+        // Stop value = best (score − baseline) over the categories, the same at every level.
+        DiceSolver AddSlotSolver(SolverKey key, Layout layout, List<YachtPointEnum> categories, double[] baselines)
+        {
+            var tables = new ScoreTable[categories.Count];
+
+            double Terminal(int level, long hand, int[] dice)
+            {
+                double best = double.NegativeInfinity;
+                for (int i = 0; i < tables.Length; i++)
+                    best = Math.Max(best, tables[i].Get(hand, dice) - baselines[i]);
+                return best;
+            }
+
+            DiceSolver solver = _solvers.Add(key, layout, Terminal, false, _seed, _samples, _exactOutcomeLimit);
+            for (int i = 0; i < tables.Length; i++)
+                tables[i] = _solvers.Scores(solver, categories[i], ScoreSituation.None, _score);
+            return solver;
+        }
+
+        // Stop value with `level` rerolls left scores ScoreSituation(level, lastOpenSlot); each level gets its own
+        // score tables, made on first use (shared with other searches of these face groups through the cache).
+        DiceSolver AddSituationalSlotSolver(SolverKey key, Layout layout, List<YachtPointEnum> categories, double[] baselines,
+            bool lastOpenSlot)
+        {
+            var tablesByLevel = new List<ScoreTable[]>();
+            DiceSolver solver = null;
+
+            ScoreTable[] TablesAt(int level)
+            {
+                while (tablesByLevel.Count <= level)
+                    tablesByLevel.Add(null);
+                ScoreTable[] tables = tablesByLevel[level];
+                if (tables != null)
+                    return tables;
+
+                var situation = new ScoreSituation(level, lastOpenSlot);
+                tables = new ScoreTable[categories.Count];
+                for (int i = 0; i < tables.Length; i++)
+                    tables[i] = _solvers.Scores(solver, categories[i], situation, _score);
+                tablesByLevel[level] = tables;
+                return tables;
+            }
+
+            double Terminal(int level, long hand, int[] dice)
+            {
+                ScoreTable[] tables = TablesAt(level);
+                double best = double.NegativeInfinity;
+                for (int i = 0; i < tables.Length; i++)
+                    best = Math.Max(best, tables[i].Get(hand, dice) - baselines[i]);
+                return best;
+            }
+
+            solver = _solvers.Add(key, layout, Terminal, true, _seed, _samples, _exactOutcomeLimit);
+            return solver;
         }
 
         static void ValidateHand(IReadOnlyList<int[]> faces, IReadOnlyList<int> values)
@@ -309,10 +404,14 @@ namespace DieDiceDie.Decision
             return array;
         }
 
-        /// <summary>Terminal value of a full hand: its state key and its dice in group order.</summary>
-        delegate double Terminal(long hand, int[] dice);
+        /// <summary>
+        /// Stop value of a full hand with `level` rerolls left: its state key and its dice in group order. Only a
+        /// situational solver passes the real level; the others always ask level 0.
+        /// </summary>
+        delegate double Terminal(int level, long hand, int[] dice);
 
-        enum TargetKind { Category, BestSlot }
+        /// <summary>One category; the best of the open categories; the same with exactly one open slot (situational only).</summary>
+        enum TargetKind { Category, BestSlot, LastSlot }
 
         /// <summary>A cached solver plus this call's die → group map.</summary>
         readonly struct Search
@@ -546,7 +645,7 @@ namespace DieDiceDie.Decision
         }
 
         /// <summary>
-        /// Solvers by key, most recently used last, plus score tables by (face groups, category). On every
+        /// Solvers by key, most recently used last, plus score tables by (face groups, category, situation). On every
         /// lookup the least recently used solvers go while all memos (solvers and score tables, counted
         /// by <see cref="Memo.Cells"/>) pass <see cref="CellBudget"/>; the solver being used is never
         /// dropped. Score tables go with the last solver of their face groups.
@@ -561,8 +660,8 @@ namespace DieDiceDie.Decision
 
             readonly Dictionary<SolverKey, DiceSolver> _solvers = new Dictionary<SolverKey, DiceSolver>();
             readonly List<SolverKey> _recent = new List<SolverKey>();
-            readonly Dictionary<SolverKey, Dictionary<YachtPointEnum, ScoreTable>> _scores =
-                new Dictionary<SolverKey, Dictionary<YachtPointEnum, ScoreTable>>();
+            readonly Dictionary<SolverKey, Dictionary<(YachtPointEnum, ScoreSituation), ScoreTable>> _scores =
+                new Dictionary<SolverKey, Dictionary<(YachtPointEnum, ScoreSituation), ScoreTable>>();
 
             public DiceSolver Find(SolverKey key)
             {
@@ -582,28 +681,30 @@ namespace DieDiceDie.Decision
             }
 
             /// <summary>Makes room, then builds and caches the solver for a key <see cref="Find"/> did not have.</summary>
-            public DiceSolver Add(SolverKey key, Layout layout, Terminal terminal, int seed, int samples, int exactOutcomeLimit)
+            public DiceSolver Add(SolverKey key, Layout layout, Terminal terminal, bool situational, int seed, int samples,
+                int exactOutcomeLimit)
             {
                 Trim(0);
-                var solver = new DiceSolver(SolverKey.Groups(layout), layout, terminal, seed, samples, exactOutcomeLimit);
+                var solver = new DiceSolver(SolverKey.Groups(layout), layout, terminal, situational, seed, samples,
+                    exactOutcomeLimit);
                 _solvers[key] = solver;
                 _recent.Add(key);
                 return solver;
             }
 
-            /// <summary>The score table of category c for the solver's face groups.</summary>
-            public ScoreTable Scores(DiceSolver solver, YachtPointEnum c, ScoreFunction score)
+            /// <summary>The score table of category c in the given situation for the solver's face groups.</summary>
+            public ScoreTable Scores(DiceSolver solver, YachtPointEnum c, ScoreSituation situation, SituationalScoreFunction score)
             {
-                if (!_scores.TryGetValue(solver.GroupsKey, out Dictionary<YachtPointEnum, ScoreTable> byCategory))
+                if (!_scores.TryGetValue(solver.GroupsKey, out Dictionary<(YachtPointEnum, ScoreSituation), ScoreTable> byCategory))
                 {
-                    byCategory = new Dictionary<YachtPointEnum, ScoreTable>();
+                    byCategory = new Dictionary<(YachtPointEnum, ScoreSituation), ScoreTable>();
                     _scores[solver.GroupsKey] = byCategory;
                 }
 
-                if (!byCategory.TryGetValue(c, out ScoreTable table))
+                if (!byCategory.TryGetValue((c, situation), out ScoreTable table))
                 {
-                    table = new ScoreTable(solver.StateCount, dice => score(c, dice));
-                    byCategory[c] = table;
+                    table = new ScoreTable(solver.StateCount, dice => score(c, dice, situation));
+                    byCategory[(c, situation)] = table;
                 }
 
                 return table;
@@ -639,7 +740,7 @@ namespace DieDiceDie.Decision
                 long cells = 0;
                 foreach (DiceSolver solver in _solvers.Values)
                     cells += solver.Cells;
-                foreach (Dictionary<YachtPointEnum, ScoreTable> byCategory in _scores.Values)
+                foreach (Dictionary<(YachtPointEnum, ScoreSituation), ScoreTable> byCategory in _scores.Values)
                 {
                     foreach (ScoreTable table in byCategory.Values)
                         cells += table.Cells;
@@ -666,6 +767,8 @@ namespace DieDiceDie.Decision
             readonly long[] _radixStrides;
             readonly long _stateCount;
             readonly Terminal _terminal;
+            // When true the stop value depends on the level, so Final keeps one memo per level.
+            readonly bool _situational;
             readonly int _seed;
             readonly int _samples;
             readonly int _exactOutcomeLimit;
@@ -674,14 +777,17 @@ namespace DieDiceDie.Decision
             // Reused for every terminal evaluation: score functions are pure, so they do not keep it.
             int[] _dice;
             Memo _final;
+            Memo[] _finals = new Memo[0];
             Memo[] _value = new Memo[0];
             Memo[] _best = new Memo[0];
             Memo[] _keep = new Memo[0];
 
-            public DiceSolver(SolverKey groupsKey, Layout layout, Terminal terminal, int seed, int samples, int exactOutcomeLimit)
+            public DiceSolver(SolverKey groupsKey, Layout layout, Terminal terminal, bool situational, int seed, int samples,
+                int exactOutcomeLimit)
             {
                 GroupsKey = groupsKey;
                 _terminal = terminal;
+                _situational = situational;
                 _seed = seed;
                 _samples = samples;
                 _exactOutcomeLimit = exactOutcomeLimit;
@@ -749,7 +855,7 @@ namespace DieDiceDie.Decision
                 get
                 {
                     long cells = _final?.Cells ?? 0;
-                    foreach (Memo[] memos in new[] { _value, _best, _keep })
+                    foreach (Memo[] memos in new[] { _finals, _value, _best, _keep })
                     {
                         foreach (Memo memo in memos)
                             cells += memo?.Cells ?? 0;
@@ -759,10 +865,10 @@ namespace DieDiceDie.Decision
                 }
             }
 
-            /// <summary>Terminal value of a full hand (stop now).</summary>
-            public double Final(long hand)
+            /// <summary>Terminal value of a full hand (stop now) with `level` rerolls left.</summary>
+            public double Final(int level, long hand)
             {
-                Memo memo = _final ??= new Memo(_stateCount);
+                Memo memo = FinalMemo(level);
                 if (memo.TryGet(hand, out double cached))
                     return cached;
 
@@ -780,22 +886,25 @@ namespace DieDiceDie.Decision
                     }
                 }
 
-                double value = _terminal(hand, dice);
+                double value = _terminal(_situational ? level : 0, hand, dice);
                 memo.Set(hand, value);
                 return value;
             }
+
+            // Non-situational stop values do not depend on the level: one memo serves them all.
+            Memo FinalMemo(int level) => _situational ? MemoAt(ref _finals, level) : _final ??= new Memo(_stateCount);
 
             /// <summary>Value of a full hand with `level` rerolls left: stop, or the best strict keep of at most <see cref="HoldRules.MaxHeldDice"/> dice.</summary>
             public double Value(int level, long hand)
             {
                 if (level == 0)
-                    return Final(hand);
+                    return Final(0, hand);
 
                 Memo memo = MemoAt(ref _value, level);
                 if (memo.TryGet(hand, out double cached))
                     return cached;
 
-                double value = Math.Max(Final(hand), BestSub(level, hand));
+                double value = Math.Max(Final(level, hand), BestSub(level, hand));
                 memo.Set(hand, value);
                 return value;
             }
@@ -888,7 +997,7 @@ namespace DieDiceDie.Decision
                 long stride = _strides[first];
                 // Children are full hands when one die is left to roll: look them up in the memo of
                 // Value(level − 1) (Final's memo at level 1) before computing.
-                Memo full = unknown > 1 ? null : level == 1 ? _final ??= new Memo(_stateCount) : MemoAt(ref _value, level - 1);
+                Memo full = unknown > 1 ? null : level == 1 ? FinalMemo(0) : MemoAt(ref _value, level - 1);
                 double sum = 0;
                 for (int v = 0; v < group.K; v++)
                 {

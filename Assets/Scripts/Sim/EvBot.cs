@@ -35,9 +35,9 @@ namespace DieDiceDie.Sim
         }
 
         public int ChooseSlot(IReadOnlyList<YachtPointEnum> cats, ScorecardState sheet, IReadOnlyList<int> values,
-            ExpectedValueEngine engine)
+            int rerollsLeft, ExpectedValueEngine engine)
         {
-            return engine.ChooseSlot(cats, sheet, values).Slot;
+            return engine.ChooseSlot(cats, sheet, values, rerollsLeft).Slot;
         }
     }
 }

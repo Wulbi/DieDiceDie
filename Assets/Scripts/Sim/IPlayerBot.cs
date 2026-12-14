@@ -16,8 +16,11 @@ namespace DieDiceDie.Sim
         bool[] ChooseKeep(IReadOnlyList<int[]> faces, IReadOnlyList<int> values, int rerollsLeft,
             IReadOnlyList<YachtPointEnum> open, ExpectedValueEngine engine);
 
-        /// <summary>An unrecorded slot index of <paramref name="sheet"/> to record the final dice in.</summary>
+        /// <summary>
+        /// An unrecorded slot index of <paramref name="sheet"/> to record the final dice in, with
+        /// <paramref name="rerollsLeft"/> rerolls still unspent (stickers may pay for them).
+        /// </summary>
         int ChooseSlot(IReadOnlyList<YachtPointEnum> cats, ScorecardState sheet, IReadOnlyList<int> values,
-            ExpectedValueEngine engine);
+            int rerollsLeft, ExpectedValueEngine engine);
     }
 }

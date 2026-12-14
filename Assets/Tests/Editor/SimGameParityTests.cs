@@ -65,7 +65,9 @@ namespace DieDiceDie.Tests
             PlayerLoadout player = s.Player;
             List<ICategoryScoreModifier> modifiers = StickerModifiers.Build(player.Stickers);
             var evaluator = new YachtScoreEvaluator(() => modifiers);
-            var playerEngine = new ExpectedValueEngine(ScoreFunctions.From(evaluator));
+            // As GameManager.PlayerEngine.
+            var playerEngine = new ExpectedValueEngine(ScoreFunctions.Situational(evaluator, player.Categories),
+                StickerTotals.Of(player.Stickers).UsesSituation);
             var nullEngine = new ExpectedValueEngine(ScoreFunctions.Plain());
             List<int[]> nullFaces = band.DiceFaceValues();
             IReadOnlyList<YachtPointEnum> nullCategories = band.Categories;
@@ -121,8 +123,9 @@ namespace DieDiceDie.Tests
                         keep = s.Bot.ChooseKeep(faces, values, rerollsRemaining, open, playerEngine);
                 }
 
-                int slot = s.Bot.ChooseSlot(player.Categories, playerSheet, values, playerEngine);
-                ScoreResult score = evaluator.Evaluate(new ScoreContext(player.Categories[slot], values));
+                int slot = s.Bot.ChooseSlot(player.Categories, playerSheet, values, rerollsRemaining, playerEngine);
+                ScoreResult score = evaluator.Evaluate(new ScoreContext(player.Categories[slot], values, rerollsRemaining,
+                    playerSheet.IsLastEmptySlot(slot), player.Categories));
                 Assert.That(score.IsValid, Is.True);
                 Assert.That(playerSheet.TryRecord(slot, score.DisplayScore, score.BaseScore), Is.True);
 

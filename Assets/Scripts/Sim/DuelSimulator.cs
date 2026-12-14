@@ -64,9 +64,14 @@ namespace DieDiceDie.Sim
             PlayerLoadout player = s.Player;
             SimBand band = s.Band;
 
-            List<ICategoryScoreModifier> modifiers = StickerModifiers.Build(player.Stickers);
-            ScoreFunction playerScore = ScoreFunctions.From(new YachtScoreEvaluator(() => modifiers));
-            var playerEngine = new ExpectedValueEngine(playerScore);
+            // Built here, before any scoring: score functions never look stickers up themselves (sims run in parallel).
+            StickerTotals stickers = StickerTotals.Of(player.Stickers);
+            var modifiers = new List<ICategoryScoreModifier>();
+            stickers.CopyModifiersTo(modifiers);
+            // As GameManager.PlayerEngine: the player's card is fixed for the duel, so the copied scorecard stays right.
+            SituationalScoreFunction playerScore =
+                ScoreFunctions.Situational(new YachtScoreEvaluator(() => modifiers), player.Categories);
+            var playerEngine = new ExpectedValueEngine(playerScore, stickers.UsesSituation);
             ScoreFunction diceScore = ScoreFunctions.Plain();
             var nullEngine = new ExpectedValueEngine(diceScore);
 
@@ -110,8 +115,8 @@ namespace DieDiceDie.Sim
             return record;
         }
 
-        static void PlayPlayerTurn(DuelSetup s, TurnStartReading start, ScoreFunction score, ScoreFunction diceScore,
-            ExpectedValueEngine engine, DuelRecord record)
+        static void PlayPlayerTurn(DuelSetup s, TurnStartReading start, SituationalScoreFunction score,
+            ScoreFunction diceScore, ExpectedValueEngine engine, DuelRecord record)
         {
             PlayerLoadout player = s.Player;
             IReadOnlyList<int[]> faces = player.DiceFaces;
@@ -133,6 +138,8 @@ namespace DieDiceDie.Sim
             int rerollLimit = player.RerollLimit;
             // RerollsRemaining = rolls left this turn including this one (the game's and the planner's scale).
             RollPlayer(s, start, faces, all, values, rerollLimit + 1, intent, record);
+            // Rerolls still unspent when the dice are recorded (the game's RerollsRemaining after its last roll).
+            int unspent = 0;
             for (int used = 0; used < rerollLimit; used++)
             {
                 int rerollsLeft = rerollLimit - used;
@@ -151,15 +158,22 @@ namespace DieDiceDie.Sim
                     throw new InvalidOperationException(
                         $"The bot held {keep.Length - rolling.Count} dice; at most {HoldRules.MaxHeldDice} may be held for a reroll.");
                 if (rolling.Count == 0)
+                {
+                    unspent = rerollsLeft;
                     break;
+                }
+
                 RollPlayer(s, start, faces, rolling, values, rerollsLeft, intent, record);
             }
 
-            int chosen = s.Bot.ChooseSlot(player.Categories, sheet, values, engine);
+            int chosen = s.Bot.ChooseSlot(player.Categories, sheet, values, unspent, engine);
             if (chosen < 0 || chosen >= sheet.SlotCount || sheet.GetScore(chosen).HasValue)
                 throw new InvalidOperationException($"The bot chose slot {chosen}, which is not an open slot.");
-            // Stickers change the score but never the dice score the bonus is judged on.
-            sheet.TryRecord(chosen, score(player.Categories[chosen], values), diceScore(player.Categories[chosen], values));
+            // Scored as the game records it: rerolls left and whether this is the last empty slot. Stickers change
+            // the score but never the dice score the bonus is judged on.
+            var situation = new ScoreSituation(unspent, sheet.IsLastEmptySlot(chosen));
+            sheet.TryRecord(chosen, score(player.Categories[chosen], values, situation),
+                diceScore(player.Categories[chosen], values));
         }
 
         static void RollPlayer(DuelSetup s, TurnStartReading start, IReadOnlyList<int[]> faces, List<int> rolling,

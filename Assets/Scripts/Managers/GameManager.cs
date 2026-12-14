@@ -341,6 +341,7 @@ public class GameManager : MonoBehaviour
         turnsPerLoop = _activeYachtPointTypes.Count;
         _scorecard = turnsPerLoop > 0 ? new ScorecardState(turnsPerLoop) : null;
         ApplySubtotalBonus(_scorecard, _activeYachtPointTypes);
+        InvalidatePlayerEngine();
     }
 
     /// <summary>A paid use of the number pencil: writes <paramref name="number"/> into the slot.</summary>
@@ -367,6 +368,7 @@ public class GameManager : MonoBehaviour
         YachtPointEnum previous = _activeYachtPointTypes[slotIndex];
         _activeYachtPointTypes[slotIndex] = category;
         ApplySubtotalBonus(_scorecard, _activeYachtPointTypes);
+        InvalidatePlayerEngine();
         WriteShopLog("pencil_number", slotIndex.ToString(), YachtScoreRules.GetLogName(previous),
             YachtScoreRules.GetLogName(category));
         YachtPointTypesChanged?.Invoke();
@@ -413,6 +415,7 @@ public class GameManager : MonoBehaviour
         YachtPointEnum previousType = _activeYachtPointTypes[slotIndex];
         _activeYachtPointTypes[slotIndex] = newType;
         ApplySubtotalBonus(_scorecard, _activeYachtPointTypes);
+        InvalidatePlayerEngine();
         WriteShopLog("pencil_special", slotIndex.ToString(), YachtScoreRules.GetLogName(previousType),
             YachtScoreRules.GetLogName(newType));
         YachtPointTypesChanged?.Invoke();
@@ -470,6 +473,7 @@ public class GameManager : MonoBehaviour
             return false;
 
         stickerBoard?.Apply(id);
+        InvalidatePlayerEngine();
         _maxRerollsPerTurn = ComputeMaxRerolls();
         RefillRerolls();
         StickerPrinterChanged?.Invoke();
@@ -741,8 +745,15 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    /// <summary>The player's expected-value engine (sticker modifiers included); rebuilt each duel as stickers change in the shop.</summary>
-    ExpectedValueEngine PlayerEngine => _playerEngine ??= new ExpectedValueEngine(ScoreFunctions.From(_scoreEvaluator));
+    /// <summary>
+    /// The player's expected-value engine: sticker modifiers, the scorecard's categories (copied when built) and, with
+    /// stickers that pay by rerolls left or the last slot, the situation of recording. Cached; dropped by
+    /// <see cref="InvalidatePlayerEngine"/> whenever stickers or the scorecard's categories change.
+    /// </summary>
+    ExpectedValueEngine PlayerEngine => _playerEngine ??= new ExpectedValueEngine(
+        ScoreFunctions.Situational(_scoreEvaluator, _activeYachtPointTypes), AppliedStickers.UsesSituation);
+
+    void InvalidatePlayerEngine() => _playerEngine = null;
 
     ExpectedValueEngine NullEngine => _nullEngine ??= new ExpectedValueEngine(ScoreFunctions.Plain());
 
@@ -1206,7 +1217,7 @@ public class GameManager : MonoBehaviour
         _scorecard?.Reset();
         _opponentScorecard?.Reset();
         // Stickers may have changed in the shop: the player's engine scores with the current ones.
-        _playerEngine = null;
+        InvalidatePlayerEngine();
         _nullDecisions = 0;
         _nullSubOptimal = 0;
         _nullEvLoss = 0;

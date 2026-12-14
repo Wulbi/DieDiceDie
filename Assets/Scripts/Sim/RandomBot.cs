@@ -32,7 +32,7 @@ namespace DieDiceDie.Sim
         }
 
         public int ChooseSlot(IReadOnlyList<YachtPointEnum> cats, ScorecardState sheet, IReadOnlyList<int> values,
-            ExpectedValueEngine engine)
+            int rerollsLeft, ExpectedValueEngine engine)
         {
             var open = new List<int>();
             for (int slot = 0; slot < sheet.SlotCount; slot++)
