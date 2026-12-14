@@ -7,14 +7,16 @@ using UnityEngine;
 public class StickerArtTests
 {
     // 29 basic stickers, 28 clean sprites: only the shop discount sticker borrows art (the credit purse).
+    // The six condition stickers after them borrow art too, so this checks the first 29 only.
     [Test]
     public void BasicCatalogUsesAll28CleanSprites_OnlyDiscountShares()
     {
-        Assert.That(StickerCatalog.All.Count, Is.EqualTo(29));
+        Assert.That(StickerCatalog.All.Count, Is.EqualTo(35));
         var sprites = new HashSet<Sprite>();
         var textures = new HashSet<Texture2D>();
-        foreach (StickerId id in StickerCatalog.All)
+        for (int i = 0; i < 29; i++)
         {
+            StickerId id = StickerCatalog.All[i];
             Sprite sprite = StickerArt.SpriteFor(id);
             Assert.That(sprite, Is.Not.Null, id.Key);
             Assert.That(sprite.texture.width, Is.EqualTo(sprite.texture.height));
@@ -32,7 +34,7 @@ public class StickerArtTests
     public void EveryReachableStickerHasMatchingTextureAndUnclippedUv()
     {
         var pool = StickerCatalog.PoolFor(20, null);
-        Assert.That(pool.Count, Is.EqualTo(57), "29 basic + flat/mult for 7..20");
+        Assert.That(pool.Count, Is.EqualTo(63), "35 basic + flat/mult for 7..20");
         foreach (StickerId id in pool)
         {
             Sprite sprite = StickerArt.SpriteFor(id);

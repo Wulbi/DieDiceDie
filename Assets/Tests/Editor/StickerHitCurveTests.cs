@@ -19,8 +19,8 @@ public class StickerHitCurveTests
     [Test]
     public void None_FirstPrint_MatchesAnalytic()
     {
-        // Top tier = 4 stickers of 29; P(at least one in 3 draws) = 1 - C(25,3)/C(29,3).
-        double expected = 1.0 - (25.0 * 24 * 23) / (29.0 * 28 * 27);
+        // Top tier = 4 stickers of 35; P(at least one in 3 draws) = 1 - C(31,3)/C(35,3).
+        double expected = 1.0 - (31.0 * 30 * 29) / (35.0 * 34 * 33);
         Assert.That(Curve(StickerModules.None, 0)[0], Is.EqualTo(expected).Within(0.015));
     }
 

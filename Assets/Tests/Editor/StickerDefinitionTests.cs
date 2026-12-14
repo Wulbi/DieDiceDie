@@ -160,6 +160,8 @@ namespace DieDiceDie.Tests
             foreach (StickerDefinition d in Database.Definitions)
             {
                 StickerSpec spec = SpecOf(d);
+                if (spec.Key.StartsWith("cond.", StringComparison.Ordinal))
+                    continue; // the condition stickers are checked by NewStickers_* below
                 YachtPointEnum c = spec.Category;
                 string n = d.name;
                 switch (KindOf(spec))
@@ -284,6 +286,22 @@ namespace DieDiceDie.Tests
             foreach (StickerDefinition d in Database.Definitions)
                 Assert.That(Localization.Has(d.DescriptionKey), Is.True,
                     $"{d.name}: '{d.DescriptionKey}' is not in Strings.xlsx.");
+        }
+
+        [TestCase("cond.rerolls_1.mult", "리롤이 1개 이상 남았을 때 기록하면 점수 ×1.2", "Record with 1+ rerolls left: score ×1.2")]
+        [TestCase("cond.rerolls_2.mult", "리롤이 2개 이상 남았을 때 기록하면 점수 ×1.5", "Record with 2+ rerolls left: score ×1.5")]
+        [TestCase("cond.rerolls_3.mult", "리롤이 3개 이상 남았을 때 기록하면 점수 ×2", "Record with 3+ rerolls left: score ×2")]
+        [TestCase("cond.last_slot.mult", "마지막 빈칸 점수 ×2", "Last empty slot: score ×2")]
+        [TestCase("cond.all_number.total", "점수표가 전부 숫자칸이면 합계 ×1.5", "All-number scorecard: total ×1.5")]
+        [TestCase("cond.six_x3.flat", "점수를 낸 주사위에 6이(가) 3개 이상이면 +10", "3+ scoring 6s: +10")]
+        public void NewStickers_DescribeWithTheirNumbers(string key, string ko, string en)
+        {
+            StickerId id = StickerId.FromKey(key);
+            Assert.That(id.Spec, Is.Not.Null, key);
+            Localization.Language = Localization.Korean;
+            Assert.That(StickerText.Describe(id), Is.EqualTo(ko), key);
+            Localization.Language = Localization.English;
+            Assert.That(StickerText.Describe(id), Is.EqualTo(en), key);
         }
     }
 }

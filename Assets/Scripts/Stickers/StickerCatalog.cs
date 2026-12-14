@@ -5,7 +5,10 @@ namespace DieDiceDie.Stickers
 {
     public static class StickerCatalog
     {
+        // Rebuilt whenever the database publishes a new index (its Catalog list is replaced with it),
+        // so a database edit or swap is seen without a domain reload.
         static StickerId[] _all;
+        static IReadOnlyList<StickerSpec> _allSource;
 
         /// <summary>The base catalog: the database's non-template stickers in array order.</summary>
         public static IReadOnlyList<StickerId> All => AllStickers;
@@ -14,15 +17,18 @@ namespace DieDiceDie.Stickers
         {
             get
             {
-                if (_all != null)
-                    return _all;
                 StickerDatabase database = StickerDatabase.Load();
                 if (database == null)
                     return System.Array.Empty<StickerId>();
-                var list = new List<StickerId>(database.Catalog.Count);
-                foreach (StickerSpec spec in database.Catalog)
+                IReadOnlyList<StickerSpec> catalog = database.Catalog;
+                StickerId[] cached = _all;
+                if (cached != null && ReferenceEquals(_allSource, catalog))
+                    return cached;
+                var list = new List<StickerId>(catalog.Count);
+                foreach (StickerSpec spec in catalog)
                     list.Add(StickerId.FromKey(spec.Key));
                 _all = list.ToArray();
+                _allSource = catalog;
                 return _all;
             }
         }

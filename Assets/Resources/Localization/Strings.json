@@ -1109,6 +1109,56 @@
             "key": "ui.settings.dialogue_heading",
             "ko": "대사",
             "en": "Dialogue"
+        },
+        {
+            "key": "sticker.name.saved_roll_1",
+            "ko": "아낀 한 수 I",
+            "en": "Saved Roll I"
+        },
+        {
+            "key": "sticker.name.saved_roll_2",
+            "ko": "아낀 한 수 II",
+            "en": "Saved Roll II"
+        },
+        {
+            "key": "sticker.name.saved_roll_3",
+            "ko": "아낀 한 수 III",
+            "en": "Saved Roll III"
+        },
+        {
+            "key": "sticker.name.final_mark",
+            "ko": "마지막 표식",
+            "en": "Final Mark"
+        },
+        {
+            "key": "sticker.name.number_kingdom",
+            "ko": "숫자의 왕국",
+            "en": "Kingdom of Numbers"
+        },
+        {
+            "key": "sticker.name.six_pack",
+            "ko": "여섯의 무리",
+            "en": "Pack of Sixes"
+        },
+        {
+            "key": "sticker.desc.rerolls_mult",
+            "ko": "리롤이 {0}개 이상 남았을 때 기록하면 점수 ×{1}",
+            "en": "Record with {0}+ rerolls left: score ×{1}"
+        },
+        {
+            "key": "sticker.desc.last_slot_mult",
+            "ko": "마지막 빈칸 점수 ×{0}",
+            "en": "Last empty slot: score ×{0}"
+        },
+        {
+            "key": "sticker.desc.all_number_total",
+            "ko": "점수표가 전부 숫자칸이면 합계 ×{0}",
+            "en": "All-number scorecard: total ×{0}"
+        },
+        {
+            "key": "sticker.desc.face_count_flat",
+            "ko": "점수를 낸 주사위에 {0}이(가) {1}개 이상이면 +{2}",
+            "en": "{1}+ scoring {0}s: +{2}"
         }
     ]
 }

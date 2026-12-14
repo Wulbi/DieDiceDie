@@ -60,6 +60,7 @@ namespace DieDiceDie
             {
                 GameManager.Instance.TopValuesChanged += RefreshDisplay;
                 GameManager.Instance.CategoryScoresChanged += RefreshDisplay;
+                GameManager.Instance.RerollsChanged += RefreshDisplay;
 
                 if (GameManager.Instance.Stickers != null)
                     GameManager.Instance.Stickers.ModifiersChanged += RefreshDisplay;
@@ -84,6 +85,7 @@ namespace DieDiceDie
 
             GameManager.Instance.TopValuesChanged -= RefreshDisplay;
             GameManager.Instance.CategoryScoresChanged -= RefreshDisplay;
+            GameManager.Instance.RerollsChanged -= RefreshDisplay;
 
             if (GameManager.Instance.Stickers != null)
                 GameManager.Instance.Stickers.ModifiersChanged -= RefreshDisplay;

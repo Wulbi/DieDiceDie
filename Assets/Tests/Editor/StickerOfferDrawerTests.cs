@@ -25,7 +25,7 @@ public class StickerOfferDrawerTests
     {
         var p = StickerTestProfiles.RunStart();
         var pool = StickerCatalog.PoolFor(8, StickerTestProfiles.Original);
-        Assert.AreEqual(29 + 4, pool.Count);
+        Assert.AreEqual(35 + 4, pool.Count);
         var seen = new HashSet<StickerId>();
         for (int seed = 0; seed < 300; seed++)
             foreach (var id in StickerOfferDrawer.Draw(p, 0, null, Default, new Random(seed), pool).Shown)
@@ -102,7 +102,7 @@ public class StickerOfferDrawerTests
         foreach (var id in StickerCatalog.All)
         {
             counts.TryGetValue(id, out int c);
-            Assert.AreEqual(1.0 / 29, (double)c / n, 0.006, id.Key);
+            Assert.AreEqual(1.0 / 35, (double)c / n, 0.006, id.Key);
         }
     }
 
@@ -130,8 +130,8 @@ public class StickerOfferDrawerTests
         var p = StickerTestProfiles.PencilTwoSlots();
         var t = new StickerTuning { modules = StickerModules.None };
         var print = StickerOfferDrawer.Draw(p, 0, null, t, new Random(3));
-        Assert.AreEqual(4.0 / 29, print.TopProbBase, 1e-9);
-        Assert.AreEqual(4.0 / 29, print.TopProbFinal, 1e-9);
+        Assert.AreEqual(4.0 / 35, print.TopProbBase, 1e-9);
+        Assert.AreEqual(4.0 / 35, print.TopProbFinal, 1e-9);
     }
 
     [Test]
@@ -147,7 +147,7 @@ public class StickerOfferDrawerTests
         foreach (var id in StickerCatalog.All) total += StickerOfferDrawer.WeightOf(id, p, 1, id.Equals(StickerId.Flat(YachtPointEnum.CHOICE)) ? 1 : 0, Default);
         for (int i = 0; i < 3; i++)
         {
-            Assert.AreEqual(10.0 / 290, print.BaseProbs[i], 1e-9);
+            Assert.AreEqual(10.0 / 350, print.BaseProbs[i], 1e-9);
             double w = StickerOfferDrawer.WeightOf(print.Shown[i], p, 1, rej.TryGetValue(print.Shown[i], out int r) ? r : 0, Default);
             Assert.AreEqual(w / total, print.FinalProbs[i], 1e-9);
         }

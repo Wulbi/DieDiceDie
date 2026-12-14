@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 59897c6a4b1c77f47ab008b04a6ced84, type: 3}
+  m_Name: Cond_Rerolls3
+  m_EditorClassIdentifier: DieDiceDie::DieDiceDie.Stickers.StickerDefinition
+  numberTemplate: 0
+  sprite: {fileID: 21300000, guid: 3f42b014b3fd21d45b5d65e94b51d5bb, type: 3}
+  nameKey: sticker.name.saved_roll_3
+  key: cond.rerolls_3.mult
+  conditions:
+  - rid: 4746773425229136339
+  reward:
+    rid: 4746773425229136340
+  descriptionKey: sticker.desc.rerolls_mult
+  references:
+    version: 2
+    RefIds:
+    - rid: 4746773425229136339
+      type: {class: RerollsRemainingAtLeastCondition, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        count: 3
+    - rid: 4746773425229136340
+      type: {class: SlotMultReward, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        factor: 2

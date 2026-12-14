@@ -7,9 +7,9 @@ using NUnit.Framework;
 public class StickerCatalogTests
 {
     [Test]
-    public void Catalog_Has29UniqueStickers()
+    public void Catalog_Has35UniqueStickers()
     {
-        Assert.AreEqual(29, StickerCatalog.All.Count);
+        Assert.AreEqual(35, StickerCatalog.All.Count);
         var keys = new HashSet<string>();
         int common = 0;
         foreach (var id in StickerCatalog.All)
@@ -17,7 +17,7 @@ public class StickerCatalogTests
             Assert.IsTrue(keys.Add(id.Key), "duplicate key " + id.Key);
             if (id.IsCommon) common++;
         }
-        Assert.AreEqual(5, common);
+        Assert.AreEqual(11, common, "5 common effects + 6 condition stickers carry no category");
         Assert.AreEqual("ONES.flat", StickerCatalog.All[0].Key);
         Assert.AreEqual("ONES.mult", StickerCatalog.All[1].Key);
         Assert.AreEqual("common.free_reprint", StickerCatalog.All[24].Key);
@@ -25,8 +25,40 @@ public class StickerCatalogTests
         Assert.AreEqual("common.shop_discount", StickerCatalog.All[28].Key);
     }
 
+    static readonly string[] NewKeys =
+    {
+        "cond.rerolls_1.mult", "cond.rerolls_2.mult", "cond.rerolls_3.mult",
+        "cond.last_slot.mult", "cond.all_number.total", "cond.six_x3.flat",
+    };
+
     [Test]
-    public void Catalog_HasDiscountSticker() => Assert.AreEqual(29, StickerCatalog.All.Count);
+    public void Catalog_EndsWithNewStickers()
+    {
+        Assert.That(StickerCatalog.All.Skip(29).Select(id => id.Key), Is.EqualTo(NewKeys));
+    }
+
+    [Test]
+    public void Catalog_FollowsADatabaseSwap()
+    {
+        StickerDatabase database = StickerDatabase.Load();
+        StickerDefinition[] original = database.Definitions.ToArray();
+        int before = StickerCatalog.All.Count;
+        try
+        {
+            database.EditorSet(original.Take(3).ToArray());
+            Assert.That(StickerCatalog.All.Count, Is.EqualTo(3));
+        }
+        finally
+        {
+            database.EditorSet(original);
+        }
+
+        Assert.That(StickerCatalog.All.Count, Is.EqualTo(before));
+    }
+
+    [Test]
+    public void Catalog_HasDiscountSticker() =>
+        Assert.That(StickerCatalog.All.Select(id => id.Key), Does.Contain(StickerKeys.ShopDiscount));
 
     [Test]
     public void Discount_HasOwnKeyAndText()
@@ -105,9 +137,9 @@ public class StickerCatalogTests
     public void AllD6PoolUnchanged()
     {
         var pool = StickerCatalog.PoolFor(6, StickerTestProfiles.Original);
-        Assert.AreEqual(29, pool.Count);
-        for (int i = 0; i < 29; i++) Assert.AreEqual(StickerCatalog.All[i], pool[i]);
-        Assert.AreEqual(29, StickerCatalog.PoolFor(6, null).Count);
+        Assert.AreEqual(35, pool.Count);
+        for (int i = 0; i < 35; i++) Assert.AreEqual(StickerCatalog.All[i], pool[i]);
+        Assert.AreEqual(35, StickerCatalog.PoolFor(6, null).Count);
     }
 
     [Test]

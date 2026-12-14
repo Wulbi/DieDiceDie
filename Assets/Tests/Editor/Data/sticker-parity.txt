@@ -1,4 +1,4 @@
-catalog: ONES.flat ONES.mult TWOS.flat TWOS.mult THREES.flat THREES.mult FOURS.flat FOURS.mult FIVES.flat FIVES.mult SIXES.flat SIXES.mult CHOICE.flat CHOICE.mult FOURKIND.flat FOURKIND.mult FULLHOUSE.flat FULLHOUSE.mult SSTRAIGHT.flat SSTRAIGHT.mult LSTRAIGHT.flat LSTRAIGHT.mult YACHT.flat YACHT.mult common.free_reprint common.credit_gain common.dice_reroll common.all_flat common.shop_discount
+catalog: ONES.flat ONES.mult TWOS.flat TWOS.mult THREES.flat THREES.mult FOURS.flat FOURS.mult FIVES.flat FIVES.mult SIXES.flat SIXES.mult CHOICE.flat CHOICE.mult FOURKIND.flat FOURKIND.mult FULLHOUSE.flat FULLHOUSE.mult SSTRAIGHT.flat SSTRAIGHT.mult LSTRAIGHT.flat LSTRAIGHT.mult YACHT.flat YACHT.mult common.free_reprint common.credit_gain common.dice_reroll common.all_flat common.shop_discount cond.rerolls_1.mult cond.rerolls_2.mult cond.rerolls_3.mult cond.last_slot.mult cond.all_number.total cond.six_x3.flat
 score ONES.flat [1,1,1,2,3]: ONES=8 TWOS=2 THREES=3 FOURS=0 FIVES=0 SIXES=0 CHOICE=8 FOURKIND=0 FULLHOUSE=0 SSTRAIGHT=0 LSTRAIGHT=0 YACHT=0 NUM7=0 NUM20=0
 score ONES.flat [6,6,6,5,5]: ONES=0 TWOS=0 THREES=0 FOURS=0 FIVES=10 SIXES=18 CHOICE=28 FOURKIND=0 FULLHOUSE=28 SSTRAIGHT=0 LSTRAIGHT=0 YACHT=0 NUM7=0 NUM20=0
 score ONES.flat [2,3,4,5,6]: ONES=0 TWOS=2 THREES=3 FOURS=4 FIVES=5 SIXES=6 CHOICE=20 FOURKIND=0 FULLHOUSE=0 SSTRAIGHT=15 LSTRAIGHT=30 YACHT=0 NUM7=0 NUM20=0
@@ -301,13 +301,13 @@ duel seed=2 player=147 null=60 outcome=1
 duel seed=3 player=138 null=48 outcome=1
 duel seed=4 player=142 null=57 outcome=1
 duel seed=5 player=148 null=57 outcome=1
-offer seed=1 shown=FOURS.mult,TWOS.mult,FOURKIND.flat topFinal=0.21621621621621623
-offer seed=2 shown=YACHT.flat,SIXES.flat,THREES.mult topFinal=0.21621621621621623
-offer seed=3 shown=FIVES.flat,LSTRAIGHT.flat,common.free_reprint topFinal=0.21621621621621623
-offer seed=4 shown=YACHT.mult,common.shop_discount,FOURKIND.flat topFinal=0.21621621621621623
-offer seed=5 shown=FIVES.mult,FIVES.flat,FOURS.mult topFinal=0.21621621621621623
-offer seed=6 shown=YACHT.mult,FOURKIND.mult,common.all_flat topFinal=0.21621621621621623
-offer seed=7 shown=SIXES.flat,common.free_reprint,SSTRAIGHT.flat topFinal=0.21621621621621623
-offer seed=8 shown=common.credit_gain,THREES.mult,SIXES.flat topFinal=0.21621621621621623
-offer seed=9 shown=SIXES.mult,CHOICE.mult,TWOS.flat topFinal=0.21621621621621623
-offer seed=10 shown=common.all_flat,LSTRAIGHT.mult,LSTRAIGHT.flat topFinal=0.21621621621621623
+offer seed=1 shown=FIVES.flat,THREES.flat,FOURKIND.mult topFinal=0.18604651162790697
+offer seed=2 shown=common.credit_gain,CHOICE.flat,THREES.mult topFinal=0.18604651162790697
+offer seed=3 shown=FIVES.mult,YACHT.mult,cond.rerolls_1.mult topFinal=0.18604651162790697
+offer seed=4 shown=common.all_flat,cond.six_x3.flat,FULLHOUSE.mult topFinal=0.18604651162790697
+offer seed=5 shown=SIXES.mult,FIVES.mult,FIVES.flat topFinal=0.18604651162790697
+offer seed=6 shown=cond.rerolls_1.mult,SSTRAIGHT.flat,cond.all_number.total topFinal=0.18604651162790697
+offer seed=7 shown=CHOICE.flat,cond.rerolls_1.mult,YACHT.flat topFinal=0.18604651162790697
+offer seed=8 shown=cond.rerolls_2.mult,THREES.mult,CHOICE.flat topFinal=0.18604651162790697
+offer seed=9 shown=FOURKIND.flat,FOURKIND.mult,TWOS.flat topFinal=0.18604651162790697
+offer seed=10 shown=cond.last_slot.mult,YACHT.mult,common.free_reprint topFinal=0.18604651162790697

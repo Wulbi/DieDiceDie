@@ -35,13 +35,17 @@ namespace DieDiceDie.Tests
             return band;
         }
 
-        static DuelSetup Setup(int seed, string condition, int duel, Func<IPlayerBot> bot)
+        static DuelSetup Setup(int seed, string condition, int duel, Func<IPlayerBot> bot, string[] stickerKeys = null)
         {
             var dda = new DdaTuning();
+            PlayerLoadout player = PlayerLoadout.Start();
+            if (stickerKeys != null)
+                foreach (string key in stickerKeys)
+                    player.Stickers.Add(StickerId.FromKey(key));
             var band = SimBands.Pick(SimBands.Default(), duel, new System.Random(0));
             return new DuelSetup
             {
-                Player = PlayerLoadout.Start(),
+                Player = player,
                 Band = band,
                 Condition = RollConditions.Create(condition, dda),
                 Dda = dda,
@@ -145,10 +149,10 @@ namespace DieDiceDie.Tests
             return side;
         }
 
-        static void AssertSameDuel(int seed, string condition, int duel, Func<IPlayerBot> bot)
+        static void AssertSameDuel(int seed, string condition, int duel, Func<IPlayerBot> bot, string[] stickerKeys = null)
         {
-            DuelRecord sim = DuelSimulator.Play(Setup(seed, condition, duel, bot));
-            GameSide game = PlayGameOrder(Setup(seed, condition, duel, bot), AssetBand(duel));
+            DuelRecord sim = DuelSimulator.Play(Setup(seed, condition, duel, bot, stickerKeys));
+            GameSide game = PlayGameOrder(Setup(seed, condition, duel, bot, stickerKeys), AssetBand(duel));
             string where = $"seed {seed}, {condition}, duel {duel}";
 
             Assert.AreEqual(sim.Rolls.Count, game.Rolls.Count, where + ": roll count");
@@ -181,6 +185,20 @@ namespace DieDiceDie.Tests
             {
                 AssertSameDuel(seed, condition, 1, () => new EvBot());
                 AssertSameDuel(seed, condition, 3, () => new EvBot());
+            }
+        }
+
+        // Situational stickers make the score depend on the rerolls left and the last open slot, so the player's
+        // engine switches to the situational mode in both orders; the duel must still match.
+        [TestCase("cond.rerolls_2.mult")]
+        [TestCase("cond.last_slot.mult")]
+        public void GameOrderMatchesSimulator_SituationalSticker(string stickerKey)
+        {
+            Assert.That(StickerTotals.Of(new List<StickerId> { StickerId.FromKey(stickerKey) }).UsesSituation, Is.True);
+            for (int seed = 0; seed < 3; seed++)
+            {
+                AssertSameDuel(seed, "none", 1, () => new EvBot(), new[] { stickerKey });
+                AssertSameDuel(seed, "all", 3, () => new EvBot(), new[] { stickerKey });
             }
         }
 

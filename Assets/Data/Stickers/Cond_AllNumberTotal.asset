@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 59897c6a4b1c77f47ab008b04a6ced84, type: 3}
+  m_Name: Cond_AllNumberTotal
+  m_EditorClassIdentifier: DieDiceDie::DieDiceDie.Stickers.StickerDefinition
+  numberTemplate: 0
+  sprite: {fileID: 21300000, guid: 72ecdc962123d3f48a4c94fe03148c28, type: 3}
+  nameKey: sticker.name.number_kingdom
+  key: cond.all_number.total
+  conditions:
+  - rid: 4746773425229136343
+  reward:
+    rid: 4746773425229136344
+  descriptionKey: sticker.desc.all_number_total
+  references:
+    version: 2
+    RefIds:
+    - rid: 4746773425229136343
+      type: {class: ScorecardAllNumberCondition, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data: 
+    - rid: 4746773425229136344
+      type: {class: TotalMultReward, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        factor: 1.5
