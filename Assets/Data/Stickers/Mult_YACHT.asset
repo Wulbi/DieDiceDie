@@ -17,3 +17,20 @@ MonoBehaviour:
   numberTemplate: 0
   sprite: {fileID: 21300000, guid: 5338e7a7932513046b91c5b1c5eebe9b, type: 3}
   nameKey: sticker.name.thorn_rose
+  key: YACHT.mult
+  conditions:
+  - rid: 4746773425229136282
+  reward:
+    rid: 4746773425229136283
+  descriptionKey: sticker.category_mult
+  references:
+    version: 2
+    RefIds:
+    - rid: 4746773425229136282
+      type: {class: CategoryIsCondition, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        category: 11
+    - rid: 4746773425229136283
+      type: {class: SlotMultReward, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        factor: 1.5

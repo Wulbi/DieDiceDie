@@ -17,3 +17,15 @@ MonoBehaviour:
   numberTemplate: 0
   sprite: {fileID: 21300000, guid: 3f42b014b3fd21d45b5d65e94b51d5bb, type: 3}
   nameKey: sticker.name.reroll_oath
+  key: common.dice_reroll
+  conditions: []
+  reward:
+    rid: 4746773425229136308
+  descriptionKey: sticker.dice_reroll
+  references:
+    version: 2
+    RefIds:
+    - rid: 4746773425229136308
+      type: {class: ExtraRerollsReward, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        count: 1

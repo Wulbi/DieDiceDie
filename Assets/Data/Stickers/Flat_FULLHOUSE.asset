@@ -17,3 +17,20 @@ MonoBehaviour:
   numberTemplate: 0
   sprite: {fileID: 21300000, guid: f38dc72f752f44441bbadb0581bd8686, type: 3}
   nameKey: sticker.name.full_house
+  key: FULLHOUSE.flat
+  conditions:
+  - rid: 4746773425229136276
+  reward:
+    rid: 4746773425229136277
+  descriptionKey: sticker.category_flat
+  references:
+    version: 2
+    RefIds:
+    - rid: 4746773425229136276
+      type: {class: CategoryIsCondition, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        category: 8
+    - rid: 4746773425229136277
+      type: {class: SlotFlatReward, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        amount: 5

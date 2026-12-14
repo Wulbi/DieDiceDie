@@ -17,3 +17,20 @@ MonoBehaviour:
   numberTemplate: 0
   sprite: {fileID: 21300000, guid: dffa7cc341f37d2408c934c61b382308, type: 3}
   nameKey: sticker.name.devils_yacht
+  key: YACHT.flat
+  conditions:
+  - rid: 4746773425229136262
+  reward:
+    rid: 4746773425229136263
+  descriptionKey: sticker.category_flat
+  references:
+    version: 2
+    RefIds:
+    - rid: 4746773425229136262
+      type: {class: CategoryIsCondition, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        category: 11
+    - rid: 4746773425229136263
+      type: {class: SlotFlatReward, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        amount: 5

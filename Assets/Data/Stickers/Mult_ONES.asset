@@ -17,3 +17,20 @@ MonoBehaviour:
   numberTemplate: 0
   sprite: {fileID: 21300000, guid: af5911c3d4c092c42aeec033161e4909, type: 3}
   nameKey: sticker.name.black_cat_dealer
+  key: ONES.mult
+  conditions:
+  - rid: 4746773425229136286
+  reward:
+    rid: 4746773425229136287
+  descriptionKey: sticker.category_mult
+  references:
+    version: 2
+    RefIds:
+    - rid: 4746773425229136286
+      type: {class: CategoryIsCondition, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        category: 0
+    - rid: 4746773425229136287
+      type: {class: SlotMultByFaceReward, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        k: 3

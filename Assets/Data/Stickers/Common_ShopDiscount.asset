@@ -17,3 +17,14 @@ MonoBehaviour:
   numberTemplate: 0
   sprite: {fileID: 21300000, guid: 7d4cb56412ebb5040bc891196c20d5d9, type: 3}
   nameKey: sticker.name.discount_purse
+  key: common.shop_discount
+  conditions: []
+  reward:
+    rid: 4746773425229136300
+  descriptionKey: sticker.shop_discount
+  references:
+    version: 2
+    RefIds:
+    - rid: 4746773425229136300
+      type: {class: ShopDiscountReward, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data: 

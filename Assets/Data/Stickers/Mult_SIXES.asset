@@ -17,3 +17,20 @@ MonoBehaviour:
   numberTemplate: 0
   sprite: {fileID: 21300000, guid: bcd3d73e1fb994d46aa2dc1ae8a32b2b, type: 3}
   nameKey: sticker.name.comeback_horseshoe
+  key: SIXES.mult
+  conditions:
+  - rid: 4746773425229136272
+  reward:
+    rid: 4746773425229136273
+  descriptionKey: sticker.category_mult
+  references:
+    version: 2
+    RefIds:
+    - rid: 4746773425229136272
+      type: {class: CategoryIsCondition, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        category: 5
+    - rid: 4746773425229136273
+      type: {class: SlotMultByFaceReward, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        k: 3

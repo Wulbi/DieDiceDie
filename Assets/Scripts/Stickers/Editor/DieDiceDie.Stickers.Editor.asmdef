@@ -1,0 +1,14 @@
+{
+    "name": "DieDiceDie.Stickers.Editor",
+    "rootNamespace": "DieDiceDie.Stickers.Editor",
+    "references": ["DieDiceDie"],
+    "includePlatforms": ["Editor"],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

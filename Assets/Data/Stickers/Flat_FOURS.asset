@@ -17,3 +17,20 @@ MonoBehaviour:
   numberTemplate: 0
   sprite: {fileID: 21300000, guid: 72ecdc962123d3f48a4c94fe03148c28, type: 3}
   nameKey: sticker.name.black_clover
+  key: FOURS.flat
+  conditions:
+  - rid: 4746773425229136288
+  reward:
+    rid: 4746773425229136289
+  descriptionKey: sticker.category_flat
+  references:
+    version: 2
+    RefIds:
+    - rid: 4746773425229136288
+      type: {class: CategoryIsCondition, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        category: 3
+    - rid: 4746773425229136289
+      type: {class: SlotFlatReward, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        amount: 5

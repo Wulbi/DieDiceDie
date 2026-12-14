@@ -17,3 +17,15 @@ MonoBehaviour:
   numberTemplate: 0
   sprite: {fileID: 21300000, guid: 7d4cb56412ebb5040bc891196c20d5d9, type: 3}
   nameKey: sticker.name.credit_purse
+  key: common.credit_gain
+  conditions: []
+  reward:
+    rid: 4746773425229136295
+  descriptionKey: sticker.credit_gain
+  references:
+    version: 2
+    RefIds:
+    - rid: 4746773425229136295
+      type: {class: CreditGainReward, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        percent: 25

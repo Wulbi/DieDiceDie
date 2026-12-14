@@ -17,3 +17,20 @@ MonoBehaviour:
   numberTemplate: 0
   sprite: {fileID: 21300000, guid: 3799a10eeb070c048a968cb7d48edc13, type: 3}
   nameKey: sticker.name.last_hourglass
+  key: THREES.mult
+  conditions:
+  - rid: 4746773425229136301
+  reward:
+    rid: 4746773425229136302
+  descriptionKey: sticker.category_mult
+  references:
+    version: 2
+    RefIds:
+    - rid: 4746773425229136301
+      type: {class: CategoryIsCondition, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        category: 2
+    - rid: 4746773425229136302
+      type: {class: SlotMultByFaceReward, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        k: 3

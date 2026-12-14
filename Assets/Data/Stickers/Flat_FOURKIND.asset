@@ -17,3 +17,20 @@ MonoBehaviour:
   numberTemplate: 0
   sprite: {fileID: 21300000, guid: be6dedaa608d45e458b1c37de0d468e0, type: 3}
   nameKey: sticker.name.four_of_a_kind
+  key: FOURKIND.flat
+  conditions:
+  - rid: 4746773425229136305
+  reward:
+    rid: 4746773425229136306
+  descriptionKey: sticker.category_flat
+  references:
+    version: 2
+    RefIds:
+    - rid: 4746773425229136305
+      type: {class: CategoryIsCondition, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        category: 7
+    - rid: 4746773425229136306
+      type: {class: SlotFlatReward, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        amount: 5

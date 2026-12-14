@@ -17,3 +17,15 @@ MonoBehaviour:
   numberTemplate: 0
   sprite: {fileID: 21300000, guid: 62a1c5e09626e034aa1e3ca8d1aa6ecb, type: 3}
   nameKey: sticker.name.devils_seal
+  key: common.all_flat
+  conditions: []
+  reward:
+    rid: 4746773425229136290
+  descriptionKey: sticker.all_flat
+  references:
+    version: 2
+    RefIds:
+    - rid: 4746773425229136290
+      type: {class: SlotFlatReward, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        amount: 2

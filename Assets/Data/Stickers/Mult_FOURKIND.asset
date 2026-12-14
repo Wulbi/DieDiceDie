@@ -17,3 +17,20 @@ MonoBehaviour:
   numberTemplate: 0
   sprite: {fileID: 21300000, guid: 04453ed640ed12446bc2e46e343b722b, type: 3}
   nameKey: sticker.name.soul_contract
+  key: FOURKIND.mult
+  conditions:
+  - rid: 4746773425229136284
+  reward:
+    rid: 4746773425229136285
+  descriptionKey: sticker.category_mult
+  references:
+    version: 2
+    RefIds:
+    - rid: 4746773425229136284
+      type: {class: CategoryIsCondition, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        category: 7
+    - rid: 4746773425229136285
+      type: {class: SlotMultReward, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        factor: 1.5

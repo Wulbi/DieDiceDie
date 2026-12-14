@@ -17,3 +17,20 @@ MonoBehaviour:
   numberTemplate: 0
   sprite: {fileID: 21300000, guid: 58682da1c5d55d94b8f2d87c248e0f15, type: 3}
   nameKey: sticker.name.broken_bond
+  key: FIVES.mult
+  conditions:
+  - rid: 4746773425229136293
+  reward:
+    rid: 4746773425229136294
+  descriptionKey: sticker.category_mult
+  references:
+    version: 2
+    RefIds:
+    - rid: 4746773425229136293
+      type: {class: CategoryIsCondition, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        category: 4
+    - rid: 4746773425229136294
+      type: {class: SlotMultByFaceReward, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        k: 3

@@ -17,3 +17,20 @@ MonoBehaviour:
   numberTemplate: 0
   sprite: {fileID: 21300000, guid: 001b7784101d08547a7a7eb7b41ce69a, type: 3}
   nameKey: sticker.name.crossed_pencils
+  key: TWOS.flat
+  conditions:
+  - rid: 4746773425229136270
+  reward:
+    rid: 4746773425229136271
+  descriptionKey: sticker.category_flat
+  references:
+    version: 2
+    RefIds:
+    - rid: 4746773425229136270
+      type: {class: CategoryIsCondition, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        category: 1
+    - rid: 4746773425229136271
+      type: {class: SlotFlatReward, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        amount: 5

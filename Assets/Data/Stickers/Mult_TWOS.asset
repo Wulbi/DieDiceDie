@@ -17,3 +17,20 @@ MonoBehaviour:
   numberTemplate: 0
   sprite: {fileID: 21300000, guid: dbb159ed50a359547a5935fd4f703774, type: 3}
   nameKey: sticker.name.stake_raven
+  key: TWOS.mult
+  conditions:
+  - rid: 4746773425229136264
+  reward:
+    rid: 4746773425229136265
+  descriptionKey: sticker.category_mult
+  references:
+    version: 2
+    RefIds:
+    - rid: 4746773425229136264
+      type: {class: CategoryIsCondition, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        category: 1
+    - rid: 4746773425229136265
+      type: {class: SlotMultByFaceReward, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        k: 3

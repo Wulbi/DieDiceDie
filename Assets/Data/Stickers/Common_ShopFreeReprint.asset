@@ -17,3 +17,15 @@ MonoBehaviour:
   numberTemplate: 0
   sprite: {fileID: 21300000, guid: 70bf37cc99959264db84097ca1f256e0, type: 3}
   nameKey: sticker.name.reprint_ticket
+  key: common.free_reprint
+  conditions: []
+  reward:
+    rid: 4746773425229136307
+  descriptionKey: sticker.shop_free_reprint
+  references:
+    version: 2
+    RefIds:
+    - rid: 4746773425229136307
+      type: {class: ExtraFreeReprintsReward, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        count: 1

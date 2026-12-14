@@ -17,3 +17,20 @@ MonoBehaviour:
   numberTemplate: 0
   sprite: {fileID: 21300000, guid: d910f13e01917514db36204e43610dab, type: 3}
   nameKey: sticker.name.gamblers_hand
+  key: CHOICE.flat
+  conditions:
+  - rid: 4746773425229136296
+  reward:
+    rid: 4746773425229136297
+  descriptionKey: sticker.category_flat
+  references:
+    version: 2
+    RefIds:
+    - rid: 4746773425229136296
+      type: {class: CategoryIsCondition, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        category: 6
+    - rid: 4746773425229136297
+      type: {class: SlotFlatReward, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        amount: 5

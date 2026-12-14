@@ -17,3 +17,20 @@ MonoBehaviour:
   numberTemplate: 0
   sprite: {fileID: 21300000, guid: bb0df800285c4304a87e1143dcd64bf2, type: 3}
   nameKey: sticker.name.large_straight
+  key: LSTRAIGHT.flat
+  conditions:
+  - rid: 4746773425229136256
+  reward:
+    rid: 4746773425229136257
+  descriptionKey: sticker.category_flat
+  references:
+    version: 2
+    RefIds:
+    - rid: 4746773425229136256
+      type: {class: CategoryIsCondition, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        category: 10
+    - rid: 4746773425229136257
+      type: {class: SlotFlatReward, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        amount: 5

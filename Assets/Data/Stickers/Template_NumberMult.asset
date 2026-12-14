@@ -17,3 +17,20 @@ MonoBehaviour:
   numberTemplate: 1
   sprite: {fileID: 21300000, guid: 7e29e5b1960e92744893ab667f0766dc, type: 3}
   nameKey: sticker.name.number_mult
+  key: '{0}.mult'
+  conditions:
+  - rid: 4746773425229136303
+  reward:
+    rid: 4746773425229136304
+  descriptionKey: sticker.category_mult
+  references:
+    version: 2
+    RefIds:
+    - rid: 4746773425229136303
+      type: {class: CategoryIsCondition, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        category: 12
+    - rid: 4746773425229136304
+      type: {class: SlotMultByFaceReward, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        k: 3

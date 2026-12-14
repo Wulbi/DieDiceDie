@@ -17,3 +17,20 @@ MonoBehaviour:
   numberTemplate: 0
   sprite: {fileID: 21300000, guid: 288b5d90585de3e4dac75b3f2a5444a8, type: 3}
   nameKey: sticker.name.infernal_eye
+  key: ONES.flat
+  conditions:
+  - rid: 4746773425229136268
+  reward:
+    rid: 4746773425229136269
+  descriptionKey: sticker.category_flat
+  references:
+    version: 2
+    RefIds:
+    - rid: 4746773425229136268
+      type: {class: CategoryIsCondition, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        category: 0
+    - rid: 4746773425229136269
+      type: {class: SlotFlatReward, ns: DieDiceDie.Stickers, asm: DieDiceDie}
+      data:
+        amount: 5
