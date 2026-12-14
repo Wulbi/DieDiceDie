@@ -760,9 +760,15 @@ public class GameManager : MonoBehaviour
         return stickerBoard != null ? stickerBoard.Modifiers : Array.Empty<ICategoryScoreModifier>();
     }
 
-    public ScoreResult EvaluateCategoryScore(YachtPointEnum category)
+    public ScoreResult EvaluateSlotScore(int slotIndex)
     {
-        if (!CanUsePlayerControls)
+        if (!CanUsePlayerControls || _scorecard == null
+            || slotIndex < 0 || slotIndex >= _activeYachtPointTypes.Count || slotIndex >= _scorecard.SlotCount
+            || IsSlotScored(slotIndex))
+            return ScoreResult.Invalid;
+
+        YachtPointEnum category = _activeYachtPointTypes[slotIndex];
+        if (category == YachtPointEnum.NONE)
             return ScoreResult.Invalid;
 
         if (_tutorial.Active)
@@ -773,7 +779,8 @@ public class GameManager : MonoBehaviour
             return new ScoreResult(true, practiceScore, practiceScore);
         }
 
-        var context = new ScoreContext(category, _topValues);
+        var context = new ScoreContext(category, _topValues, _rerollsRemaining,
+            _scorecard.IsLastEmptySlot(slotIndex), _activeYachtPointTypes);
         return _scoreEvaluator.Evaluate(context);
     }
 
@@ -833,7 +840,7 @@ public class GameManager : MonoBehaviour
         if (category == YachtPointEnum.NONE)
             return false;
 
-        ScoreResult result = EvaluateCategoryScore(category);
+        ScoreResult result = EvaluateSlotScore(slotIndex);
         if (!result.IsValid)
             return false;
         if (_tutorial.Active)

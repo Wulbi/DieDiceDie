@@ -249,7 +249,9 @@ namespace DieDiceDie
                 return;
             }
 
-            ScoreResult result = GameManager.Instance.EvaluateCategoryScore(pointType);
+            ScoreResult result = slotIndex < 0
+                ? ScoreResult.Invalid
+                : GameManager.Instance.EvaluateSlotScore(slotIndex);
             if (!result.IsValid)
             {
                 ApplyEmptyScore();
@@ -285,7 +287,7 @@ namespace DieDiceDie
             if (GameManager.Instance.IsSlotScored(slotIndex))
                 return false;
 
-            return GameManager.Instance.EvaluateCategoryScore(pointType).IsValid;
+            return GameManager.Instance.EvaluateSlotScore(slotIndex).IsValid;
         }
     }
 }

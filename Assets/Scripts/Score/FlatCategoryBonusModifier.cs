@@ -22,7 +22,7 @@ namespace DieDiceDie.Score
             return category == _category;
         }
 
-        public void Apply(YachtPointEnum category, ref ScoreEvaluation evaluation)
+        public void Apply(in ScoreContext context, ref ScoreEvaluation evaluation)
         {
             if (!evaluation.IsValid || evaluation.BaseScore <= 0)
                 return;

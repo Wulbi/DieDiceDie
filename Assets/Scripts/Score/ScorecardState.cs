@@ -101,6 +101,14 @@ namespace DieDiceDie.Score
             return true;
         }
 
+        /// <summary>True only when this slot is unrecorded and it is the only unrecorded slot.</summary>
+        public bool IsLastEmptySlot(int slotIndex)
+        {
+            if (slotIndex < 0 || slotIndex >= SlotCount)
+                return false;
+            return !scores[slotIndex].HasValue && RecordedCount == SlotCount - 1;
+        }
+
         /// <summary>What <see cref="Total"/> would be after recording this score; records nothing.</summary>
         public int TotalIfRecorded(int score, int diceScore)
         {

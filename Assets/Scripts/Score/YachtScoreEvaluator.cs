@@ -39,7 +39,7 @@ namespace DieDiceDie.Score
                 if (!modifier.AppliesTo(context.Category, context))
                     continue;
 
-                modifier.Apply(context.Category, ref evaluation);
+                modifier.Apply(in context, ref evaluation);
             }
         }
     }

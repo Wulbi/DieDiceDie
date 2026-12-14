@@ -8,6 +8,6 @@ namespace DieDiceDie.Score
 
         bool AppliesTo(YachtPointEnum category, in ScoreContext context);
 
-        void Apply(YachtPointEnum category, ref ScoreEvaluation evaluation);
+        void Apply(in ScoreContext context, ref ScoreEvaluation evaluation);
     }
 }
