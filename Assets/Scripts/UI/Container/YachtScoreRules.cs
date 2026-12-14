@@ -194,6 +194,9 @@ namespace DieDiceDie
 
         static int SumAll(IReadOnlyList<int> dice)
         {
+            if (dice == null)
+                return 0;
+
             int sum = 0;
             foreach (int value in dice)
                 sum += value;
@@ -203,11 +206,12 @@ namespace DieDiceDie
 
         /// <summary>
         /// The five-dice rule (four alike → the sum of the five dice) on the best five: four of a face plus the
-        /// highest other die, for the face that gives the most. 0 without four alike.
+        /// highest other die, for the face that gives the most. Null without four alike.
         /// </summary>
-        static int BestFourOfAKind(IReadOnlyList<int> dice)
+        static int[] PickFourOfAKind(IReadOnlyList<int> dice)
         {
-            int best = 0;
+            int[] best = null;
+            int bestSum = 0;
             foreach (KeyValuePair<int, int> pair in CountFaces(dice))
             {
                 if (pair.Value < 4)
@@ -221,7 +225,15 @@ namespace DieDiceDie
                         fifth = value;
                 }
 
-                best = System.Math.Max(best, 4 * pair.Key + fifth);
+                if (fifth == int.MinValue)
+                    continue;
+
+                int sum = 4 * pair.Key + fifth;
+                if (sum > bestSum)
+                {
+                    bestSum = sum;
+                    best = new[] { pair.Key, pair.Key, pair.Key, pair.Key, fifth };
+                }
             }
 
             return best;
@@ -229,31 +241,138 @@ namespace DieDiceDie
 
         /// <summary>
         /// The five-dice rule (three of one face and two of another, or five alike → the sum of the five dice) on the
-        /// best five: the highest such five. 0 when no five dice make one.
+        /// best five: the highest such five. Null when no five dice make one.
         /// </summary>
-        static int BestFullHouse(IReadOnlyList<int> dice)
+        static int[] PickFullHouse(IReadOnlyList<int> dice)
         {
             if (dice.Count < ScoredDiceCount)
-                return 0;
+                return null;
 
             Dictionary<int, int> counts = CountFaces(dice);
-            int best = 0;
+            int[] best = null;
+            int bestSum = 0;
             foreach (KeyValuePair<int, int> three in counts)
             {
                 // A Yacht (five of a kind) also counts as a Full House.
-                if (three.Value >= 5)
-                    best = System.Math.Max(best, 5 * three.Key);
+                if (three.Value >= 5 && 5 * three.Key > bestSum)
+                {
+                    bestSum = 5 * three.Key;
+                    best = new[] { three.Key, three.Key, three.Key, three.Key, three.Key };
+                }
+
                 if (three.Value < 3)
                     continue;
 
                 foreach (KeyValuePair<int, int> two in counts)
                 {
-                    if (two.Key != three.Key && two.Value >= 2)
-                        best = System.Math.Max(best, 3 * three.Key + 2 * two.Key);
+                    if (two.Key == three.Key || two.Value < 2)
+                        continue;
+
+                    int sum = 3 * three.Key + 2 * two.Key;
+                    if (sum > bestSum)
+                    {
+                        bestSum = sum;
+                        best = new[] { three.Key, three.Key, three.Key, two.Key, two.Key };
+                    }
                 }
             }
 
             return best;
+        }
+
+        static int BestFourOfAKind(IReadOnlyList<int> dice) => SumAll(PickFourOfAKind(dice));
+
+        static int BestFullHouse(IReadOnlyList<int> dice) => SumAll(PickFullHouse(dice));
+
+        /// <summary>
+        /// The dice that scored <paramref name="category"/>, ascending: the matching dice (at most five) for numbers,
+        /// the top five for Choice, the five picked for Four of a Kind / Full House, the run for the straights (the
+        /// highest run when there are several), the five alike for Yacht. Empty when the category scores 0 or cannot be
+        /// calculated for these dice.
+        /// </summary>
+        public static int[] ScoringDice(YachtPointEnum category, IReadOnlyList<int> dice)
+        {
+            if (!TryCalculate(category, dice, out int score) || score == 0)
+                return System.Array.Empty<int>();
+
+            int[] result;
+            if (TryGetNumberFace(category, out int face))
+            {
+                result = new int[System.Math.Min(CountFace(dice, face), ScoredDiceCount)];
+                for (int i = 0; i < result.Length; i++)
+                    result[i] = face;
+                return result;
+            }
+
+            switch (category)
+            {
+                case YachtPointEnum.CHOICE:
+                    result = Sorted(dice);
+                    return result.Length <= ScoredDiceCount
+                        ? result
+                        : result[(result.Length - ScoredDiceCount)..];
+                case YachtPointEnum.FOURKIND:
+                    result = PickFourOfAKind(dice);
+                    break;
+                case YachtPointEnum.FULLHOUSE:
+                    result = PickFullHouse(dice);
+                    break;
+                case YachtPointEnum.SSTRAIGHT:
+                    result = HighestRun(dice, 4);
+                    break;
+                case YachtPointEnum.LSTRAIGHT:
+                    result = HighestRun(dice, 5);
+                    break;
+                case YachtPointEnum.YACHT:
+                    foreach (KeyValuePair<int, int> pair in CountFaces(dice))
+                    {
+                        if (pair.Value >= 5)
+                            return new[] { pair.Key, pair.Key, pair.Key, pair.Key, pair.Key };
+                    }
+
+                    return System.Array.Empty<int>();
+                default:
+                    return System.Array.Empty<int>();
+            }
+
+            if (result == null)
+                return System.Array.Empty<int>();
+            System.Array.Sort(result);
+            return result;
+        }
+
+        static int[] Sorted(IReadOnlyList<int> dice)
+        {
+            var sorted = new int[dice.Count];
+            for (int i = 0; i < sorted.Length; i++)
+                sorted[i] = dice[i];
+            System.Array.Sort(sorted);
+            return sorted;
+        }
+
+        /// <summary>The highest run of <paramref name="length"/> consecutive faces (within 1..6, as ContainsStraight), or null.</summary>
+        static int[] HighestRun(IReadOnlyList<int> dice, int length)
+        {
+            var unique = new HashSet<int>();
+            foreach (int value in dice)
+                unique.Add(value);
+
+            for (int start = 7 - length; start >= 1; start--)
+            {
+                bool matched = true;
+                for (int offset = 0; offset < length && matched; offset++)
+                    matched = unique.Contains(start + offset);
+
+                if (!matched)
+                    continue;
+
+                var run = new int[length];
+                for (int offset = 0; offset < length; offset++)
+                    run[offset] = start + offset;
+                return run;
+            }
+
+            return null;
         }
 
         static bool HasSmallStraight(IReadOnlyList<int> dice)
