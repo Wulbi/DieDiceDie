@@ -1,5 +1,5 @@
 condition,bot,policy,shop_condition,runs,clear_rate,mean_reached_duel,duel1_win_rate,duel1_mean_player_total,duel1_mean_null_total,duel1_mean_score_gap
-none,ev,follow,none,2000,0.242,3.447,0.7655,58.770594,51.696839,7.073755
-none,random,follow,none,2000,0,1.0225,0.0175,17.438397,35.810985,-18.372588
-all,ev,follow,all,2000,0.384,3.5295,0.7325,58.749522,53.024379,5.725143
-all,random,follow,all,2000,0.0025,1.0295,0.019,17.45283,34.727408,-17.274578
+none,ev,follow,none,2000,0.1505,2.8335,0.7105,70.224988,55.496828,14.72816
+none,random,follow,none,2000,0,1.0015,0.0015,17.427073,55.442557,-38.015485
+all,ev,follow,all,2000,0.323,3.2405,0.7375,70.341393,56.132979,14.208414
+all,random,follow,all,2000,0,1.004,0.004,17.464803,42.567649,-25.102846
