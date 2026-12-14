@@ -20,7 +20,7 @@ public static class StickerParitySnapshot
     static readonly int[][] Hands =
     {
         new[] { 1, 1, 1, 2, 3 }, new[] { 6, 6, 6, 5, 5 }, new[] { 2, 3, 4, 5, 6 },
-        new[] { 4, 4, 4, 4, 1 }, new[] { 6, 6, 6, 6, 6 }, new[] { 7, 7, 7, 1, 2 }, new[] { 1, 1, 6, 6, 6, 6 },
+        new[] { 4, 4, 4, 4, 1 }, new[] { 6, 6, 6, 6, 6 }, new[] { 7, 7, 7, 1, 2 }, new[] { 1, 1, 6, 6, 6, 6 }, new[] { 20, 20, 20, 7, 7 },
     };
 
     static readonly string[] CommonKeys =
